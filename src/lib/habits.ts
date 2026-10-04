@@ -27,6 +27,33 @@ export type Habit = {
   time: string;
 };
 
+// Domingo é a base; o Sábado usa exatamente a mesma rotina (ids com prefixo sab-).
+const DOMINGO_HABITS: Habit[] = [
+    { id: "dom-1", name: "Acordar e trabalhar", timeOfDay: "Manhã", category: "Trabalho", time: "05:30" },
+    { id: "skincare-manha", name: "Skincare manhã", timeOfDay: "Manhã", category: "Self care", time: "05:35" },
+    { id: "dom-2", name: "Fazer café e continuar trabalhando", timeOfDay: "Manhã", category: "Trabalho", time: "06:00" },
+    { id: "dom-3", name: "Escovar os dentes e continuar trabalhando", timeOfDay: "Manhã", category: "Trabalho", time: "06:30" },
+    { id: "dom-4", name: "Inglês — Exercícios", timeOfDay: "Manhã", category: "Estudos", time: "10:30" },
+    { id: "dom-5", name: "Almoçar e estudar Marketing Digital e IA", timeOfDay: "Tarde", category: "Trabalho", time: "11:30" },
+    { id: "dom-6", name: "Simulado", timeOfDay: "Tarde", category: "Estudos", time: "13:30" },
+    { id: "dom-7", name: "Comer e continuar o simulado", timeOfDay: "Tarde", category: "Estudos", time: "16:30" },
+    { id: "dom-8", name: "Correção do simulado", timeOfDay: "Tarde", category: "Estudos", time: "17:30" },
+    { id: "dom-medidas", name: "📏 Pesar e medir — abrir Alimentação > Medidas", timeOfDay: "Tarde", category: "Self care", time: "17:45" },
+    { id: "dom-care-1", name: "Clarear dentes (abrir Self Care > Cuidados semanais)", timeOfDay: "Tarde", category: "Self care", time: "17:50" },
+    { id: "dom-care-2", name: "Loirar pelo", timeOfDay: "Tarde", category: "Self care", time: "17:55" },
+    { id: "dom-care-3", name: "Maquiar", timeOfDay: "Tarde", category: "Self care", time: "18:00" },
+    { id: "dom-care-4", name: "Tomar banho (spa)", timeOfDay: "Tarde", category: "Self care", time: "18:05" },
+    { id: "dom-care-5", name: "Refazer cabelo", timeOfDay: "Tarde", category: "Self care", time: "18:10" },
+    { id: "dom-missa", name: "Missa", timeOfDay: "Noite", category: "Aproximar de Deus", time: "19:00" },
+    { id: "dom-9", name: "Redação", timeOfDay: "Noite", category: "Estudos", time: "19:30" },
+    { id: "dom-10", name: "Organizar a semana (tópicos de estudo e trabalho)", timeOfDay: "Noite", category: "Rotina", time: "21:30" },
+    { id: "skincare-noite", name: "Skincare noite", timeOfDay: "Noite", category: "Self care", time: "21:45" },
+    { id: "dom-carregadores", name: "Colocar aparelhos para carregar", timeOfDay: "Noite", category: "Rotina", time: "21:55" },
+    { id: "dom-11", name: "Ler e dormir", timeOfDay: "Noite", category: "Lazer", time: "22:00" },
+];
+
+const SABADO_HABITS: Habit[] = DOMINGO_HABITS.map((h) => h.id.startsWith("dom-") ? { ...h, id: h.id.replace("dom-", "sab-") } : h);
+
 export const DEFAULT_HABITS_BY_DAY: Record<DayKey, Habit[]> = {
   Segunda: [
     { id: "seg-1", name: "Acordar, se arrumar e ouvir aula — Física", timeOfDay: "Manhã", category: "Estudos", time: "05:30" },
@@ -131,49 +158,8 @@ export const DEFAULT_HABITS_BY_DAY: Record<DayKey, Habit[]> = {
     { id: "sex-carregadores", name: "Colocar aparelhos para carregar", timeOfDay: "Noite", category: "Rotina", time: "21:55" },
     { id: "sex-16", name: "Ler e dormir", timeOfDay: "Noite", category: "Lazer", time: "22:00" },
   ],
-  Sábado: [
-    { id: "sab-1", name: "Redação/Gramática — Revisão espiral + Matspeed", timeOfDay: "Manhã", category: "Estudos", time: "05:30" },
-    { id: "skincare-manha", name: "Skincare manhã", timeOfDay: "Manhã", category: "Self care", time: "05:35" },
-    { id: "sab-2", name: "Redação/Gramática — Conteúdo novo (aula, fazendo café)", timeOfDay: "Manhã", category: "Estudos", time: "06:00" },
-    { id: "sab-3", name: "Redação/Gramática — Conteúdo novo (continuação, escovar dentes)", timeOfDay: "Manhã", category: "Estudos", time: "06:30" },
-    { id: "sab-4", name: "Redação/Gramática — Exercícios", timeOfDay: "Manhã", category: "Estudos", time: "07:30" },
-    { id: "sab-5", name: "Redação/Gramática — Resumão (GoodNotes) + Flashcards novos", timeOfDay: "Manhã", category: "Estudos", time: "08:00" },
-    { id: "sab-6", name: "Português — Revisão espiral + Matspeed", timeOfDay: "Manhã", category: "Estudos", time: "08:30" },
-    { id: "sab-7", name: "Português — Conteúdo novo (aula + TAB)", timeOfDay: "Manhã", category: "Estudos", time: "09:00" },
-    { id: "sab-8", name: "Português — Exercícios", timeOfDay: "Manhã", category: "Estudos", time: "10:30" },
-    { id: "sab-9", name: "Português — Resumão (GoodNotes) + Flashcards novos", timeOfDay: "Manhã", category: "Estudos", time: "11:00" },
-    { id: "sab-10", name: "Almoçar e trabalhar — Salão", timeOfDay: "Tarde", category: "Trabalho", time: "11:30" },
-    { id: "sab-11", name: "Comer e estudar Atualidades", timeOfDay: "Tarde", category: "Estudos", time: "16:30" },
-    { id: "sab-12", name: "Técnica RAD", timeOfDay: "Noite", category: "Estudos", time: "18:30" },
-    { id: "sab-13", name: "Jantar e estudar Marketing Digital e IA (preparar dia seguinte)", timeOfDay: "Noite", category: "Trabalho", time: "20:30" },
-    { id: "sab-14", name: "Flashcards a revisar (todos os decks do dia)", timeOfDay: "Noite", category: "Estudos", time: "21:30" },
-    { id: "skincare-noite", name: "Skincare noite", timeOfDay: "Noite", category: "Self care", time: "21:45" },
-    { id: "sab-carregadores", name: "Colocar aparelhos para carregar", timeOfDay: "Noite", category: "Rotina", time: "21:55" },
-    { id: "sab-15", name: "Ler e dormir", timeOfDay: "Noite", category: "Lazer", time: "22:00" },
-  ],
-  Domingo: [
-    { id: "dom-1", name: "Acordar e trabalhar", timeOfDay: "Manhã", category: "Trabalho", time: "05:30" },
-    { id: "skincare-manha", name: "Skincare manhã", timeOfDay: "Manhã", category: "Self care", time: "05:35" },
-    { id: "dom-2", name: "Fazer café e continuar trabalhando", timeOfDay: "Manhã", category: "Trabalho", time: "06:00" },
-    { id: "dom-3", name: "Escovar os dentes e continuar trabalhando", timeOfDay: "Manhã", category: "Trabalho", time: "06:30" },
-    { id: "dom-4", name: "Inglês — Exercícios", timeOfDay: "Manhã", category: "Estudos", time: "10:30" },
-    { id: "dom-5", name: "Almoçar e estudar Marketing Digital e IA", timeOfDay: "Tarde", category: "Trabalho", time: "11:30" },
-    { id: "dom-6", name: "Simulado", timeOfDay: "Tarde", category: "Estudos", time: "13:30" },
-    { id: "dom-7", name: "Comer e continuar o simulado", timeOfDay: "Tarde", category: "Estudos", time: "16:30" },
-    { id: "dom-8", name: "Correção do simulado", timeOfDay: "Tarde", category: "Estudos", time: "17:30" },
-    { id: "dom-medidas", name: "📏 Pesar e medir — abrir Alimentação > Medidas", timeOfDay: "Tarde", category: "Self care", time: "17:45" },
-    { id: "dom-care-1", name: "Clarear dentes (abrir Self Care > Cuidados semanais)", timeOfDay: "Tarde", category: "Self care", time: "17:50" },
-    { id: "dom-care-2", name: "Loirar pelo", timeOfDay: "Tarde", category: "Self care", time: "17:55" },
-    { id: "dom-care-3", name: "Maquiar", timeOfDay: "Tarde", category: "Self care", time: "18:00" },
-    { id: "dom-care-4", name: "Tomar banho (spa)", timeOfDay: "Tarde", category: "Self care", time: "18:05" },
-    { id: "dom-care-5", name: "Refazer cabelo", timeOfDay: "Tarde", category: "Self care", time: "18:10" },
-    { id: "dom-missa", name: "Missa", timeOfDay: "Noite", category: "Aproximar de Deus", time: "19:00" },
-    { id: "dom-9", name: "Redação", timeOfDay: "Noite", category: "Estudos", time: "19:30" },
-    { id: "dom-10", name: "Organizar a semana (tópicos de estudo e trabalho)", timeOfDay: "Noite", category: "Rotina", time: "21:30" },
-    { id: "skincare-noite", name: "Skincare noite", timeOfDay: "Noite", category: "Self care", time: "21:45" },
-    { id: "dom-carregadores", name: "Colocar aparelhos para carregar", timeOfDay: "Noite", category: "Rotina", time: "21:55" },
-    { id: "dom-11", name: "Ler e dormir", timeOfDay: "Noite", category: "Lazer", time: "22:00" },
-  ],
+  Sábado: SABADO_HABITS,
+  Domingo: DOMINGO_HABITS,
 };
 
 // Mantido para compatibilidade com imports existentes
