@@ -91,7 +91,7 @@ function formatDateShort(iso: string) {
 // Sempre que a rotina padrão (DEFAULT_HABITS_BY_DAY) for reestruturada, incrementar esta versão.
 // Isso descarta customizações antigas salvas no navegador para que a nova rotina padrão apareça
 // de fato, em vez de ficar presa atrás de uma versão anterior salva em localStorage.
-const HABITS_SCHEMA_VERSION = "2026-10-04.6";
+const HABITS_SCHEMA_VERSION = "2026-10-04.7";
 
 function loadDefaultHabits(day: DayKey): Habit[] {
   try {
