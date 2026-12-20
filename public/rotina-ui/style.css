@@ -481,3 +481,33 @@ dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
  .streak-day span{width:14px;height:14px}
  .streak-day small{font-size:9px}
 }
+
+/* Arial is scoped to the routine document, not the rest of Second Brain. */
+:root,body,button,input,textarea,select,.editor-field>input,.editor-field>textarea,.category-picker>summary,.editor-segment,.intro h1{
+ font-family:Arial,"Helvetica Neue",sans-serif
+}
+.agenda-actions .manual-add{gap:5px;background:#eef3fc;border-color:#dce8f8;color:#245483}
+.manual-add span{font-size:16px;line-height:.8;font-weight:700}
+.task-editor[data-mode="new"]{height:min(477px,calc(100dvh - 24px));transform-origin:center}
+.task-editor[data-mode="new"] .task-editor-head{background:linear-gradient(105deg,#eae4fa,#f8faff 76%)}
+.task-editor[data-mode="new"] .task-editor-foot{grid-template-columns:minmax(0,1fr) auto auto}
+.editor-destination{font-size:11px;color:#596989;min-width:0}
+
+/* A rolling history sized to the streak band. */
+.streak-week{flex:1;min-width:0}
+.streak-sticks{max-width:none;min-width:0;flex:1;gap:6px;grid-template-columns:repeat(var(--recent-days,6),minmax(0,1fr))}
+.streak-day{display:grid;justify-items:center;align-content:center;gap:1px;border:1px solid #edf0f8;padding:4px 2px;min-height:56px;background:#f1f4fb}
+.streak-day.checked{background:#fff0f5;border-color:#fce3ec}
+.streak-day small{font-size:9px;letter-spacing:.025em;margin:0;text-transform:none}
+.streak-day strong{line-height:1.04;font-size:16px;color:#23324a}
+.streak-day span{width:13px;height:13px;margin:2px 0 0;font-size:9px}
+.streak-day.current{outline:1px solid #8b72dc}
+@media(max-width:760px){
+ .streak-week{display:flex;flex-direction:column;align-items:stretch;padding:4px}
+ .streak-caption{display:block!important}
+ .streak-caption strong{font-size:10px}
+ .streak-caption small{display:none}
+ .streak-sticks{gap:4px}
+ .streak-day{min-height:54px}
+ .streak-day strong{font-size:14px}
+}

@@ -1,13 +1,14 @@
 import { createClient } from "@/lib/supabase/server";
 import { rotinaMarkup } from "./markup";
+import { preferencesMarkup } from "./preferences-markup";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return new Response(null, { status: 401 });
-  return new Response(rotinaMarkup, {
+  return new Response(new URL(request.url).searchParams.get("preferencias")==="1" ? preferencesMarkup : rotinaMarkup, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store",

@@ -1,3 +1,4 @@
+import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=17";
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds} from "./model.mjs?v=14";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
 import {exampleState} from "./example.mjs?v=9";
@@ -74,8 +75,23 @@ function closePanel(panel,{restore=null,audible=true}={}){
   closingPanels.delete(panel);finish();animation.cancel();
  }).catch(()=>{});
 }
-for(const id of ["capture","preferences","resolve"]){
- $(id).addEventListener("cancel",e=>{e.preventDefault();closePanel($(id));});
+const modalPanels=["capture","resolve"];
+for(const id of modalPanels){
+ const panel=$(id);
+ panel.addEventListener("cancel",e=>{e.preventDefault();closePanel(panel);});
+ let pressOutside=false;
+ const outside=e=>{const r=panel.getBoundingClientRect();return e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
+ panel.addEventListener("pointerdown",e=>{pressOutside=outside(e);});
+ panel.addEventListener("pointercancel",()=>{pressOutside=false;});
+ panel.addEventListener("pointerup",e=>{if(pressOutside&&outside(e))closePanel(panel);pressOutside=false;});
+}
+if(window.parent!==window){
+ try{
+  const outer=window.parent.document;
+  const dismissOutside=()=>["detail",...modalPanels].forEach(id=>closePanel($(id)));
+  outer.addEventListener("pointerdown",dismissOutside,{capture:true,passive:true});
+  window.addEventListener("pagehide",()=>outer.removeEventListener("pointerdown",dismissOutside,true),{once:true});
+ }catch{/* Only the same-origin app shell can dismiss a card from outside the frame. */}
 }
 const checkSvg='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>';
 let toastTimer;
@@ -116,43 +132,12 @@ const box=(msg,canUndo=false)=>{
  };
 };
 const kinds={Trabalho:["work","<rect x='3' y='7' width='18' height='13' rx='3'/><path d='M9 7V4h6v3M3 12h18'/>"],Estudos:["learn","<path d='m2 9 10-5 10 5-10 5L2 9Zm4 2v5l6 3 6-3v-5'/>"],Leitura:["read","<path d='M3 5h6l3 2 3-2h6v14h-6l-3 2-3-2H3zM12 7v14'/>"],Inglês:["lang","<path d='M4 5h10M9 3v2m-4 1c1 5 3 7 7 9m1-9c-1 5-4 7-9 10m11 5 3-8 4 8m-6-3h5'/>"],Treino:["train","<path d='M6 7v10M3 9v6m3-3h12m0-5v10m3-8v6'/>"],Pessoal:["personal","<circle cx='12' cy='12' r='7'/><path d='m9 12 2 2 4-4'/>"]};
-const defaultColors={Trabalho:"#377CCA",Estudos:"#413CA3",Leitura:"#3BBE72","Inglês":"#16A393",Treino:"#EAB30A",Pessoal:"#9262EB",Hobbies:"#FA3F6E","Alimentação":"#81BE28","Filmes e séries":"#7664C9",Compras:"#CF574D",Viagens:"#3382CA",Financeiro:"#1A8E73",Metas:"#F1AA14","Self care":"#E14E85"};
-const oldColors={Trabalho:"#BE9CFF",Estudos:"#74BEFF",Leitura:"#8DF19A","Inglês":"#61E6EB",Treino:"#FFC263",Pessoal:"#FF8EBE",Hobbies:"#F7A7FF","Alimentação":"#E5F56C","Filmes e séries":"#B4A9FF",Compras:"#FFB18D",Viagens:"#72DBFF",Financeiro:"#55EAB9",Metas:"#FAE365","Self care":"#FF9DAA"};
-const validColor=c=>typeof c==="string"&&/^#[\da-f]{6}$/i.test(c);
-function palette(){
- const map=new Map(Object.entries(defaultColors));
- if(Array.isArray(db.categories))for(const c of db.categories){if(c&&typeof c.name==="string"&&validColor(c.color)){if(c.hidden)map.delete(c.name);else map.set(c.name,Object.hasOwn(oldColors,c.name)&&c.color.toUpperCase()===oldColors[c.name]?defaultColors[c.name]:c.color);}}
- for(const x of [...Object.values(db.days).flatMap(v=>v.items),...inbox()])if(!map.has(x.area))map.set(x.area,defaultColors.Pessoal);
- return Object.fromEntries(map);
-}
+const palette=()=>paletteFor(db);
 function colorProps(area,colors=palette()){
  const c=Object.hasOwn(colors,area)&&validColor(colors[area])?colors[area]:defaultColors.Pessoal;
  const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);
  const l=rgb.map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
  return '--task-color:'+c+';--task-ink:'+(l>.18?'#131b2b':'#fff');
-}
-function categoryRow(name,color){
- return '<div class="category-setting" data-category-original="'+safe(name)+'"><input aria-label="Nome da categoria" data-category-name maxlength="40" value="'+safe(name)+'"><input aria-label="Cor da categoria '+safe(name)+'" data-category-color type="color" value="'+safe(color)+'"></div>';
-}
-function applyCategories(){
- const rows=[...$("categorySettings").querySelectorAll(".category-setting")];
- const items=rows.map(row=>({old:row.dataset.categoryOriginal,name:row.querySelector("[data-category-name]").value.trim(),color:row.querySelector("[data-category-color]").value}));
- if(items.some(x=>!x.name||x.name.length>40||!validColor(x.color))||new Set(items.map(x=>norm(x.name))).size!==items.length){
-  $("prefsError").textContent="Preencha um nome diferente e uma cor para cada categoria.";return false;
- }
- const originalNames=new Set(Object.keys(defaultColors));
- const nextNames=new Set(items.map(x=>x.name));
- // The speech parser's defaults are aliased to renamed categories without changing older entries in unrelated areas.
- const renames=new Map(items.filter(x=>x.old&&x.old!==x.name).map(x=>[x.old,x.name]));
- const implicit=Array.isArray(db.categories)?db.categories.filter(x=>x.hidden&&originalNames.has(x.name)&&!nextNames.has(x.name)):[];
- const renamedDefaults=items.filter(x=>x.old&&x.old!==x.name&&originalNames.has(x.old)&&!nextNames.has(x.old)).map(x=>({name:x.old,color:defaultColors[x.old],hidden:true,alias:x.name}));
- const hidden=[...implicit.map(x=>({...x,alias:renames.get(x.alias)??x.alias})),...renamedDefaults];
- for(const val of Object.values(db.days)){
-  for(const x of val.items)if(renames.has(x.area))x.area=renames.get(x.area);
-  for(const q of val.questions)if(renames.has(q.x.area))q.x.area=renames.get(q.x.area);
- }
- for(const x of inbox())if(renames.has(x.area))x.area=renames.get(x.area);
- db.categories=[...items.map(({name,color})=>({name,color})),...hidden];return true;
 }
 function chosenArea(a){
  const hidden=db.categories?.find(c=>c.name===a&&c.hidden);
@@ -194,6 +179,26 @@ const chartTicks=(percentage,total=34)=>Array.from({length:total},(_,i)=>'<i cla
 const flame='<svg aria-hidden="true" viewBox="0 0 24 24"><defs><linearGradient id="routineFireGradient" x1="0" y1="0" x2="0" y2="1"><stop class="fire-tip" offset="0%"/><stop class="fire-mid" offset="54%"/><stop class="fire-base" offset="100%"/></linearGradient></defs><path class="fire-outer" fill="url(#routineFireGradient)" d="M13.1 1.9c.5 4.7-2 5.9-3.2 7.6-1.1-.9-1.5-2.1-1.4-3.5C5.2 9.3 4.2 11.8 4.2 14.3a7.8 7.8 0 0 0 15.6 0c0-3.2-1.6-5.6-3-6.8.1 1.9-.9 2.7-1.7 3.2.6-3.5-.2-6-2-8.8Z"/><path class="fire-core" fill="currentColor" d="M12 20.4c-1.9 0-3.4-1.4-3.4-3.2 0-1.7 1.5-3.5 2.9-4.7.2 1.1.8 2 1.6 2.5.4-.3.8-.8 1-1.3 1 1 1.4 2 1.4 3.5 0 1.8-1.6 3.2-3.5 3.2Z"/></svg><span class="fire-sparks" aria-hidden="true"><b></b><b></b><b></b></span>';
 let simulatedStreak=null;
 const fireLevel=n=>n===0?0:n<3?1:n<7?2:n<14?3:n<30?4:5;
+let streakResize=null;
+function fillRecentDays(dayComplete){
+ streakResize?.disconnect();
+ const list=$("streak").querySelector(".streak-sticks");
+ if(!list)return;
+ let last=0;
+ const draw=()=>{
+  if(!list.isConnected)return;
+  const gap=innerWidth<=760?4:6, minimum=innerWidth<=760?32:43;
+  const count=Math.max(2,Math.min(31,Math.floor((list.clientWidth+gap)/(minimum+gap))));
+  if(last===count)return;
+  last=count;list.style.setProperty("--recent-days",String(count));
+  list.innerHTML=Array.from({length:count},(_,i)=>{
+   const d=shift(today,i-count+1),active=dayComplete(d);
+   return '<div class="streak-day '+(active?'checked':'')+(d===today?' current':'')+'" aria-label="'+safe(longDate(d)+(active?', concluído':', sem tarefa concluída'))+'" title="'+safe(longDate(d))+'"><small>'+safe(weekday(d).toUpperCase())+'</small><strong>'+ +d.slice(8)+'</strong><span aria-hidden="true">'+(active?'✓':'')+'</span></div>';
+  }).join("");
+ };
+ draw();
+ if(typeof ResizeObserver==="function"){streakResize=new ResizeObserver(draw);streakResize.observe(list);}
+}
 function overview(items){
  const done=items.filter(x=>x.done).length, open=items.length-done;
  const percent=items.length?Math.round(done*100/items.length):0;
@@ -202,9 +207,9 @@ function overview(items){
  const dayComplete=d=>example&&simulatedStreak!==null?d<=today&&d>=shift(today,1-simulatedStreak):entries(d).some(x=>x.done);
  let anchor=dayComplete(today)?today:shift(today,-1), streak=0;
  while(dayComplete(anchor)){streak++;anchor=shift(anchor,-1);}
- const start=weekStart(today),level=fireLevel(streak);
- $("streak").innerHTML='<div class="streak-count" data-fire-level="'+level+'"><span class="flame" aria-hidden="true">'+flame+'</span><div><strong><span id="streakNumber">'+streak+'</span>'+(streak===1?' dia seguido':' dias seguidos')+'</strong><small>Sequência atual</small></div></div><div class="streak-week"><div class="streak-caption"><strong>Esta semana</strong><small>1 tarefa concluída já conta</small></div><div class="streak-sticks">'+
- Array.from({length:7},(_,i)=>{const d=shift(start,i), active=dayComplete(d);return '<div class="streak-day '+(active?'checked':'')+(d===today?' current':'')+'" aria-label="'+safe(longDate(d)+(active?', concluído':', sem tarefa concluída'))+'"><span>'+ (active?'✓':'')+'</span><small>'+safe(weekday(d))+'</small></div>';}).join("")+'</div></div>'+(example?'<div class="streak-test"><button type="button" class="quiet" id="fireAdd" aria-label="Aumentar sequência em um dia" title="Aumentar só neste teste">+1 dia</button><button type="button" class="quiet" id="fireReset" aria-label="Zerar sequência de teste" title="Apagar a chama no teste">Zerar</button></div>':'');
+ const level=fireLevel(streak);
+ $("streak").innerHTML='<div class="streak-count" data-fire-level="'+level+'"><span class="flame" aria-hidden="true">'+flame+'</span><div><strong><span id="streakNumber">'+streak+'</span>'+(streak===1?' dia seguido':' dias seguidos')+'</strong><small>Sequência atual</small></div></div><div class="streak-week"><div class="streak-caption"><strong>Últimos dias</strong><small>1 tarefa concluída já conta</small></div><div class="streak-sticks" aria-label="Últimos dias"></div></div>'+(example?'<div class="streak-test"><button type="button" class="quiet" id="fireAdd" aria-label="Aumentar sequência em um dia" title="Aumentar só neste teste">+1 dia</button><button type="button" class="quiet" id="fireReset" aria-label="Zerar sequência de teste" title="Apagar a chama no teste">Zerar</button></div>':'');
+ fillRecentDays(dayComplete);
  if(example){
   const setTestDays=(n,id)=>{
    simulatedStreak=Math.max(0,Math.min(365,n));overview(items);
@@ -309,7 +314,7 @@ function gaps(start,end){
 }
 function render(){
  activePalette=palette();
- $("voiceBtn").disabled=!ready; $("addBtn").disabled=!ready; $("prefsBtn").disabled=!ready;
+ $("voiceBtn").disabled=!ready; $("addBtn").disabled=!ready;
  miniRender();
  $("agendaTitle").textContent=view==="week"?"Sua semana":view==="month"?"Seu mês":"Seu dia";
  $("periodTitle").textContent=selectedRange&&view!=="day"?shortDate(selectedRange.from)+" a "+shortDate(selectedRange.to):view==="week"?shortDate(weekStart(date))+" a "+shortDate(shift(weekStart(date),6)):view==="month"?monthLabel(date.slice(0,7)):longDate(date);
@@ -459,6 +464,11 @@ function moveNotice(moves){
 let detailAnchor=null, detailPoint=null;
 function positionDetail(){
  const card=$("detail");if(!card.open||!detailAnchor)return;
+ if(card.dataset.mode==="new"){
+  card.dataset.side="center";
+  card.style.left=Math.max(12,Math.floor((innerWidth-card.offsetWidth)/2))+"px";
+  card.style.top=Math.max(12,Math.floor((innerHeight-card.offsetHeight)/2))+"px";return;
+ }
  const r=detailAnchor.getBoundingClientRect();
  if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){closePanel(card,{audible:false});return;}
  const w=card.offsetWidth,h=card.offsetHeight,g=12, mobile=innerWidth<=650;
@@ -489,9 +499,12 @@ document.addEventListener("keydown",e=>{
 });
 $("detail").addEventListener("close",()=>{if(!$("detail").open){detailAnchor=null;detailPoint=null;}});
 const categoryMarker=a=>'<i class="category-swatch" style="'+colorStyle(a)+'">'+icon(a)+'</i>';
-function detail(id,suggest,origin=date,anchor=null,point=null){
- const x=task(id,origin);if(!x)return;
+function detail(id,suggest,origin=date,anchor=null,point=null,draft=null){
+ const x=draft??task(id,origin);if(!x)return;
+ const creating=!!draft;
  const card=$("detail");cancelExit(card);
+ card.dataset.mode=creating?"new":"edit";
+ card.setAttribute("aria-label",creating?"Adicionar tarefa":"Editor da tarefa");
  const type=x.type??(/\b(call|ligacao|reuniao|chamada)\b/.test(norm(x.title))?"call":"task");
  const areas=Object.keys(palette());if(!areas.includes(x.area))areas.push(x.area);
  const d=x.start!=null?origin:validDate(x.intent?.date)?x.intent.date:validDate(x.lastSlot?.date)?x.lastSlot.date:origin==="inbox"?date:origin;
@@ -500,9 +513,9 @@ function detail(id,suggest,origin=date,anchor=null,point=null){
  const options=Object.entries(priorities).map(([key,label])=>'<label class="priority-choice p-'+key+'"><input type="radio" name="taskPriority" value="'+key+'"'+(key===checked?' checked':'')+'><span><i></i>'+label+'</span></label>').join("");
  detailAnchor=anchor??$("agendaTitle");detailPoint=point;
  card.style.cssText=colorStyle(x.area);
- card.innerHTML=`<header class="task-editor-head"><div class="task-editor-badge">${icon(x.area)}</div><div><p>${x.start==null?"Sem horário":"No calendário"}</p><strong>Detalhes da tarefa</strong></div><button type="button" class="editor-close" data-close-detail aria-label="Fechar tarefa">×</button></header>
+ card.innerHTML=`<header class="task-editor-head"><div class="task-editor-badge">${creating?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>':icon(x.area)}</div><div><p>${creating?"Rotina":x.start==null?"Sem horário":"No calendário"}</p><strong>${creating?"Nova tarefa":"Detalhes da tarefa"}</strong></div><button type="button" class="editor-close" data-close-detail aria-label="Fechar tarefa">×</button></header>
  <div class="task-editor-body">
-  <label class="editor-field title-field">Nome<input id="taskTitle" maxlength="180" value="${safe(x.title)}"></label>
+  <label class="editor-field title-field">Nome<input id="taskTitle" maxlength="180" value="${safe(x.title)}" ${creating?'placeholder="O que você precisa fazer?"':""}></label>
   <div class="editor-row">
    <div class="editor-field"><span>Categoria</span><details id="categoryPick" class="category-picker"><summary aria-label="Escolher categoria"><span id="categorySelected">${categoryMarker(x.area)}${safe(x.area)}</span><i aria-hidden="true">⌄</i></summary><div class="category-options">${areas.map(a=>'<button type="button" data-category-option="'+safe(a)+'" aria-pressed="'+(a===x.area)+'">'+categoryMarker(a)+'<span>'+safe(a)+'</span></button>').join("")}</div></details><input id="taskArea" type="hidden" value="${safe(x.area)}"></div>
    <div class="editor-field"><span>Tipo</span><div id="taskType" class="editor-segment" role="group" aria-label="Tipo de tarefa"><button type="button" data-editor-type="task" aria-pressed="${type!=="call"}">Tarefa</button><button type="button" data-editor-type="call" aria-pressed="${type==="call"}">Call</button></div></div>
@@ -521,11 +534,14 @@ function detail(id,suggest,origin=date,anchor=null,point=null){
   ${x.steps?.length?'<ol class="editor-steps">'+x.steps.map(t=>'<li>'+safe(t)+'</li>').join("")+'</ol>':""}
   <p id="placeError" class="editor-error" role="alert"></p>
  </div>
- <div class="task-editor-foot"><button type="button" class="editor-icon" id="doneBtn" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}" aria-label="${x.done?"Reabrir tarefa":"Marcar como concluída"}">${checkSvg}</button>
- <button type="button" class="quiet editor-loose" id="unplace" ${x.start==null?'disabled':""}>Sem horário</button><button type="button" class="primary" id="taskSave">Salvar</button></div>`;
+ <div class="task-editor-foot">${creating?'<span id="addDestination" class="editor-destination">Vai pra lateral</span><button type="button" class="quiet" id="addCancel">Cancelar</button><button type="button" class="primary" id="taskSave">Adicionar tarefa</button>':`<button type="button" class="editor-icon" id="doneBtn" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}" aria-label="${x.done?"Reabrir tarefa":"Marcar como concluída"}">${checkSvg}</button><button type="button" class="quiet editor-loose" id="unplace" ${x.start==null?'disabled':""}>Sem horário</button><button type="button" class="primary" id="taskSave">Salvar</button>`}</div>`;
  let selectedType=type;
  if(!card.open)card.show();
- positionDetail();card.querySelector("[data-close-detail]").focus({preventScroll:true});
+ positionDetail();(creating&&innerWidth>650?$("taskTitle"):card.querySelector("[data-close-detail]")).focus({preventScroll:true});
+ if(creating){
+  $("addCancel").onclick=()=>closePanel(card,{restore:detailAnchor});
+  $("moveTime").oninput=()=>{$("addDestination").textContent=$("moveTime").value?"Vai pro calendário":"Vai pra lateral";};
+ }
  card.querySelector("[data-close-detail]").onclick=()=>{closePanel(card,{restore:detailAnchor});};
  card.querySelectorAll("[data-editor-type]").forEach(b=>b.onclick=()=>{
   selectedType=b.dataset.editorType;
@@ -550,6 +566,18 @@ function detail(id,suggest,origin=date,anchor=null,point=null){
   if(!Number.isInteger(duration)||duration<1||duration>(n==null?900:1440))return error("Confira a duração da tarefa.");
   const patch={title:name,area:$("taskArea").value,type:selectedType,priority:card.querySelector('[name="taskPriority"]:checked').value,duration,
    detail:$("taskNotes").value.trim(),callPerson:$("callPerson").value.trim(),callContact:$("callContact").value.trim()};
+  if(creating){
+   if(n==null){
+    if(inbox().length>=200)return error("A lateral está cheia. Organize algumas tarefas primeiro.");
+    inbox().push({...patch,id:uid(),start:null,done:false,fixed:false,intent:{date:dayValue,start:null,duration,ambiguous:false,fixed:false,explicitDate:true}});
+   }else{
+    if(n+duration>1440||entries(dayValue).some(y=>overlaps(y,{start:n,duration})))return error("Esse horário não está livre.");
+    day(dayValue).items.push({...patch,id:uid(),start:n,done:false,fixed:false});
+   }
+   save();render();closePanel(card,{audible:false});cue(n==null?"capture":"drop");
+   if(n==null){$("taskTray").classList.remove("minimized");$("taskTray").parentElement.classList.remove("tray-folded");$("trayContent").hidden=false;setRailLabel(false);}
+   toast(n==null?"Tarefa adicionada à lateral":"Tarefa adicionada ao calendário");return;
+  }
   if(n!=null){
    if(n===x.start&&dayValue===origin&&duration===x.duration){Object.assign(x,patch);save();render();}
    else{const err=place(id,n,origin,dayValue,patch,false,true);if(err)return error(err);}
@@ -563,8 +591,8 @@ function detail(id,suggest,origin=date,anchor=null,point=null){
   }
   closePanel(card);toast("Tarefa salva");
  };
- $("doneBtn").onclick=()=>{closePanel(card,{audible:false});completeTask(id,origin,false,anchor);};
- $("unplace").onclick=()=>{if(returnToLoose(id,origin))closePanel(card,{audible:false});};
+ if(!creating)$("doneBtn").onclick=()=>{closePanel(card,{audible:false});completeTask(id,origin,false,anchor);};
+ if(!creating)$("unplace").onclick=()=>{if(returnToLoose(id,origin))closePanel(card,{audible:false});};
 }
 function returnToLoose(id,origin,target=origin){
  const t=task(id,origin);if(!ready||errored||!t||t.start==null||origin==="inbox")return false;
@@ -735,7 +763,12 @@ $("railToggle").onclick=()=>{
 };
 $("organizeBtn").onclick=organizeDay;
 const openCapture=()=>{if(!ready||errored)return;$("recStatus").textContent="";$("capture").showModal();cue("click");};
-$("voiceBtn").onclick=openCapture;$("addBtn").onclick=openCapture;
+$("voiceBtn").onclick=openCapture;
+$("addBtn").onclick=()=>{
+ if(!ready||errored)return;
+ const area=chosenArea("Pessoal");
+ detail(null,null,date,$("addBtn"),null,{title:"",area,type:"task",start:null,duration:db.dur,priority:"medium",done:false,fixed:false});cue("click");
+};
 $("capClose").onclick=()=>closePanel($("capture"));
 $("capture").addEventListener("close",()=>{if(rec){killed=true;rec.abort();rec=null;$("record").textContent="Iniciar microfone"}});
 $("apply").onclick=()=>{if(!rec)applyText();else {rec.stop();$("recStatus").textContent="Finalizando a transcrição…"}};
@@ -749,26 +782,6 @@ $("record").onclick=()=>{
  mic.onerror=()=>{killed=true;$("recStatus").textContent="O microfone não transcreveu. Você pode usar o texto."};
  mic.onend=()=>{rec=null;$("record").textContent="Iniciar microfone";if(!killed&&liveSpeech.trim()&&$("capture").open)applyText()};
  try{mic.start()}catch{rec=null;$("recStatus").textContent="Não consegui abrir o microfone. Você pode digitar."}
-};
-$("prefsBtn").onclick=()=>{
- $("endPref").value=fmt(db.end);$("durPref").value=db.dur;
- $("prefsError").textContent="";$("soundStatus").textContent="";$("soundPref").checked=db.sound!==false;
- $("categorySettings").innerHTML=Object.entries(palette()).map(([name,color])=>categoryRow(name,color)).join("");
- $("preferences").showModal();
-};
-$("categoryAdd").onclick=()=>{
- const settings=$("categorySettings");
- if(settings.children.length>=32){$("prefsError").textContent="Você pode ter até 32 categorias.";return;}
- settings.insertAdjacentHTML("beforeend",categoryRow("","#BE9CFF"));
- settings.lastElementChild.querySelector("[data-category-name]").focus();
-};
-$("testSound").onclick=async()=>{if(!$("soundPref").checked){$("soundStatus").textContent="Ative Sons da Rotina para testar.";return;}const ok=await sound("test",true);$("soundStatus").textContent=ok?"Som de teste reproduzido.":"O navegador não liberou o áudio. Confira se a aba está sem som e tente de novo.";};
-$("prefClose").onclick=()=>closePanel($("preferences"));
-$("savePrefs").onclick=()=>{
- const n=time($("endPref").value),d=+$("durPref").value;
- if(n==null||n<540||!Number.isInteger(d)||d<5||d>180){$("prefsError").textContent="Use um fim de dia a partir das 09h e duração de 5 a 180 min.";return;}
- if(!ready||errored||!applyCategories())return;
- db.end=n;db.dur=d;db.sound=$("soundPref").checked;save();closePanel($("preferences"));render();box("Preferências atualizadas.");
 };
 if(example){
  db=exampleState(today);ready=true;

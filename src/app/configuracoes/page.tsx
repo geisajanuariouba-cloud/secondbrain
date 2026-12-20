@@ -1,14 +1,14 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Settings, Sun, Moon, Bell, User, Database, Palette, Check,
   Zap, Mail, MessageCircle, Plus, Trash2, ChevronRight,
   Wifi, WifiOff, RefreshCw, AlertCircle, CheckCircle2,
   Tag, ArrowRight, Phone, Edit3, Save, X, BookOpen, Loader2,
-  ExternalLink, Copy, Terminal, Briefcase,
+  ExternalLink, Copy, Terminal, Briefcase, SlidersHorizontal,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
@@ -20,7 +20,7 @@ import {
   enablePush, disablePush, isPushEnabled, isPushSupported,
 } from "@/lib/push-client";
 
-type Tab = "geral" | "notificacoes" | "automacoes" | "dados";
+type Tab = "geral" | "notificacoes" | "automacoes" | "dados" | "preferencias";
 
 type IntegrationStatus = {
   gmail: boolean;
@@ -225,6 +225,7 @@ export default function ConfiguracoesPage() {
     { id: "notificacoes", label: "Notificações", icon: <Bell size={15} /> },
     { id: "automacoes", label: "Automações", icon: <Zap size={15} /> },
     { id: "dados", label: "Dados", icon: <Database size={15} /> },
+    { id: "preferencias", label: "Preferências", icon: <SlidersHorizontal size={15} /> },
   ];
 
   const allConnected = status && status.gmail && status.gmailConnected && status.claude && status.whatsapp;
@@ -238,21 +239,22 @@ export default function ConfiguracoesPage() {
         accent="var(--primary)"
       />
 
-      <div className="flex gap-1 rounded-2xl border border-border bg-surface-2/60 p-1">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-surface-2/60 p-1 sm:grid-cols-5">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className="relative flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all"
+              aria-pressed={active}
+              className="relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2.5 text-[11px] font-semibold transition-all sm:px-3 sm:text-sm"
               style={{
                 color: active ? "var(--primary-fg)" : "var(--text-secondary)",
                 background: active ? "var(--primary)" : "transparent",
               }}
             >
               {tab.icon}
-              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="truncate">{tab.label}</span>
               {tab.id === "automacoes" && !allConnected && (
                 <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-warning" />
               )}
@@ -920,6 +922,12 @@ export default function ConfiguracoesPage() {
           </motion.div>
         )}
 
+        {activeTab === "preferencias" && (
+          <motion.div key="preferencias" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <RoutinePreferences />
+          </motion.div>
+        )}
+
         {/* ── DADOS ── */}
         {activeTab === "dados" && (
           <motion.div key="dados" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-6">
@@ -954,6 +962,45 @@ export default function ConfiguracoesPage() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function RoutinePreferences() {
+  const ref = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const frame = ref.current;
+    if (!frame) return;
+    let observer: ResizeObserver | undefined;
+
+    function watch() {
+      observer?.disconnect();
+      const body = frame?.contentDocument?.body;
+      if (!body) return;
+      const measure = () => {
+        if (frame) frame.style.height = `${Math.max(300, Math.ceil(body.getBoundingClientRect().height) + 2)}px`;
+      };
+      observer = new ResizeObserver(measure);
+      observer.observe(body);
+      measure();
+    }
+
+    frame.addEventListener("load", watch);
+    watch();
+    return () => {
+      observer?.disconnect();
+      frame.removeEventListener("load", watch);
+    };
+  }, []);
+
+  return (
+    <iframe
+      ref={ref}
+      title="Preferências da Rotina"
+      src="/rotina/painel?preferencias=1"
+      allow="autoplay 'self'"
+      className="block w-full min-h-[300px] rounded-2xl border border-border bg-white"
+    />
   );
 }
 
