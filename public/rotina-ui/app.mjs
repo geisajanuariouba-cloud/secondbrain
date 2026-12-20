@@ -1,6 +1,6 @@
-import {iso,shift,fmt,norm,parse,space,overlaps,resolve} from "./model.mjs";
+import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority} from "./model.mjs?v=8";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=6";
-import {exampleState} from "./example.mjs";
+import {exampleState} from "./example.mjs?v=9";
 const $=x=>document.getElementById(x), today=iso(new Date());
 const example=new URLSearchParams(location.search).get("exemplo")==="1";
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -72,7 +72,7 @@ function completeTask(id,origin,byIcon=false,source=null){
 const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T12:00"))&&iso(new Date(d+"T12:00"))===d;
 const time=(s)=>{const m=s.match(/^(\d\d):(\d\d)$/);return m?+m[1]*60+ +m[2]:null};
 const label=x=>x.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
-const when=x=>x.start==null?(x.intent?.start!=null?fmt(x.intent.start):""):fmt(x.start);
+const when=x=>x.start==null?(Number.isInteger(x.intent?.start)?fmt(x.intent.start):Number.isInteger(x.lastSlot?.start)?fmt(x.lastSlot.start):""):fmt(x.start);
 const box=(msg,canUndo=false)=>{
  const el=$("notice");el.innerHTML=safe(msg)+(canUndo?' <button type="button" class="quiet" id="undoBtn">Desfazer</button>':"");el.classList.remove("hidden");
  if(canUndo)$("undoBtn").onclick=()=>{
@@ -131,12 +131,23 @@ let activePalette=null;
 const colorStyle=area=>colorProps(area,activePalette??palette());
 const theme=area=>Object.hasOwn(kinds,area)?kinds[area]:kinds.Pessoal;
 const icon=area=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${theme(area)[1]}</svg>`;
+const priorityOf=(x,d=date)=>{
+ if(x.priority&&Object.hasOwn(priorities,x.priority))return x.priority;
+ if(x.urgent||x.due&&x.due<=d)return "high";
+ return inferPriority(x.detail||x.title);
+};
+const rankOf=(x,d)=>priorityRank[priorityOf(x,d)];
+const priorityChip=(x,d=date,compact=false)=>{
+ const p=priorityOf(x,d), label=priorities[p];
+ return '<span class="priority-chip p-'+p+(compact?' compact':'')+'" title="Prioridade '+label+'" aria-label="Prioridade '+label+'"><i aria-hidden="true"></i>'+(compact?'':label)+'</span>';
+};
+const priorityOptions=x=>Object.entries(priorities).map(([key,label])=>'<option value="'+key+'"'+(key===priorityOf(x)?" selected":"")+'>'+label+'</option>').join("");
 const row=(x,loose=false,d=date)=>{
  const hue=theme(x.area)[0], colors=colorStyle(x.area);
  const suggest=d==="inbox"&&x.intent?.start!=null?" · pedido: "+fmt(x.intent.start):"";
  const info=safe(x.area)+(x.start!=null?" · "+fmt(x.start)+"–"+fmt(x.start+x.duration):" · "+x.duration+" min")+suggest+(x.done?" · Concluído":x.fixed?" · Fixo":"");
- if(loose)return `<button type="button" class="inbox-card cat-${hue}" style="${colors}" ${x.done?`data-task="${safe(x.id)}"`:`data-grab="${safe(x.id)}"`} data-task-date="${d}" draggable="false"><span class="task-icon">${icon(x.area)}</span><span><strong>${safe(x.title)}</strong><small>${info}</small></span></button>`;
- return `<div class="task cat-${hue} ${x.fixed?"fixed":""} ${x.done?"done":""}" style="${colors}"><span class="tag">${safe(when(x))}</span><button type="button" class="task-icon task-check${x.done?" checked":""}" data-complete="${safe(x.id)}" data-task-date="${d}" aria-pressed="${!!x.done}" aria-label="${x.done?"Reabrir":"Concluir"} ${safe(x.title)}" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}">${x.done?checkSvg:icon(x.area)}</button><button class="task-body" data-task="${safe(x.id)}" data-return="${safe(x.id)}" draggable="false" data-task-date="${d}">${safe(x.title)}<small>${info}</small></button></div>`;
+ if(loose)return `<button type="button" class="inbox-card cat-${hue}" style="${colors}" data-grab="${safe(x.id)}" data-task-date="${d}" draggable="false"><span class="task-icon">${icon(x.area)}</span><span><strong>${safe(x.title)}</strong><small>${info}</small>${priorityChip(x,d==="inbox"?date:d)}</span></button>`;
+ return `<div class="task cat-${hue} ${x.fixed?"fixed":""} ${x.done?"done":""}" style="${colors}"><span class="tag">${safe(when(x))}</span><button type="button" class="task-icon task-check${x.done?" checked":""}" data-complete="${safe(x.id)}" data-task-date="${d}" aria-pressed="${!!x.done}" aria-label="${x.done?"Reabrir":"Concluir"} ${safe(x.title)}" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}">${x.done?checkSvg:icon(x.area)}</button><button class="task-body" data-task="${safe(x.id)}" data-return="${safe(x.id)}" draggable="false" data-task-date="${d}">${safe(x.title)}<small>${info}</small>${priorityChip(x,d)}</button></div>`;
 };
 const longDate=d=>new Date(d+"T12:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
 const shortDate=d=>new Date(d+"T12:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
@@ -144,7 +155,10 @@ const weekday=d=>new Date(d+"T12:00").toLocaleDateString("pt-BR",{weekday:"short
 const weekStart=d=>shift(d,-((new Date(d+"T12:00").getDay()+6)%7));
 const monthLabel=ym=>new Date(ym+"-01T12:00").toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
 const entries=d=>db.days[d]?.items??[];
-const allLoose=(includeDone=false)=>[...inbox().map(x=>({x,d:"inbox"})),...Object.entries(db.days).flatMap(([d,v])=>v.items.filter(x=>x.start==null&&!x.fixed&&(includeDone||!x.done)).map(x=>({x,d}))).sort((a,b)=>(a.d===date?-1:0)-(b.d===date?-1:0)||a.d.localeCompare(b.d))];
+const allLoose=(includeDone=false)=>[
+ ...inbox().map(x=>({x,d:"inbox"})),
+ ...Object.entries(db.days).flatMap(([d,v])=>v.items.filter(x=>x.start==null&&!x.fixed&&(includeDone||!x.done)).map(x=>({x,d})))
+ ].sort((a,b)=>Number(a.x.done)-Number(b.x.done)||rankOf(b.x,date)-rankOf(a.x,date)||(a.d===date?-1:0)-(b.d===date?-1:0)||a.d.localeCompare(b.d));
 const chartTicks=(percentage,total=34)=>Array.from({length:total},(_,i)=>'<i class="'+(i<Math.round(total*percentage/100)?'filled':'')+'" style="--i:'+i+'"></i>').join("");
 const flame='<svg aria-hidden="true" viewBox="0 0 24 24"><defs><linearGradient id="routineFireGradient" x1="0" y1="0" x2="0" y2="1"><stop class="fire-tip" offset="0%"/><stop class="fire-mid" offset="54%"/><stop class="fire-base" offset="100%"/></linearGradient></defs><path class="fire-outer" fill="url(#routineFireGradient)" d="M13.1 1.9c.5 4.7-2 5.9-3.2 7.6-1.1-.9-1.5-2.1-1.4-3.5C5.2 9.3 4.2 11.8 4.2 14.3a7.8 7.8 0 0 0 15.6 0c0-3.2-1.6-5.6-3-6.8.1 1.9-.9 2.7-1.7 3.2.6-3.5-.2-6-2-8.8Z"/><path class="fire-core" fill="currentColor" d="M12 20.4c-1.9 0-3.4-1.4-3.4-3.2 0-1.7 1.5-3.5 2.9-4.7.2 1.1.8 2 1.6 2.5.4-.3.8-.8 1-1.3 1 1 1.4 2 1.4 3.5 0 1.8-1.6 3.2-3.5 3.2Z"/></svg><span class="fire-sparks" aria-hidden="true"><b></b><b></b><b></b></span>';
 let simulatedStreak=null;
@@ -202,9 +216,9 @@ function miniRender(){
 function monthHtml(){
  const headers=Array.from({length:7},(_,i)=>'<span class="month-weekday">'+safe(weekday(shift("2026-01-05",i)))+'</span>').join("");
  return '<div class="month-grid">'+headers+monthDates(date.slice(0,7)).map(d=>{
-  const list=entries(d).filter(x=>x.start!=null).sort((a,b)=>a.start-b.start);
+  const list=entries(d).filter(x=>x.start!=null).sort((a,b)=>a.start-b.start||rankOf(b,date)-rankOf(a,date));
   return '<div class="month-cell '+(d.slice(0,7)!==date.slice(0,7)?'outside ':'')+(d===date?'chosen':'')+'" data-drop-date="'+d+'" data-drop="auto"><button class="month-date" type="button" data-day="'+d+'" data-return-day aria-label="Abrir dia '+safe(longDate(d))+'"><strong>'+ +d.slice(8)+'</strong></button>'+
-  list.slice(0,3).map(x=>'<button type="button" class="month-event cat-'+theme(x.area)[0]+'" style="'+colorStyle(x.area)+'" data-task="'+safe(x.id)+'" data-return="'+safe(x.id)+'" draggable="false" data-task-date="'+d+'">'+fmt(x.start)+' '+safe(x.title)+'</button>').join("")+
+  list.slice(0,3).map(x=>'<button type="button" class="month-event cat-'+theme(x.area)[0]+'" style="'+colorStyle(x.area)+'" data-task="'+safe(x.id)+'" data-return="'+safe(x.id)+'" draggable="false" data-task-date="'+d+'">'+priorityChip(x,d,true)+fmt(x.start)+' '+safe(x.title)+'</button>').join("")+
   (list.length>3?'<button class="month-more" type="button" data-day="'+d+'" data-return-day>+'+(list.length-3)+'</button>':"")+'</div>';
  }).join("")+'</div>';
 }
@@ -219,13 +233,13 @@ function weekHtml(){
   const items=entries(d).filter(x=>x.start!=null);
   html+='<div class="week-col"><button class="week-head" type="button" data-day="'+d+'" data-return-day aria-pressed="'+(d===date)+'"><strong>'+ +d.slice(8)+'</strong><small>'+safe(weekday(d))+'</small></button><div class="week-slots">'+
    slots.map(n=>'<div class="week-slot '+(n%60===0?'on-hour':'')+'" data-drop="'+n+'" data-drop-date="'+d+'"></div>').join("")+
-   items.map(x=>'<button class="week-event cat-'+theme(x.area)[0]+(x.done?' finished':'')+'" type="button" data-task="'+safe(x.id)+'" data-return="'+safe(x.id)+'" draggable="false" data-task-date="'+d+'" style="top:'+((x.start-start)*(26/30))+'px;height:'+Math.max(21,x.duration*(26/30)-2)+'px;'+colorStyle(x.area)+'"><strong>'+safe(x.title)+'</strong><small>'+fmt(x.start)+'–'+fmt(x.start+x.duration)+'</small></button>').join("")+'</div></div>';
+   items.map(x=>'<button class="week-event cat-'+theme(x.area)[0]+(x.done?' finished':'')+'" type="button" data-task="'+safe(x.id)+'" data-return="'+safe(x.id)+'" draggable="false" data-task-date="'+d+'" style="top:'+((x.start-start)*(26/30))+'px;height:'+Math.max(21,x.duration*(26/30)-2)+'px;'+colorStyle(x.area)+'"><strong>'+safe(x.title)+'</strong><small>'+priorityChip(x,d,true)+fmt(x.start)+'–'+fmt(x.start+x.duration)+'</small></button>').join("")+'</div></div>';
  }
  return html+'</div></div>';
 }
 function gaps(start,end){
- const marks=Array.from({length:Math.ceil((end-start)/30)},(_,i)=>start+i*30);
- return '<div class="gap-row"><span class="gap-time">'+fmt(start)+'</span><div class="gap-block"><div class="gap-caption"><span>'+fmt(start)+'–'+fmt(end)+' livre</span><button type="button" class="quiet" data-pick="'+start+'">Encaixar</button></div><div class="gap-slots">'+marks.map(n=>'<span data-drop="'+n+'" class="day-drop" title="'+fmt(n)+'">'+fmt(n)+'</span>').join("")+'</div></div></div>';
+ const marks=[start];for(let n=(Math.floor(start/30)+1)*30;n<end;n+=30)marks.push(n);
+ return '<div class="gap-row"><span class="gap-time">'+fmt(start)+'</span><div class="gap-block" data-drop="'+start+'"><div class="gap-caption"><span>'+fmt(start)+'–'+fmt(end)+' livre</span><button type="button" class="quiet" data-pick="'+start+'">Encaixar</button></div><div class="gap-slots">'+marks.map(n=>'<span data-drop="'+n+'" class="day-drop" title="'+fmt(n)+'">'+fmt(n)+'</span>').join("")+'</div></div></div>';
 }
 function render(){
  activePalette=palette();
@@ -239,10 +253,10 @@ function render(){
  $("days").innerHTML=Array.from({length:7},(_,i)=>{const d=shift(weekStart(date),i);return '<button type="button" data-day="'+d+'" aria-label="'+safe(longDate(d))+'" aria-pressed="'+(d===date)+'"><small>'+safe(weekday(d))+'</small><strong>'+ +d.slice(8)+'</strong></button>';}).join("");
  const items=entries(date),questions=db.days[date]?.questions??[];
  overview(items);
- const u=items.filter(x=>!x.done&&(x.urgent||x.due&&x.due<=date));
+ const u=items.filter(x=>!x.done&&(priorityOf(x,date)==="now"||x.urgent||x.due&&x.due<=date)).sort((a,b)=>rankOf(b,date)-rankOf(a,date));
  $("urg").classList.toggle("hidden",!u.length);
- $("urg").innerHTML='<div class="eyebrow">Precisa de atenção</div>'+u.map(x=>'<button type="button" data-task="'+safe(x.id)+'">'+safe(x.title)+'<small>'+safe(x.urgent||(x.due<date?"Prazo vencido":"Vence hoje"))+'</small></button>').join("");
- const listed=items.filter(x=>x.start!=null).sort((a,b)=>a.start-b.start);
+ $("urg").innerHTML='<div class="eyebrow">Precisa de atenção</div>'+u.map(x=>'<button type="button" data-task="'+safe(x.id)+'">'+safe(x.title)+'<small>'+safe(priorityOf(x,date)==="now"?"Agora":x.urgent||(x.due<date?"Prazo vencido":"Vence hoje"))+'</small></button>').join("");
+ const listed=items.filter(x=>x.start!=null).sort((a,b)=>a.start-b.start||rankOf(b,date)-rankOf(a,date));
  let cur=Math.min(480,listed[0]?.start??480), html="";
  for(const x of listed){if(x.start-cur>=10)html+=gaps(cur,x.start);html+=row(x);cur=Math.max(cur,x.start+x.duration);}
  if(db.end-cur>=10)html+=gaps(cur,db.end);
@@ -268,7 +282,7 @@ function applyParsed(x,opt={}){
  const old=f[0];
  if(old&&x.start==null&&!x.due&&!x.duration)return {unchanged:true};
  const fixed=opt.fixed??(old?old.fixed??false:x.start!==null);
- const n={...(old??{}),id:old?.id||uid(),title:old?.title||x.text,area:old?.area||chosenArea(x.area),start:x.start??old?.start??null,duration:x.duration??old?.duration??db.dur,due:x.due??old?.due??null,fixed,detail:old?.detail||x.raw,origin:opt.origin||old?.origin||null,done:false};
+ const n={...(old??{}),id:old?.id||uid(),title:old?.title||x.text,area:old?.area||chosenArea(x.area),start:x.start??old?.start??null,duration:x.duration??old?.duration??db.dur,due:x.due??old?.due??null,fixed,priority:old?.priority??x.priority,detail:old?.detail||x.raw,origin:opt.origin||old?.origin||null,done:false};
  if(n.start!=null&&(n.duration<1||n.start+n.duration>1440)){addQuestion(d,x,"Qual duração cabe no dia?");return {pending:true}}
  const items=d.items.filter(y=>y.id!==n.id);items.push(n);
  let moves=[];
@@ -286,7 +300,7 @@ function applyText(){
  if(inbox().length+parsed.length>200){$("recStatus").textContent="A lateral está cheia. Encaixe algumas tarefas primeiro.";return;}
  for(const x of parsed)inbox().push({
   id:uid(),title:x.text.slice(0,180),area:chosenArea(x.area),detail:x.raw,duration:Number.isInteger(x.duration)&&x.duration>0&&x.duration<=900?x.duration:db.dur,
-  start:null,fixed:false,done:false,due:x.due??null,intent:{...x,duration:x.duration??null}
+  start:null,fixed:false,done:false,priority:!x.priorityExplicit&&x.priority==="medium"&&x.due&&x.due<=date?"high":x.priority,due:x.due??null,intent:{...x,duration:x.duration??null}
  });
  save();$("capture").close();$("transcript").value="";render();cue("capture");
  $("taskTray").classList.remove("minimized");$("taskTray").parentElement.classList.remove("tray-folded");
@@ -295,7 +309,7 @@ function applyText(){
 }
 function organizeDay(){
  if(!ready||errored)return;
- const jobs=allLoose().sort((a,b)=>Number(!!b.x.intent?.fixed)-Number(!!a.x.intent?.fixed)||Number(b.x.intent?.start!=null)-Number(a.x.intent?.start!=null)||Number(!!b.x.due)-Number(!!a.x.due));
+ const jobs=allLoose().sort((a,b)=>Number(!!b.x.intent?.fixed)-Number(!!a.x.intent?.fixed)||Number(b.x.intent?.start!=null)-Number(a.x.intent?.start!=null)||rankOf(b.x,date)-rankOf(a.x,date)||Number(!!b.x.due)-Number(!!a.x.due));
  let placed=0, kept=0;
  const moves=[];
  for(const {x,d} of jobs){
@@ -322,25 +336,26 @@ function moveNotice(moves){
 }
 function detail(id,suggest,origin=date){
  const x=task(id,origin);if(!x)return;
- const flex=!x.fixed&&!x.done, type=x.type??(/\b(call|ligacao|reuniao|chamada)\b/.test(norm(x.title))?"call":"task");
+ const flex=!x.fixed, type=x.type??(/\b(call|ligacao|reuniao|chamada)\b/.test(norm(x.title))?"call":"task");
  const areas=Object.keys(palette());if(!areas.includes(x.area))areas.push(x.area);
  $("detail").innerHTML=`<div class="dialog-head"><div><div class="eyebrow">${safe(x.area)}</div><h2>${safe(x.title)}</h2></div><button type="button" class="quiet" data-close="detail">Fechar</button></div>
  <p class="detail-date">${origin==="inbox"?"Na lateral":safe(longDate(origin))} · ${x.start==null?"Sem horário":fmt(x.start)+"–"+fmt(x.start+x.duration)}${x.fixed?" · Fixo":""}${x.origin?" · "+safe(x.origin):""}</p>
  <div class="detail-fields"><label class="wide">Nome da tarefa<input id="taskTitle" maxlength="180" value="${safe(x.title)}"></label>
  <label>Categoria<select id="taskArea" aria-label="Categoria">${areas.map(a=>'<option'+(a===x.area?' selected':'')+'>'+safe(a)+'</option>').join("")}</select></label>
+ <label>Prioridade<select id="taskPriority" aria-label="Prioridade">${priorityOptions(x)}</select></label>
  <label>Tipo<select id="taskType" aria-label="Tipo"><option value="task"${type==="task"?" selected":""}>Tarefa</option><option value="call"${type==="call"?" selected":""}>Ligação / reunião</option></select></label>
  <div id="callFields" class="wide detail-fields ${type==="call"?"":"hidden"}"><label>Com quem<input id="callPerson" maxlength="150" value="${safe(x.callPerson)}"></label><label>Link ou telefone<input id="callContact" maxlength="300" value="${safe(x.callContact)}"></label></div>
  <label class="wide">O que precisa sair<textarea id="taskNotes" rows="4" maxlength="2800">${safe(x.detail)}</textarea></label>
  ${x.steps?.length?'<div class="wide"><h3>Passos</h3><ol class="steps">'+x.steps.map(s=>'<li>'+safe(s)+'</li>').join("")+'</ol></div>':""}
  </div><button type="button" class="primary" id="taskSave">Salvar detalhes</button>
- ${flex?`<div class="detail-schedule"><h3>Encaixar no calendário</h3><div class="detail-fields"><label>Dia<input id="moveDay" aria-label="Dia" type="date" value="${safe(x.start==null&&validDate(x.intent?.date)?x.intent.date:x.start==null?date:origin)}"></label><label>Início<input id="moveTime" aria-label="Início" type="time" value="${suggest!=null?fmt(suggest):x.start==null?(x.intent?.start!=null?fmt(x.intent.start):""):fmt(x.start)}"></label></div><button type="button" class="quiet" id="placeBtn">Encaixar</button></div>`:""}
+ ${flex?`<div class="detail-schedule"><h3>Encaixar no calendário</h3><div class="detail-fields"><label>Dia<input id="moveDay" aria-label="Dia" type="date" value="${safe(x.start==null?(validDate(x.intent?.date)?x.intent.date:validDate(x.lastSlot?.date)?x.lastSlot.date:date):origin)}"></label><label>Início<input id="moveTime" aria-label="Início" type="time" value="${suggest!=null?fmt(suggest):x.start==null?(Number.isInteger(x.intent?.start)?fmt(x.intent.start):Number.isInteger(x.lastSlot?.start)?fmt(x.lastSlot.start):""):fmt(x.start)}"></label></div><button type="button" class="quiet" id="placeBtn">Encaixar</button></div>`:""}
  <p id="placeError" role="alert"></p><div class="detail-footer"><button type="button" class="quiet" id="doneBtn">${x.done?"Reabrir tarefa":"Marcar como concluída"}</button>${x.start!=null?'<button type="button" class="quiet" id="unplace">Voltar para Sem horário</button>':""}</div>`;
  if(!$("detail").open)$("detail").showModal();
  $("taskType").onchange=()=>$("callFields").classList.toggle("hidden",$("taskType").value!=="call");
  const readDetails=()=>{
   const title=$("taskTitle").value.trim(), area=$("taskArea").value, type=$("taskType").value;
   if(!title){$("placeError").textContent="Escreva um nome para a tarefa.";return null;}
-  return {title,area,type,detail:$("taskNotes").value.trim(),callPerson:$("callPerson").value.trim(),callContact:$("callContact").value.trim()};
+  return {title,area,type,priority:$("taskPriority").value,detail:$("taskNotes").value.trim(),callPerson:$("callPerson").value.trim(),callContact:$("callContact").value.trim()};
  };
  $("taskSave").onclick=()=>{const patch=readDetails();if(!patch||!ready||errored)return;Object.assign(x,patch);save();render();$("detail").close();box("Detalhes salvos.");};
  if($("placeBtn"))$("placeBtn").onclick=()=>{
@@ -354,7 +369,7 @@ function detail(id,suggest,origin=date){
 function returnToLoose(id,origin){
  const t=task(id,origin);if(!ready||errored||!t||t.start==null||origin==="inbox")return false;
  undo={id,origin,target:origin,before:t.start,beforeFixed:!!t.fixed};
- t.start=null;t.fixed=false;delete t.intent;
+ t.lastSlot={date:origin,start:t.start};t.start=null;t.fixed=false;delete t.intent;
  const w=document.querySelector(".week-wrap"),scroll=w?[w.scrollLeft,w.scrollTop]:null;
  save();render();
  if(scroll){const nw=document.querySelector(".week-wrap");if(nw){nw.scrollLeft=scroll[0];nw.scrollTop=scroll[1];}}
@@ -364,11 +379,11 @@ function returnToLoose(id,origin){
 }
 function place(id,n,origin=date,target=date,patch=null,silent=false){
  const t=task(id,origin);
- if(!ready||errored||!t||t.fixed||t.done||!validDate(target)||n==null||n<0)return "Escolha um dia e um horário livre.";
- if(n+t.duration>db.end||entries(target).some(x=>x.id!==id&&overlaps(x,{...t,start:n})))return "Não cabe aí. Escolha outro intervalo.";
+ if(!ready||errored||!t||t.fixed||!validDate(target)||!Number.isInteger(n)||n<0)return "Escolha um dia e um horário livre.";
+ if(n+t.duration>1440||entries(target).some(x=>x.id!==id&&overlaps(x,{...t,start:n})))return "Não cabe aí. Escolha outro intervalo.";
  const before=t.start,intent=t.intent;
  if(origin!==target){detach(id,origin);day(target).items.push(t);}
- delete t.intent;
+ delete t.intent;delete t.lastSlot;
  if(patch)Object.assign(t,patch);
  t.start=n;undo={id,origin,target,before,intent};
  const w=document.querySelector(".week-wrap"),scroll=w?[w.scrollLeft,w.scrollTop]:null;
@@ -379,7 +394,7 @@ function place(id,n,origin=date,target=date,patch=null,silent=false){
 }
 function picker(n){
  $("resolve").innerHTML='<div class="dialog-head"><h2>Encaixar às '+fmt(n)+'</h2><button type="button" class="quiet" data-close="resolve">Fechar</button></div><p>Escolha uma tarefa sem horário.</p>'+
- allLoose().map(({x,d})=>'<button type="button" class="quiet" data-fit="'+safe(x.id)+'" data-task-date="'+d+'" data-time="'+n+'">'+safe(x.title)+' · '+x.duration+' min</button> ').join("")+'<p id="selectError" role="alert"></p>';
+ allLoose().map(({x,d})=>'<button type="button" class="quiet" data-fit="'+safe(x.id)+'" data-task-date="'+d+'" data-time="'+n+'">'+safe(x.title)+' · '+priorities[priorityOf(x,date)]+' · '+x.duration+' min</button> ').join("")+'<p id="selectError" role="alert"></p>';
  $("resolve").showModal();
 }
 function detailQuestion(id){
@@ -410,7 +425,7 @@ function startDrag(e,b){
 function dropTarget(el){
  if(drag?.returning)return el?.closest("#taskTray")?{point:$("taskTray"),returning:true}:null;
  const point=el?.closest("[data-drop]");
- if(!point)return null;
+ if(!point){const occupied=el?.closest("#timeline [data-task]");return occupied?{point:occupied,blocked:true}:null;}
  const target=point.dataset.dropDate||date;
  return {point,target,n:point.dataset.drop==="auto"?"auto":Number(point.dataset.drop)};
 }
@@ -420,11 +435,11 @@ function updateDrag(){
  const x=Math.max(-16,Math.min(innerWidth-34,clientX-drag.ox)), y=Math.max(0,Math.min(innerHeight-35,clientY-drag.oy));
  drag.node.style.transform=`translate3d(${x}px,${y}px,0) rotate(-1.6deg) scale(1.025)`;
  drag.x=x;drag.y=y;
- if(drag.target&&drag.target!==pos?.point)drag.target.classList.remove("active");
+ if(drag.target&&drag.target!==pos?.point)drag.target.classList.remove("active","blocked-drop");
  drag.target=pos?.point;
  if(pos){
-  pos.point.classList.add("active");
-  drag.node.querySelector(".drag-hint").textContent=pos.returning?"Sem horário":shortDate(pos.target)+(pos.n==="auto"?" · primeiro horário livre":" · "+fmt(pos.n));
+  pos.point.classList.add(pos.blocked?"blocked-drop":"active");
+  drag.node.querySelector(".drag-hint").textContent=pos.blocked?"Horário ocupado":pos.returning?"Sem horário":shortDate(pos.target)+(pos.n==="auto"?" · primeiro horário livre":" · "+fmt(pos.n));
  }else drag.node.querySelector(".drag-hint").textContent="";
 }
 function autoScroll(){
@@ -444,7 +459,7 @@ document.addEventListener("pointermove",e=>{
   drag.moved=true;drag.source.setPointerCapture(e.pointerId);
   drag.node=document.createElement("div");drag.node.className="drag-card";drag.node.setAttribute("aria-hidden","true");
   const t=task(drag.id,drag.date);
-  drag.node.innerHTML='<span class="task-icon">'+icon(t.area)+'</span><span><strong>'+safe(t.title)+'</strong><small>'+safe(t.area)+'</small></span><span class="drag-hint"></span>';
+  drag.node.innerHTML='<span class="task-icon">'+icon(t.area)+'</span><span><strong>'+safe(t.title)+'</strong><small>'+safe(t.area)+'</small>'+priorityChip(t,date)+'</span><span class="drag-hint"></span>';
   drag.node.style.cssText=colorStyle(t.area);drag.width=Math.max(126,Math.min(drag.width,300));drag.node.style.width=drag.width+"px";
   drag.ox=Math.min(drag.ox,105);
   drag.source.classList.add("drag-origin");document.body.append(drag.node);cue("pickup");
@@ -466,7 +481,8 @@ function endDrag(e,cancel=false){
  const d=drag, under=cancel?null:document.elementFromPoint(e.clientX,e.clientY);
  const pos=under?dropTarget(under):null;drag=null;cancelAnimationFrame(scrollFrame);scrollFrame=0;
  if(!d.moved)return;
- didDrag=true;setTimeout(()=>didDrag=false,280);d.target?.classList.remove("active");
+ didDrag=true;setTimeout(()=>didDrag=false,280);d.target?.classList.remove("active","blocked-drop");
+ if(pos?.blocked){settle(d,d.source,false);box("Esse horário já está ocupado.");cue("error");return;}
  if(pos?.returning){
   const ok=returnToLoose(d.id,d.date);
   const target=$("loose").querySelector('[data-grab="'+CSS.escape(d.id)+'"],[data-task="'+CSS.escape(d.id)+'"]');

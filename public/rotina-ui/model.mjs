@@ -30,7 +30,8 @@ function dayFor(s,current){
 export function parse(input,base){
  const terms=input.trim().split(/\s*(?:;|\n|\.(?!\d)|,(?!\d))\s*/i).filter(Boolean);
  // Keep commas and conjunctions out of hour expressions, but split new spoken actions.
- const parts=terms.flatMap(p=>p.split(new RegExp("\\s+e\\s+(?=(?:"+verbs+"))","i"))).filter(Boolean);
+ const parts=terms.flatMap(p=>p.split(new RegExp("\\s+e\\s+(?=(?:"+verbs+"))","i"))).filter(Boolean)
+  .reduce((a,p)=>{if(a.length&&/^prioridade\b/.test(norm(p))&&spokenPriority.test(norm(p)))a[a.length-1]+=" "+p;else a.push(p);return a;},[]);
  return parts.map(raw=>{
   const s=norm(raw), clocks=getTimes(raw), mins=s.match(/\b(\d{1,3})\s*(?:min(?:uto)?s?|min\.)\b/)?.[1];
   const rel=s.match(/\b(?:depois|apos|antes)\s+(?:da|do|de|das|dos)\s+(.+)/)?.[1]?.replace(/[.!?].*$/,"");
@@ -41,10 +42,24 @@ export function parse(input,base){
     .replace(/\b(?:por\s+)?\d+\s*min(?:uto)?s?\b/gi,"").replace(/\b(?:por\s+)?meia hora\b/gi,"")
     .replace(/\b(?:depois|após|antes)\s+(?:da|do|de|das|dos)\s+.+$/i,"").replace(/\baté\s+(?:amanhã|segunda(?:-feira)?|terça(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|sábado|domingo)\b.*$/i,"")
     .replace(/\s+(?:às|as|até|a|de)\s*$/i,"").replace(/^[\s.,:-]+|[\s.,:!?-]+$/g,"").replace(/\s+/g," ");
+  text=text.replace(/(?:^|\s+)prioridade\s*(?:é\s+|e\s+|[:=-]\s*)?(?:agora|altíssima|altissima|máxima|maxima|alta|média|media|normal|baixa)(?=\s|$)[.!]?/gi," ").trim().replace(/[\s,;:—-]+$/,"");
   text=text.charAt(0).toUpperCase()+text.slice(1);
   const deadline=s.match(/\bate\s+(amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/)?.[1];
   const area=/campanha|lavige|criativo|an[uú]ncio|trabalho/.test(s)?"Trabalho":/ingles/.test(s)?"Inglês":/\bler\b|leitura|livro/.test(s)?"Leitura":/trein|academ/.test(s)?"Treino":/estud|revis|aula|prova/.test(s)?"Estudos":"Pessoal";
   const start=clocks[0]??null,duration=clocks.length>1&&clocks[1]>clocks[0]?clocks[1]-clocks[0]:mins?+mins:/meia hora/.test(s)?30:null;
-  return {text,raw,date:deadline?base:dayFor(s,base),due:deadline?dayFor(deadline,base):null,start,duration,fixed:fixed&&start!==null,area,rel,ambiguous:(!text||!!rel||(fixed&&start!=null&&!duration))};
+  return {text,raw,date:deadline?base:dayFor(s,base),due:deadline?dayFor(deadline,base):null,start,duration,priority:inferPriority(raw),priorityExplicit:spokenPriority.test(s),fixed:fixed&&start!==null,area,rel,ambiguous:(!text||!!rel||(fixed&&start!=null&&!duration))};
  });
+}
+
+export const priorities={now:"Agora",high:"Alta",medium:"Média",low:"Baixa"};
+export const priorityRank={now:3,high:2,medium:1,low:0};
+const spokenPriority=/\bprioridade\s*(?:e\s+|[:=-]\s*)?(agora|altissima|maxima|alta|media|normal|baixa)\b/;
+export function inferPriority(raw){
+ const s=norm(String(raw??""));
+ const p=s.match(spokenPriority)?.[1];
+ if(p)return ({agora:"now",altissima:"now",maxima:"now",alta:"high",media:"medium",normal:"medium",baixa:"low"})[p];
+ if(/\b(?:sem pressa|quando der|se sobrar tempo|pode esperar|nao e urgente)\b/.test(s))return "low";
+ if(/\bagora[.!]?$/.test(s)||/\b(?:agora mesmo|assim que possivel agora|urgencia maxima|imediatamente|para agora|pra agora|isso e agora)\b/.test(s)||/^(?:agora|urgente)\b.*\bagora\b/.test(s))return "now";
+ if(/\b(?:urgente|urgencia|muito importante|prazo final|vence hoje|sem falta|nao pode esperar)\b/.test(s))return "high";
+ return "medium";
 }

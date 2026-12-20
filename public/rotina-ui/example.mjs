@@ -14,12 +14,12 @@ export function exampleState(today) {
  add(0,"estudos","Revisar biologia","Estudos",570,45,"Revisar as anotações e resolver duas questões.",{done:true,steps:["Rever o resumo","Resolver duas questões"]});
  add(0,"reuniao","Call de planejamento","Trabalho",660,45,"Alinhar as próximas entregas do projeto fictício.",{fixed:true,type:"call",callPerson:"Equipe do exemplo",steps:["Revisar pendências","Definir próximos passos"]});
  add(0,"almoco","Preparar o almoço","Alimentação",750,45,"Separar os ingredientes e preparar uma refeição simples.");
- add(0,"financeiro","Conferir o orçamento","Financeiro",885,45,"Organizar os gastos da semana em três categorias.",{due:today});
+ add(0,"financeiro","Conferir o orçamento","Financeiro",885,45,"Organizar os gastos da semana em três categorias.",{due:today,priority:"high"});
  add(0,"treino","Treinar","Treino",1020,45,"Sessão de treino do exemplo.");
- add(0,"livro","Ler um capítulo","Leitura",null,25,"Anotar uma ideia que vale guardar.");
- add(0,"mercado","Fazer lista de compras","Compras",null,20,"Revisar o que falta para a semana.");
- add(0,"hobby","Praticar desenho","Hobbies",null,35,"Fazer um esboço rápido sem compromisso.");
- add(0,"filme","Escolher um filme","Filmes e séries",null,20,"Separar duas opções para mais tarde.");
+ add(0,"livro","Ler um capítulo","Leitura",null,25,"Anotar uma ideia que vale guardar.",{priority:"low"});
+ add(0,"mercado","Fazer lista de compras","Compras",null,20,"Revisar o que falta para a semana.",{priority:"now"});
+ add(0,"hobby","Praticar desenho","Hobbies",null,35,"Fazer um esboço rápido sem compromisso.",{priority:"medium"});
+ add(0,"filme","Escolher um filme","Filmes e séries",null,20,"Separar duas opções para mais tarde.",{priority:"low"});
  const todayIndex=(new Date(today+"T12:00").getDay()+6)%7;
  for(let i=0;i<7;i++){
   const day=i-todayIndex;if(!day)continue;
