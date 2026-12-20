@@ -269,7 +269,7 @@ function weekHtml(){
 }
 function gaps(start,end){
  const marks=[start];for(let n=(Math.floor(start/30)+1)*30;n<end;n+=30)marks.push(n);
- return '<div class="gap-row"><span class="gap-time">'+fmt(start)+'</span><div class="gap-block" data-drop="'+start+'"><div class="gap-caption"><span>'+fmt(start)+'–'+fmt(end)+' livre</span><button type="button" class="quiet" data-pick="'+start+'">Encaixar</button></div><div class="gap-slots">'+marks.map(n=>'<span data-drop="'+n+'" class="day-drop" title="'+fmt(n)+'">'+fmt(n)+'</span>').join("")+'</div></div></div>';
+ return '<div class="gap-row"><span class="gap-time">'+fmt(start)+'</span><div class="gap-block" data-drop="'+start+'"><div class="gap-caption"><span>'+fmt(start)+'–'+fmt(end)+' livre</span></div><div class="gap-slots">'+marks.map(n=>'<span data-drop="'+n+'" class="day-drop" title="'+fmt(n)+'">'+fmt(n)+'</span>').join("")+'</div></div></div>';
 }
 function render(){
  activePalette=palette();
@@ -317,7 +317,7 @@ function applyParsed(x,opt={}){
  const items=d.items.filter(y=>y.id!==n.id);items.push(n);
  let moves=[];
  if(n.start!=null&&n.fixed){const res=resolve(items,n,db.end);if(res.error){addQuestion(d,x,res.error);return {pending:true}}moves=res.moves}
- else if(n.start!=null&&items.some(y=>y.id!==n.id&&overlaps(y,n))){addQuestion(d,x,"O horário está ocupado. Em qual horário você quer encaixar?");return {pending:true}}
+ else if(n.start!=null&&items.some(y=>y.id!==n.id&&overlaps(y,n))){addQuestion(d,x,"O horário está ocupado. Qual horário você prefere?");return {pending:true}}
  d.items=items;return {moves,id:n.id};
 }
 function applyText(){
@@ -361,8 +361,8 @@ function organizeDay(){
  else if(placed)$("notice").classList.add("hidden");
 }
 function moveNotice(moves){
- if(moves.length===1){undo=moves[0];box(`${undo.title}: ${fmt(undo.before)} → ${undo.after==null?"Pra encaixar":fmt(undo.after)}. O fixo foi mantido.`,true)}
- else{undo=null;box("Blocos flexíveis reajustados: "+moves.map(m=>m.title+" → "+(m.after==null?"Pra encaixar":fmt(m.after))).join("; ")+".")}
+ if(moves.length===1){undo=moves[0];box(`${undo.title}: ${fmt(undo.before)} → ${undo.after==null?"Sem horário":fmt(undo.after)}. O fixo foi mantido.`,true)}
+ else{undo=null;box("Blocos flexíveis reajustados: "+moves.map(m=>m.title+" → "+(m.after==null?"Sem horário":fmt(m.after))).join("; ")+".")}
 }
 let detailAnchor=null, detailPoint=null;
 function positionDetail(){
@@ -502,11 +502,6 @@ function place(id,n,origin=date,target=date,patch=null,silent=false,explicitEdit
  $("notice").classList.add("hidden");
  return null;
 }
-function picker(n){
- $("resolve").innerHTML='<div class="dialog-head"><h2>Encaixar às '+fmt(n)+'</h2><button type="button" class="quiet" data-close="resolve">Fechar</button></div><p>Escolha uma tarefa sem horário.</p>'+
- allLoose().map(({x,d})=>'<button type="button" class="quiet" data-fit="'+safe(x.id)+'" data-task-date="'+d+'" data-time="'+n+'">'+safe(x.title)+' · '+priorities[priorityOf(x,date)]+' · '+x.duration+' min</button> ').join("")+'<p id="selectError" role="alert"></p>';
- $("resolve").showModal();
-}
 function detailQuestion(id){
  question=day().questions.find(x=>x.id===id);if(!question)return;
  const needsEnd=question.prompt.includes("término");
@@ -617,8 +612,6 @@ document.addEventListener("click",e=>{
  if(b.dataset.complete){completeTask(b.dataset.complete,b.dataset.taskDate||date,true,b);return;}
  if(b.dataset.task){detail(b.dataset.task,null,b.dataset.taskDate||date,b,e.detail?e.clientX:null);cue("click");}
  if(b.dataset.grab){detail(b.dataset.grab,null,b.dataset.taskDate||date,b,e.detail?e.clientX:null);cue("click");}
- if(b.dataset.pick)picker(+b.dataset.pick);
- if(b.dataset.fit){const err=place(b.dataset.fit,+b.dataset.time,b.dataset.taskDate||date,date);if(err)$("selectError").textContent=err;else closePanel($("resolve"));}
  if(b.dataset.question)detailQuestion(b.dataset.question);
  if(b.dataset.close)closePanel($(b.dataset.close));
 });
