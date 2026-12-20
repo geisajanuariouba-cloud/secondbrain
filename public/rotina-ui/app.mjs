@@ -647,16 +647,27 @@ function startDrag(e,b){
  drag={id:t.id,date:d,startX:e.clientX,startY:e.clientY,ox:e.clientX-r.left,oy:e.clientY-r.top,
   pointer:e.pointerId,moved:false,node:null,source:b,width:r.width,rect:r,returning:!!b.dataset.return};
 }
-function dropTarget(el){
- if(drag?.returning)return el?.closest("#taskTray")?{point:$("taskTray"),returning:true}:null;
- const point=el?.closest("[data-drop]");
- if(!point){const occupied=el?.closest("#timeline [data-task]");return occupied?{point:occupied,blocked:true}:null;}
- const target=point.dataset.dropDate||date;
- return {point,target,n:point.dataset.drop==="auto"?"auto":Number(point.dataset.drop)};
+function dropTarget(el,y){
+ if(drag?.returning&&el?.closest("#taskTray"))return {point:$("taskTray"),returning:true};
+ const point=el?.closest("#timeline [data-drop]");
+ if(point)return {point,target:point.dataset.dropDate||date,n:point.dataset.drop==="auto"?"auto":Number(point.dataset.drop)};
+ const occupied=el?.closest("#timeline [data-task]");
+ if(!occupied)return null;
+ if(!drag?.returning||occupied.dataset.task!==drag.id)return {point:occupied,blocked:true};
+ const t=task(drag.id,drag.date);if(t?.start==null)return null;
+ const weekSlots=occupied.closest(".week-slots");
+ if(weekSlots){
+  const bounds=weekSlots.getBoundingClientRect(), slots=weekSlots.querySelectorAll(".week-slot");
+  const slot=slots[Math.max(0,Math.min(slots.length-1,Math.floor((y-bounds.top)/26)))];
+  if(slot)return {point:slot,target:slot.dataset.dropDate,n:Number(slot.dataset.drop)};
+ }
+ const r=occupied.getBoundingClientRect();
+ const relative=Math.max(0,Math.min(.99,(y-r.top)/Math.max(1,r.height)));
+ return {point:occupied,target:drag.date,n:t.start+Math.floor(relative*t.duration/15)*15};
 }
 function updateDrag(){
  if(!drag?.moved)return;
- const {clientX,clientY}=drag,pos=dropTarget(document.elementFromPoint(clientX,clientY));
+ const {clientX,clientY}=drag,pos=dropTarget(document.elementFromPoint(clientX,clientY),clientY);
  const x=Math.max(-16,Math.min(innerWidth-34,clientX-drag.ox)), y=Math.max(0,Math.min(innerHeight-35,clientY-drag.oy));
  drag.node.style.transform=`translate3d(${x}px,${y}px,0) rotate(-1.6deg) scale(1.025)`;
  drag.x=x;drag.y=y;
@@ -704,7 +715,7 @@ function settle(d,element,ok){
 function endDrag(e,cancel=false){
  if(!drag||e.pointerId!==drag.pointer)return;
  const d=drag, under=cancel?null:document.elementFromPoint(e.clientX,e.clientY);
- const pos=under?dropTarget(under):null;drag=null;cancelAnimationFrame(scrollFrame);scrollFrame=0;
+ const pos=under?dropTarget(under,e.clientY):null;drag=null;cancelAnimationFrame(scrollFrame);scrollFrame=0;
  if(!d.moved)return;
  didDrag=true;setTimeout(()=>didDrag=false,280);d.target?.classList.remove("active","blocked-drop");
  if(pos?.blocked){settle(d,d.source,false);box("Esse horário já está ocupado.");cue("error");return;}
@@ -715,12 +726,13 @@ function endDrag(e,cancel=false){
  }
  const t=task(d.id,d.date);
  if(!pos||!t){settle(d,d.source,false);return;}
- const n=pos.n==="auto"?space(entries(pos.target),t.duration,480,db.end):pos.n;
+ const n=pos.n==="auto"?(d.returning?t.start:space(entries(pos.target),t.duration,480,db.end)):pos.n;
  if(n==null){settle(d,d.source,false);box("Não há espaço livre nesse dia.");cue("error");return;}
- const err=place(d.id,n,d.date,pos.target,null,true);
+ if(d.returning&&n===t.start&&d.date===pos.target){settle(d,d.source,false);return;}
+ const err=place(d.id,n,d.date,pos.target,null,true,d.returning);
  if(err){settle(d,d.source,false);box(err);cue("error");return;}
  const target=$("timeline").querySelector('[data-task="'+CSS.escape(d.id)+'"]');
- settle(d,target,true);cue("drop");
+ settle(d,target,true);cue("drop");if(d.returning)toast("Horário atualizado · "+fmt(n));
 }
 document.addEventListener("pointerup",e=>endDrag(e));
 document.addEventListener("pointercancel",e=>endDrag(e,true));

@@ -1,15 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 import { AppFrame } from "@/components/layout/app-frame";
 import { ThemeProvider } from "@/components/theme-provider";
 import { CloudSyncProvider } from "@/components/cloud-sync-provider";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Second Brain — Livia",
@@ -26,7 +19,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
-      <body className={`${inter.variable} antialiased`}>
+      <body className="antialiased">
         <ThemeProvider>
           <CloudSyncProvider>
             <AppFrame>{children}</AppFrame>
