@@ -1,4 +1,4 @@
-import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority} from "./model.mjs?v=8";
+import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds} from "./model.mjs?v=14";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
 import {exampleState} from "./example.mjs?v=9";
 const $=x=>document.getElementById(x), today=iso(new Date());
@@ -195,7 +195,7 @@ const flame='<svg aria-hidden="true" viewBox="0 0 24 24"><defs><linearGradient i
 let simulatedStreak=null;
 const fireLevel=n=>n===0?0:n<3?1:n<7?2:n<14?3:n<30?4:5;
 function overview(items){
- const done=items.filter(x=>x.done).length, scheduled=items.filter(x=>x.start!=null).length, open=items.length-done;
+ const done=items.filter(x=>x.done).length, open=items.length-done;
  const percent=items.length?Math.round(done*100/items.length):0;
  const previous=Number($("progressDay").dataset.percent??0), priorStreak=Number($("streak").dataset.count??0);
  $("progressDay").dataset.percent=percent;
@@ -214,7 +214,6 @@ function overview(items){
   $("fireAdd").onclick=()=>setTestDays(streak+1,"fireAdd");
   $("fireReset").onclick=()=>setTestDays(0,"fireReset");
  }
- $("daySummary").innerHTML=[[items.length,"Tarefas no dia"],[scheduled,"Com horário"],[done,"Concluídas"],[open,"Pendentes"]].map(([n,l])=>'<div><strong>'+n+'</strong><span>'+l+'</span></div>').join("");
  $("progressDay").innerHTML='<div class="progress-dial" role="img" aria-label="'+percent+' por cento concluído">'+chartTicks(percent)+'<strong><span id="progressNumber">'+percent+'</span><small>%</small></strong></div><div class="progress-copy"><strong>'+done+' de '+items.length+'</strong><span>tarefas concluídas</span><span>'+open+(open===1?' pendente':' pendentes')+'</span></div>';
  $("streak").dataset.count=streak;
  if(ready&&priorStreak!==streak){
@@ -238,28 +237,64 @@ function monthStep(d,n){
  const last=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
  first.setDate(Math.min(+d.slice(8),last));return iso(first);
 }
+let rangeStart=null, selectedRange=null, rangeMonthOffset=0;
+const daysInclusive=(from,to)=>Math.round((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/86400000)+1;
+const isInRange=d=>!!selectedRange&&d>=selectedRange.from&&d<=selectedRange.to;
+const monthCount=(from,to)=>(+to.slice(0,4)-+from.slice(0,4))*12 + +to.slice(5,7)- +from.slice(5,7)+1;
+const clearRange=()=>{rangeStart=null;selectedRange=null;rangeMonthOffset=0;};
+function selectMiniDay(d){
+ if(!validDate(d))return;
+ if(!rangeStart){
+  rangeStart=d;mini=d.slice(0,7);miniRender();
+  $("miniCalendar").querySelector('[data-mini-day="'+d+'"]')?.focus({preventScroll:true});
+  cue("click");return;
+ }
+ const [from,to]=[rangeStart,d].sort(),length=daysInclusive(from,to);
+ selectedRange={from,to,length};rangeStart=null;rangeMonthOffset=0;date=from;mini=d.slice(0,7);
+ view=length===1?"day":length<=7?"week":"month";
+ $("notice").classList.add("hidden");render();cue("click");
+ $("miniCalendar").querySelector('[data-mini-day="'+d+'"]')?.focus({preventScroll:true});
+ pulse($("timeline"),[{opacity:.55},{opacity:1}]);
+}
 function miniRender(){
  $("miniTitle").textContent=monthLabel(mini);
+ $("miniStatus").textContent=rangeStart?"De "+shortDate(rangeStart)+" · escolha o fim":selectedRange?shortDate(selectedRange.from)+(selectedRange.length>1?" a "+shortDate(selectedRange.to):""):"Escolha início e fim";
  const first=weekStart(date), last=shift(first,6);
- $("miniCalendar").innerHTML=["S","T","Q","Q","S","S","D"].map(x=>"<span>"+x+"</span>").join("")+monthDates(mini).map(d=>
-  '<button type="button" data-day="'+d+'" aria-label="'+safe(longDate(d))+'" aria-pressed="'+(date===d)+'" class="'+(d.slice(0,7)!==mini?'outside ':'')+(view==="week"&&d>=first&&d<=last?'picked-week':'')+(d===today?' is-today':'')+'"><strong>'+ +d.slice(8)+'</strong>'+(entries(d).some(x=>x.start!=null)?'<i aria-hidden="true"></i>':'')+'</button>').join("");
+ $("miniCalendar").innerHTML=["S","T","Q","Q","S","S","D"].map(x=>"<span>"+x+"</span>").join("")+monthDates(mini).map(d=>{
+  const chosen=rangeStart?d===rangeStart:selectedRange?isInRange(d):date===d;
+  const classes=[d.slice(0,7)!==mini?"outside":"",chosen?"mini-selected":"",(!rangeStart&&!selectedRange&&view==="week"&&d>=first&&d<=last)?"picked-week":"",d===today?"is-today":""].filter(Boolean).join(" ");
+  return '<button type="button" data-mini-day="'+d+'" aria-label="'+safe(longDate(d))+'" aria-pressed="'+chosen+'"'+(d===today?' aria-current="date"':'')+' class="'+classes+'"><strong>'+ +d.slice(8)+'</strong>'+(entries(d).some(x=>x.start!=null)?'<i aria-hidden="true"></i>':'')+'</button>';
+ }).join("");
 }
-function monthHtml(){
+function monthGrid(ym,filtered=false){
  const headers=Array.from({length:7},(_,i)=>'<span class="month-weekday">'+safe(weekday(shift("2026-01-05",i)))+'</span>').join("");
- return '<div class="month-grid">'+headers+monthDates(date.slice(0,7)).map(d=>{
-  const list=entries(d).filter(x=>x.start!=null).sort((a,b)=>a.start-b.start||rankOf(b,date)-rankOf(a,date));
-  return '<div class="month-cell '+(d.slice(0,7)!==date.slice(0,7)?'outside ':'')+(d===date?'chosen':'')+'" data-drop-date="'+d+'" data-drop="auto"><button class="month-date" type="button" data-day="'+d+'" data-return-day aria-label="Abrir dia '+safe(longDate(d))+'"><strong>'+ +d.slice(8)+'</strong></button>'+
+ const dates=monthDates(ym);
+ let visible=dates;
+ if(filtered){const lastIndex=dates.findLastIndex(d=>d.slice(0,7)===ym);visible=dates.slice(0,Math.ceil((lastIndex+1)/7)*7);}
+ return '<div class="month-grid">'+headers+visible.map(d=>{
+  if(filtered&&d.slice(0,7)!==ym)return '<div class="month-cell month-other" aria-hidden="true"></div>';
+  if(filtered&&!isInRange(d))return '<div class="month-cell month-outside-range"><span aria-hidden="true">'+ +d.slice(8)+'</span></div>';
+  const list=entries(d).filter(x=>x.start!=null).sort((a,b)=>a.start-b.start||rankOf(b,d)-rankOf(a,d));
+  return '<div class="month-cell '+(d.slice(0,7)!==ym?'outside ':'')+(d===date?'chosen':'')+'" data-drop-date="'+d+'" data-drop="auto"><button class="month-date" type="button" data-day="'+d+'" data-return-day aria-label="Abrir dia '+safe(longDate(d))+'"><strong>'+ +d.slice(8)+'</strong></button>'+
   list.slice(0,3).map(x=>'<button type="button" class="month-event cat-'+theme(x.area)[0]+'" style="'+colorStyle(x.area)+'" data-task="'+safe(x.id)+'" data-return="'+safe(x.id)+'" draggable="false" data-task-date="'+d+'">'+priorityChip(x,d,true)+fmt(x.start)+' '+safe(x.title)+'</button>').join("")+
   (list.length>3?'<button class="month-more" type="button" data-day="'+d+'" data-return-day>+'+(list.length-3)+'</button>':"")+'</div>';
  }).join("")+'</div>';
 }
+function monthHtml(){
+ if(!selectedRange)return monthGrid(date.slice(0,7));
+ const total=monthCount(selectedRange.from,selectedRange.to);
+ return '<div class="month-range">'+Array.from({length:Math.min(6,total-rangeMonthOffset)},(_,i)=>{
+  const ym=monthStep(selectedRange.from.slice(0,7)+"-01",i+rangeMonthOffset).slice(0,7);
+  return '<section class="range-month"><h3>'+safe(monthLabel(ym))+'</h3>'+monthGrid(ym,true)+'</section>';
+ }).join("")+'</div>';
+}
 function weekHtml(){
- const first=weekStart(date), dates=Array.from({length:7},(_,i)=>shift(first,i));
+ const first=selectedRange?.from??weekStart(date), dates=Array.from({length:selectedRange?.length??7},(_,i)=>shift(first,i));
  const all=dates.flatMap(d=>entries(d)).filter(x=>x.start!=null);
  const start=Math.min(480,...all.map(x=>Math.floor(x.start/60)*60));
  const end=Math.min(1440,Math.max(Math.ceil(db.end/60)*60,...all.map(x=>Math.ceil((x.start+x.duration)/60)*60)));
  const slots=Array.from({length:(end-start)/30},(_,i)=>start+i*30);
- let html='<div class="week-wrap"><div class="week-grid"><div class="week-times"><div>'+safe(new Date().toLocaleTimeString("en-US",{timeZoneName:"shortOffset"}).split(" ").at(-1))+'</div>'+slots.map(n=>'<span>'+ (n%60===0?fmt(n):'')+'</span>').join("")+'</div>';
+ let html='<div class="week-wrap"><div class="week-grid" style="--week-days:'+dates.length+';--week-width:'+(49+79*dates.length)+'px"><div class="week-times"><div>'+safe(new Date().toLocaleTimeString("en-US",{timeZoneName:"shortOffset"}).split(" ").at(-1))+'</div>'+slots.map(n=>'<span>'+ (n%60===0?fmt(n):'')+'</span>').join("")+'</div>';
  for(const d of dates){
   const items=entries(d).filter(x=>x.start!=null);
   html+='<div class="week-col"><button class="week-head" type="button" data-day="'+d+'" data-return-day aria-pressed="'+(d===date)+'"><strong>'+ +d.slice(8)+'</strong><small>'+safe(weekday(d))+'</small></button><div class="week-slots">'+
@@ -277,16 +312,16 @@ function render(){
  $("voiceBtn").disabled=!ready; $("addBtn").disabled=!ready; $("prefsBtn").disabled=!ready;
  miniRender();
  $("agendaTitle").textContent=view==="week"?"Sua semana":view==="month"?"Seu mês":"Seu dia";
- $("periodTitle").textContent=view==="week"?shortDate(weekStart(date))+" a "+shortDate(shift(weekStart(date),6)):view==="month"?monthLabel(date.slice(0,7)):longDate(date);
+ $("periodTitle").textContent=selectedRange&&view!=="day"?shortDate(selectedRange.from)+" a "+shortDate(selectedRange.to):view==="week"?shortDate(weekStart(date))+" a "+shortDate(shift(weekStart(date),6)):view==="month"?monthLabel(date.slice(0,7)):longDate(date);
+ const paginated=selectedRange&&view==="month"&&monthCount(selectedRange.from,selectedRange.to)>6;
+ $("periodPrev").disabled=!!paginated&&rangeMonthOffset===0;
+ $("periodNext").disabled=!!paginated&&rangeMonthOffset+6>=monthCount(selectedRange.from,selectedRange.to);
  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===view)));
  $("daypick").value=date;
  $("days").classList.toggle("hidden",view!=="day");
  $("days").innerHTML=Array.from({length:7},(_,i)=>{const d=shift(weekStart(date),i);return '<button type="button" data-day="'+d+'" aria-label="'+safe(longDate(d))+'" aria-pressed="'+(d===date)+'"><small>'+safe(weekday(d))+'</small><strong>'+ +d.slice(8)+'</strong></button>';}).join("");
  const items=entries(date),questions=db.days[date]?.questions??[];
  overview(items);
- const u=items.filter(x=>!x.done&&(priorityOf(x,date)==="now"||x.urgent||x.due&&x.due<=date)).sort((a,b)=>rankOf(b,date)-rankOf(a,date));
- $("urg").classList.toggle("hidden",!u.length);
- $("urg").innerHTML='<div class="eyebrow">Precisa de atenção</div>'+u.map(x=>'<button type="button" data-task="'+safe(x.id)+'">'+safe(x.title)+'<small>'+safe(priorityOf(x,date)==="now"?"Agora":x.urgent||(x.due<date?"Prazo vencido":"Vence hoje"))+'</small></button>').join("");
  const listed=items.filter(x=>x.start!=null).sort((a,b)=>a.start-b.start||rankOf(b,date)-rankOf(a,date));
  let cur=Math.min(480,listed[0]?.start??480), html="";
  for(const x of listed){if(x.start-cur>=10)html+=gaps(cur,x.start);html+=row(x);cur=Math.max(cur,x.start+x.duration);}
@@ -294,15 +329,22 @@ function render(){
  $("timeline").classList.toggle("noline",view!=="day");
  $("timeline").innerHTML=view==="week"?weekHtml():view==="month"?monthHtml():html||'<p class="hint">Nenhum bloco com horário.</p>';
  const backlog=allLoose(true), pendingCount=backlog.filter(({x})=>!x.done).length;
- $("organizeBtn").disabled=!ready||!pendingCount;
+ $("organizeBtn").disabled=!ready;
  $("queueCount").textContent=pendingCount||"";
  $("backlogCount").textContent=backlog.length;
  $("loose").innerHTML=backlog.map(({x,d})=>row(x,true,d)).join("")||'<p class="hint">Nenhuma tarefa sem horário.</p>';
  $("questionPanel").classList.toggle("hidden",!questions.length);
  $("questions").innerHTML=questions.map(x=>'<div class="task"><span class="tag">?</span><button type="button" class="task-body" data-question="'+safe(x.id)+'">'+safe(x.prompt)+'<small>'+safe(x.raw)+'</small></button></div>').join("");
 }
-function changeDay(d){if(!validDate(d))return;date=d;mini=d.slice(0,7);$("notice").classList.add("hidden");render();}
-function navigatePeriod(n){changeDay(view==="month"?monthStep(date,n):shift(date,n*(view==="week"?7:1)));}
+function changeDay(d){if(!validDate(d))return;clearRange();date=d;mini=d.slice(0,7);$("notice").classList.add("hidden");render();}
+function navigatePeriod(n){
+ if(view==="month"&&selectedRange&&monthCount(selectedRange.from,selectedRange.to)>6){
+  const max=Math.floor((monthCount(selectedRange.from,selectedRange.to)-1)/6)*6;
+  rangeMonthOffset=Math.max(0,Math.min(max,rangeMonthOffset+n*6));
+  mini=monthStep(selectedRange.from.slice(0,7)+"-01",rangeMonthOffset).slice(0,7);render();return;
+ }
+ changeDay(view==="month"?monthStep(date,n):shift(date,n*(view==="week"?7:1)));
+}
 function addQuestion(d,x,prompt){d.questions.push({id:uid(),raw:x.raw,prompt,x})}
 function same(a,b){const n=x=>norm(x).replace(/^(?:praticar|fazer|colocar|estudar|ler|revisar|treinar)\s+/,"");return n(a)===n(b)}
 function applyParsed(x,opt={}){
@@ -326,40 +368,89 @@ function applyText(){
  const text=$("transcript").value.trim();
  if(!text){$("recStatus").textContent="Fale ou escreva primeiro.";return;}
  if(text.length>2800){$("recStatus").textContent="Divida a entrada em partes menores.";return;}
- const parsed=parse(text,date).filter(x=>x.text);
+ const parsed=parseCapture(text,date).filter(x=>x.text);
  if(!parsed.length){$("recStatus").textContent="Não encontrei uma tarefa. Tente dizer o que precisa fazer.";return;}
- if(inbox().length+parsed.length>200){$("recStatus").textContent="A lateral está cheia. Encaixe algumas tarefas primeiro.";return;}
- for(const x of parsed)inbox().push({
-  id:uid(),title:x.text.slice(0,180),area:chosenArea(x.area),detail:x.raw,duration:Number.isInteger(x.duration)&&x.duration>0&&x.duration<=900?x.duration:db.dur,
-  start:null,fixed:false,done:false,priority:!x.priorityExplicit&&x.priority==="medium"&&x.due&&x.due<=date?"high":x.priority,due:x.due??null,intent:{...x,duration:x.duration??null}
- });
- save();closePanel($("capture"),{audible:false});$("transcript").value="";render();cue("capture");
+ if(inbox().length+parsed.length>200){$("recStatus").textContent="A lateral está cheia. Organize algumas tarefas primeiro.";return;}
+ const toOrganize=new Set();
+ for(const x of parsed){
+  const {organizeNow,...intent}=x, id=uid();
+  inbox().push({id,title:x.text.slice(0,180),area:chosenArea(x.area),detail:x.raw,
+   duration:Number.isInteger(x.duration)&&x.duration>0&&x.duration<=900?x.duration:db.dur,
+   start:null,fixed:false,done:false,priority:!x.priorityExplicit&&x.priority==="medium"&&x.due&&x.due<=date?"high":x.priority,
+   due:x.due??null,intent:{...intent,duration:x.duration??null}});
+  if(organizeNow)toOrganize.add(id);
+ }
+ const result=toOrganize.size?scheduleQueue(toOrganize):null;
+ save();closePanel($("capture"),{audible:false});$("transcript").value="";render();cue(result?.placed?"drop":"capture");
  $("taskTray").classList.remove("minimized");$("taskTray").parentElement.classList.remove("tray-folded");
  $("trayContent").hidden=false;setRailLabel(false);
- pulse($("taskTray"),[{opacity:.65,transform:"translateX(9px)"},{opacity:1,transform:"translateX(0)"}]);
+ pulse(result?.placed?$("timeline"):$("taskTray"),[{opacity:.65,transform:"translateX(7px)"},{opacity:1,transform:"none"}]);
+ if(result)notifyArrangement(result);
 }
-function organizeDay(){
- if(!ready||errored)return;
- const jobs=allLoose().sort((a,b)=>Number(!!b.x.intent?.fixed)-Number(!!a.x.intent?.fixed)||Number(b.x.intent?.start!=null)-Number(a.x.intent?.start!=null)||rankOf(b.x,date)-rankOf(a.x,date)||Number(!!b.x.due)-Number(!!a.x.due));
- let placed=0, kept=0;
- const moves=[];
+function scheduleQueue(only=null, now=new Date()){
+ const jobs=allLoose().filter(({x})=>!only||only.has(x.id)).sort((a,b)=>Number(!!b.x.intent?.fixed)-Number(!!a.x.intent?.fixed)||Number(b.x.intent?.start!=null)-Number(a.x.intent?.start!=null)||rankOf(b.x,date)-rankOf(a.x,date)||Number(!!b.x.due)-Number(!!a.x.due));
+ let placed=0;
+ const moves=[],issues=[], current=iso(now);
+ const issue=(x,cause)=>issues.push({name:x.title,cause});
  for(const {x,d} of jobs){
-  const intent=x.intent;const target=validDate(intent?.date)?intent.date:d==="inbox"?date:d;
-  if(intent?.ambiguous){kept++;continue;}
+  const intent=x.intent;
+  const requested=validDate(intent?.date)?intent.date:d==="inbox"?date:d;
+  const target=requested<current&&!intent?.explicitDate&&!intent?.fixed?current:requested;
+  const windows=intent?.windows??x.scheduleWindow??null;
+  const bounds=planningBounds(target,{windows},db.end,now);
+  if(intent?.invalidAvailability){issue(x,"a faixa de horário está invertida");continue;}
+  if(target<current){issue(x,"a data ou o compromisso informado já passou");continue;}
+  if(!bounds){issue(x,"não sobrou horário nessa faixa");continue;}
   const existing=entries(target).filter(t=>t.id!==x.id);
-  const start=intent?.start??space(existing,x.duration,480,db.end);
-  if(start==null||start<0||start+x.duration>db.end){kept++;continue;}
-  const scheduled={...x,start,fixed:!!intent?.fixed};delete scheduled.intent;
-  if(scheduled.fixed){
+  if(intent?.rel){
+   const query=norm(intent.rel).split(/\s+/).filter(z=>z.length>=3);
+   const matches=existing.filter(t=>t.start!=null&&query.length&&query.every(q=>norm(t.title).split(/\s+/).some(z=>z===q||q.length>=5&&z.startsWith(q.slice(0,4)))));
+   if(matches.length!==1){issue(x,matches.length?"há mais de uma tarefa de referência":"a tarefa de referência ainda está sem horário");continue;}
+   const anchor=matches[0];
+   if(/\bantes\s+d[aeo]/i.test(intent.raw??""))bounds.until=Math.min(bounds.until,anchor.start);
+   else bounds.from=Math.max(bounds.from,anchor.start+anchor.duration);
+  }
+  const preferred=Number.isInteger(intent?.start)?intent.start:null, fixed=!!intent?.fixed&&preferred!=null;
+  const occupied=[...existing,...bounds.blocked];
+  const fits=(n,items)=>Number.isInteger(n)&&n>=bounds.from&&n+x.duration<=bounds.until&&!items.some(y=>overlaps(y,{start:n,duration:x.duration}));
+  let start=preferred;
+  if(fixed){
+   if(preferred<bounds.from){issue(x,"o horário fixo já passou ou está fora da faixa");continue;}
+   if(!fits(preferred,bounds.blocked)){issue(x,"a duração não cabe no horário fixo");continue;}
+  }else{
+   if(!fits(preferred,occupied))start=space(occupied,x.duration,Math.max(bounds.from,preferred??bounds.from),bounds.until);
+   if(start===null&&preferred!=null&&preferred>bounds.from)start=space(occupied,x.duration,bounds.from,bounds.until);
+   if(start===null){issue(x,"não há um intervalo livre que caiba a tarefa");continue;}
+  }
+  const scheduled={...x,start,fixed,scheduleWindow:windows};delete scheduled.intent;delete scheduled.lastSlot;
+  if(fixed){
    const candidate=[...existing,scheduled];const res=resolve(candidate,scheduled,db.end);
-   if(res.error){kept++;continue;}
-   moves.push(...res.moves);
-  }else if(existing.some(t=>overlaps(t,scheduled))){kept++;continue;}
+   if(res.error){issue(x,"já existe outro compromisso fixo nesse horário");continue;}
+   for(const m of res.moves){
+    const t=existing.find(a=>a.id===m.id);if(!t)continue;
+    const limits=planningBounds(target,{windows:t.scheduleWindow},db.end,now);
+    t.start=limits?space([...candidate.filter(a=>a.id!==m.id),...limits.blocked],t.duration,Math.max(limits.from,start+scheduled.duration),limits.until):null;
+    moves.push({...m,after:t.start,date:target});
+   }
+  }
   detach(x.id,d);day(target).items.push(scheduled);placed++;
  }
- if(placed){save();render();cue("drop");pulse($("timeline"),[{opacity:.67},{opacity:1}]);}
- if(kept||moves.length)box((kept?kept+(kept===1?" tarefa ficou na lateral para você definir o horário.":" tarefas ficaram na lateral para você definir os horários."):"")+(moves.length?" Ajustei apenas blocos flexíveis.":""));
- else if(placed)$("notice").classList.add("hidden");
+ return {placed,issues,moves};
+}
+function notifyArrangement({placed,issues,moves}){
+ if(issues.length||moves.length){
+  const details=issues.slice(0,3).map(a=>a.name+": "+a.cause+".").join(" ");
+  const more=issues.length>3?" Mais "+(issues.length-3)+" na lateral.":"";
+  box(details+more+(moves.length?" Reorganizei apenas blocos flexíveis.":""));
+ }else if(placed)$("notice").classList.add("hidden");
+}
+function organizeDay(){
+ if(!ready)return;
+ if(errored){box("A agenda mudou em outro dispositivo. Recarregue para ver a versão atual antes de tentar de novo.");return;}
+ if(!allLoose().length){toast("Nenhuma tarefa pendente sem horário");return;}
+ const result=scheduleQueue();
+ if(result.placed){save();render();cue("drop");pulse($("timeline"),[{opacity:.67},{opacity:1}]);}
+ notifyArrangement(result);
 }
 function moveNotice(moves){
  if(moves.length===1){undo=moves[0];box(`${undo.title}: ${fmt(undo.before)} → ${undo.after==null?"Sem horário":fmt(undo.after)}. O fixo foi mantido.`,true)}
@@ -608,7 +699,8 @@ document.addEventListener("pointercancel",e=>endDrag(e,true));
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
  if(didDrag&&(b.closest("#timeline")||b.closest("[data-grab]")))return;
- if(b.dataset.view){view=b.dataset.view;render();cue("click");pulse($("timeline"),[{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}]);}
+ if(b.dataset.miniDay){selectMiniDay(b.dataset.miniDay);return;}
+ if(b.dataset.view){clearRange();view=b.dataset.view;render();cue("click");pulse($("timeline"),[{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}]);}
  if(b.dataset.day){if(b.hasAttribute("data-return-day"))view="day";changeDay(b.dataset.day);cue("click");pulse($("timeline"),[{opacity:.55},{opacity:1}]);}
  if(b.dataset.complete){completeTask(b.dataset.complete,b.dataset.taskDate||date,true,b);return;}
  if(b.dataset.task){detail(b.dataset.task,null,b.dataset.taskDate||date,b,e.detail?e.clientX:null);cue("click");}
@@ -620,8 +712,8 @@ $("monthPrev").onclick=()=>{mini=monthStep(mini+"-01",-1).slice(0,7);miniRender(
 $("monthNext").onclick=()=>{mini=monthStep(mini+"-01",1).slice(0,7);miniRender();};
 $("periodPrev").onclick=()=>navigatePeriod(-1);
 $("periodNext").onclick=()=>navigatePeriod(1);
-$("daypick").onchange=e=>e.target.value&&changeDay(e.target.value);
-$("todayBtn").onclick=()=>changeDay(today);
+$("daypick").onchange=e=>{if(e.target.value){view="day";changeDay(e.target.value);}};
+$("todayBtn").onclick=()=>{view="day";changeDay(iso(new Date()));};
 function setRailLabel(minimized){
  $("railToggle").textContent=minimized?"‹":"›";
  $("railToggle").setAttribute("aria-expanded",String(!minimized));

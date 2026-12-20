@@ -446,3 +446,38 @@ dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
 .inbox-card .task-check{cursor:pointer;touch-action:manipulation}
 .inbox-card .task-check.checked{background:#12985e;color:#fff;box-shadow:0 0 0 2px #c5f1dc}
 .inbox-card.inbox-done{background:color-mix(in srgb,var(--task-color),#fff 67%);color:#27364a}
+.mini-status{font-size:10px;color:#53627b;margin:6px 0 0;min-height:1.35em}
+.mini-calendar button.mini-selected{background:#224d72;color:#fff}
+.mini-calendar button.mini-selected:hover{background:#1c3f60;color:#fff}
+.mini-calendar button.is-today{outline:1px solid #7b62de;outline-offset:-1px}
+.mini-calendar button.mini-selected.is-today{box-shadow:0 0 0 1px #967dea inset;outline:1px solid #967dea;outline-offset:1px}
+.week-grid{grid-template-columns:49px repeat(var(--week-days,7),minmax(79px,1fr));min-width:var(--week-width,602px)}
+.range-month+.range-month{margin-top:15px}
+.range-month h3{font-size:13px;text-transform:capitalize;margin:12px 0 4px}
+.month-cell.month-outside-range,.month-cell.month-other{background:#f6f8fc;color:#75839b}
+.month-outside-range>span{font-size:11px;padding:2px 4px;display:block}
+
+/* The streak is the single top band; the previous summary's space belongs to it. */
+.streak{min-height:114px;padding:11px;gap:11px;border:1px solid #e8eaf3;border-radius:17px;background:linear-gradient(112deg,#fbfaff,#fff 75%);margin-bottom:13px}
+.streak-count{flex:0 0 clamp(178px,17vw,245px);padding:10px 13px;align-items:center;gap:11px}
+.streak-count strong{font-size:clamp(19px,1.6vw,25px)}
+.streak-count .flame{width:46px;height:46px}
+.streak-count .flame svg{width:29px;height:29px}
+.streak-week{flex:1;justify-content:flex-start;gap:clamp(10px,2vw,24px);padding:9px 12px;min-width:0}
+.streak-sticks{max-width:620px;gap:clamp(4px,.65vw,9px)}
+.streak-day{padding:5px 3px}
+.streak-day span{width:19px;height:19px}
+.streak-day small{font-size:10px}
+.streak-test{padding-right:2px}
+@media(max-width:760px){
+ .streak{min-height:96px;padding:6px;gap:6px;border-radius:13px}
+ .streak-count{flex-basis:auto;min-width:94px;padding:5px 6px;gap:4px}
+ .streak-count strong{font-size:13px}
+ .streak-count .flame{width:26px;height:28px}
+ .streak-count .flame svg{width:17px;height:19px}
+ .streak-week{padding:4px;gap:3px}
+ .streak-sticks{gap:2px}
+ .streak-day{padding:3px 0}
+ .streak-day span{width:14px;height:14px}
+ .streak-day small{font-size:9px}
+}

@@ -36,7 +36,7 @@ export function Sidebar() {
       closeTimer.current = window.setTimeout(() => {
         closeTimer.current = undefined;
         if (!keyboard.current && x > (rail.current?.getBoundingClientRect().right ?? 74)) change(false);
-      }, 300);
+      }, 45);
     };
     const move = (event: PointerEvent) => {
       if (!media.matches || event.pointerType !== "mouse" || !rail.current) return;
@@ -100,6 +100,12 @@ export function Sidebar() {
       ref={rail}
       data-expanded={expanded}
       className="sb-sidebar fixed inset-y-0 left-0 z-40 flex w-[74px] flex-col border-r border-border bg-bg-elevated"
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "mouse" || !current.current || keyboard.current) return;
+        window.clearTimeout(closeTimer.current);
+        closeTimer.current = undefined;
+        change(false);
+      }}
       onFocusCapture={(event) => {
         if (event.target.matches(":focus-visible") && event.target.closest("nav")) {
           keyboard.current = true;

@@ -33,11 +33,12 @@ export function parse(input,base){
  const parts=terms.flatMap(p=>p.split(new RegExp("\\s+e\\s+(?=(?:"+verbs+"))","i"))).filter(Boolean)
   .reduce((a,p)=>{if(a.length&&/^prioridade\b/.test(norm(p))&&spokenPriority.test(norm(p)))a[a.length-1]+=" "+p;else a.push(p);return a;},[]);
  return parts.map(raw=>{
-  const s=norm(raw), clocks=getTimes(raw), mins=s.match(/\b(\d{1,3})\s*(?:min(?:uto)?s?|min\.)\b/)?.[1];
+  const availability=readAvailability(raw), plan=availability.raw;
+  const s=norm(plan), clocks=getTimes(plan), mins=s.match(/\b(\d{1,3})\s*(?:min(?:uto)?s?|min\.)\b/)?.[1];
   const rel=s.match(/\b(?:depois|apos|antes)\s+(?:da|do|de|das|dos)\s+(.+)/)?.[1]?.replace(/[.!?].*$/,"");
   const fixed=/\b(aula|consulta|reuniao|reunião|dentista|exame|compromisso|entrevista|prova)\b/.test(s)||/^(?:marca|marque)\b/.test(s);
-  let text=raw.replace(/^\s*(?:eu\s+)?(?:tenho que|tenho|preciso|vou|coloca|coloque|muda|move|marque?|ainda)\s+(?:de\s+)?/i,"")
-    .replace(/\b(?:hoje|amanhã|amanha|terça-feira|quarta-feira|segunda-feira|quinta-feira|sexta-feira|sábado|domingo)\b/gi,"")
+  let text=plan.replace(/^\s*(?:eu\s+)?(?:tenho que|tenho|preciso|vou|coloca|coloque|muda|move|marque?|ainda)\s+(?:de\s+)?/i,"")
+    .replace(/(?<![\p{L}\p{N}])(?:hoje|amanhã|amanha|terça-feira|quarta-feira|segunda-feira|quinta-feira|sexta-feira|sábado|domingo)(?![\p{L}\p{N}])/giu,"")
     .replace(/\b(?:às|as|para as|de)?\s*\b(?:[01]?\d|2[0-3])(?:h(?:[0-5]\d)?|:[0-5]\d)(?:\s*(?:até|a|às)\s*(?:[01]?\d|2[0-3])(?:h(?:[0-5]\d)?|:[0-5]\d))?/gi,"")
     .replace(/\b(?:por\s+)?\d+\s*min(?:uto)?s?\b/gi,"").replace(/\b(?:por\s+)?meia hora\b/gi,"")
     .replace(/\b(?:depois|após|antes)\s+(?:da|do|de|das|dos)\s+.+$/i,"").replace(/\baté\s+(?:amanhã|segunda(?:-feira)?|terça(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|sábado|domingo)\b.*$/i,"")
@@ -47,7 +48,7 @@ export function parse(input,base){
   const deadline=s.match(/\bate\s+(amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/)?.[1];
   const area=/campanha|lavige|criativo|an[uú]ncio|trabalho/.test(s)?"Trabalho":/ingles/.test(s)?"Inglês":/\bler\b|leitura|livro/.test(s)?"Leitura":/trein|academ/.test(s)?"Treino":/estud|revis|aula|prova/.test(s)?"Estudos":"Pessoal";
   const start=clocks[0]??null,duration=clocks.length>1&&clocks[1]>clocks[0]?clocks[1]-clocks[0]:mins?+mins:/meia hora/.test(s)?30:null;
-  return {text,raw,date:deadline?base:dayFor(s,base),due:deadline?dayFor(deadline,base):null,start,duration,priority:inferPriority(raw),priorityExplicit:spokenPriority.test(s),fixed:fixed&&start!==null,area,rel,ambiguous:(!text||!!rel||(fixed&&start!=null&&!duration))};
+  return {text,raw,windows:availability.windows,invalidAvailability:availability.invalid,explicitDate:/\b(?:hoje|amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.test(s),date:deadline?base:dayFor(s,base),due:deadline?dayFor(deadline,base):null,start,duration,priority:inferPriority(raw),priorityExplicit:spokenPriority.test(s),fixed:fixed&&start!==null,area,rel,ambiguous:(availability.invalid||!text||!!rel||(fixed&&start!=null&&!duration))};
  });
 }
 
@@ -62,4 +63,52 @@ export function inferPriority(raw){
  if(/\bagora[.!]?$/.test(s)||/\b(?:agora mesmo|assim que possivel agora|urgencia maxima|imediatamente|para agora|pra agora|isso e agora)\b/.test(s)||/^(?:agora|urgente)\b.*\bagora\b/.test(s))return "now";
  if(/\b(?:urgente|urgencia|muito importante|prazo final|vence hoje|sem falta|nao pode esperar)\b/.test(s))return "high";
  return "medium";
+}
+
+const clockPhrase=String.raw`\b(?:[01]?\d|2[0-3])(?:h(?:[0-5]\d)?|:[0-5]\d)(?!\d)`;
+function readAvailability(text){
+ const range=clockPhrase+String.raw`\s*(?:e|a|até|ate|[-–])\s*`+clockPhrase;
+ const banned=new RegExp(String.raw`\b(?:n[aã]o posso(?: fazer)?|indispon[ií]vel|exceto)\s+(?:entre|das|de)\s+`+range,"gi");
+ const interval=new RegExp(String.raw`\b(?:s[oó]\s+)?entre\s+`+range,"gi");
+ const after=new RegExp(String.raw`\b(?:s[oó]\s+)?(?:depois\s+d[aeo]s?|a\s+partir\s+d[aeo]s?)\s+`+clockPhrase,"gi");
+ const before=new RegExp(String.raw`\b(?:s[oó]\s+)?(?:antes\s+d[aeo]s?|no\s+m[aá]ximo\s+[aà]s)\s+`+clockPhrase,"gi");
+ let from=null,until=null,unavailable=[],invalid=false;
+ const min=n=>{if(Number.isInteger(n))from=Math.max(from??0,n);};
+ const max=n=>{if(Number.isInteger(n))until=Math.min(until??1440,n);};
+ let raw=text.replace(banned,m=>{const [a,b]=getTimes(m);if(Number.isInteger(a)&&Number.isInteger(b)&&b>a)unavailable.push({start:a,duration:b-a});else invalid=true;return "";});
+ raw=raw.replace(interval,m=>{const [a,b]=getTimes(m);min(a);max(b);return "";});
+ raw=raw.replace(after,m=>{const [a]=getTimes(m);min(a);return "";});
+ raw=raw.replace(before,m=>{const [a]=getTimes(m);max(a);return "";});
+ const windows=from!=null||until!=null||unavailable.length?{from,until,unavailable}:null;
+ return {raw:raw.trim(),windows,invalid:invalid||(from!=null&&until!=null&&from>=until)};
+}
+
+const explicitOrganize=String.raw`(?:(?:j[aá]\s+)?(?:organiz[ae]|organizar|agend[ae]|agendar)(?:\s+(?:isso|essas tarefas|as tarefas|meu dia|o meu dia))?(?:\s+(?:agora|j[aá]))?|(?:j[aá]\s+)?(?:coloc[ae]|colocar|p[oõ]e|ponh[ae])\s+(?:isso\s+)?(?:na\s+agenda|de\s+forma\s+organizada)(?:\s+(?:agora|j[aá]))?)`;
+const endCommand=new RegExp(String.raw`(?:\s+e\s+|\s+-\s+)`+explicitOrganize+String.raw`[!?.]*$`,"i");
+const loneCommand=new RegExp("^"+explicitOrganize+String.raw`[!?.]*$`,"i");
+const keepInQueue=/\b(?:n[aã]o (?:organiz[ae]|organizar|agend[ae]|agendar)|sem agendar|s[oó] na lateral|s[oó] deixa na fila)\b/i;
+export function parseCapture(input,base){
+ const parts=input.trim().split(/\s*(?:;|\n|\.(?!\d)|,(?!\d))\s*/).filter(Boolean);
+ const kept=[];let applyAll=false;
+ for(const raw of parts){
+  if(loneCommand.test(raw)){applyAll=true;continue;}
+  if(/^(?:não|nao)\s+(?:agend[ae]|organiz[ae]|organizar|agendar)(?:\s+(?:isso|agora))?[.!?]*$/i.test(raw))continue;
+  if(kept.length&&/^(?:prioridade\b|(?:s[oó]\s+)?(?:depois\s+d|a\s+partir\s+d|antes\s+d|entre\s+)|n[aã]o posso\b|indispon[ií]vel\b)/i.test(raw)){
+   kept.at(-1).text+=" "+raw;continue;
+  }
+  const withCommand=endCommand.test(raw)&&!keepInQueue.test(raw);
+  const text=raw.replace(endCommand,"").trim();
+  if(text)kept.push({text,withCommand});
+ }
+ const deny=keepInQueue.test(input);
+ return kept.flatMap(({text,withCommand})=>parse(text,base).map(x=>({...x,organizeNow:!deny&&(applyAll||withCommand)})));
+}
+export function planningBounds(target,intent,end,now=new Date()){
+ const current=iso(now);
+ if(target<current)return null;
+ const live=now.getHours()*60+now.getMinutes()+Number(now.getSeconds()>0||now.getMilliseconds()>0);
+ const from=Math.max(480,target===current?live:0,Number.isInteger(intent?.windows?.from)?intent.windows.from:0);
+ const until=Math.min(end,Number.isInteger(intent?.windows?.until)?intent.windows.until:1440);
+ const blocked=Array.isArray(intent?.windows?.unavailable)?intent.windows.unavailable.filter(a=>Number.isInteger(a?.start)&&Number.isInteger(a?.duration)&&a.duration>0):[];
+ return from<until?{from,until,blocked}:null;
 }

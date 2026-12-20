@@ -224,12 +224,12 @@ body {
 }
 
 /* Desktop proximity rail: the extra width overlays the page, keeping content stable. */
-.sb-sidebar{box-sizing:border-box;padding:18px 10px 14px;overflow:hidden;width:74px;overscroll-behavior:contain;transition:width 250ms cubic-bezier(.22,1,.36,1),box-shadow 250ms ease}
+.sb-sidebar{box-sizing:border-box;padding:18px 10px 14px;overflow:hidden;width:74px;overscroll-behavior:contain;transition:width 140ms cubic-bezier(.22,1,.36,1),box-shadow 140ms ease}
 .sb-sidebar[data-expanded=true]{width:256px;box-shadow:12px 0 32px rgb(3 8 22 / .20);transition-duration:280ms}
 .sb-sidebar-toggle,.sb-sidebar-brand{margin-left:6px}
 .sb-sidebar-brand > :first-child{flex:none}
 .sb-sidebar-link{min-width:52px;height:42px;gap:13px;padding:0 14px}
-.sb-sidebar-detail{white-space:nowrap;opacity:0;transform:translateX(6px);pointer-events:none;transition:opacity 170ms ease,transform 170ms ease}
+.sb-sidebar-detail{white-space:nowrap;opacity:0;transform:translateX(6px);pointer-events:none;transition:opacity 105ms ease,transform 105ms ease}
 .sb-sidebar[data-expanded=true] .sb-sidebar-detail{opacity:1;transform:none;pointer-events:auto;transition-delay:80ms}
 .sb-sidebar:not([data-expanded=true]) .sb-sidebar-section{height:0;margin:0;overflow:hidden}
 .sb-sidebar:not([data-expanded=true]) .sb-sidebar-footer{visibility:hidden;height:0;margin:0;padding:0;border:0}
