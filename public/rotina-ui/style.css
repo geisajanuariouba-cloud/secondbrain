@@ -339,3 +339,29 @@ dialog::backdrop{animation:shade-in .2s ease-out}
  padding:9px 16px;color:#095435;background:#e7f8ed;border:1px solid #b1e2c5;border-radius:20px;font-size:13px;font-weight:700;box-shadow:0 5px 18px #12473520;transition:opacity 180ms}
 .routine-toast.shown{opacity:1}
 #soundStatus{margin-left:6px}
+
+/* The warmth and movement scale with the real streak; zero has no flame motion. */
+.streak-count{--fire-bg:#fff3f7;--fire-border:#f6d7e1;--fire-tile:#ffe0ea;--fire-tip:#ff779d;--fire-mid:#fa3f6e;--fire-base:#e82457;--fire-core:#fff8ca;--fire-glow:#fa3f6e66;--fire-speed:1.46s;--fire-sway:3deg;--fire-rise:1.04;--spark-opacity:0;background:var(--fire-bg);border-color:var(--fire-border);transition:background-color .3s,border-color .3s}
+.streak-count[data-fire-level="0"]{--fire-bg:#f7f8fb;--fire-border:#e9ebf2;--fire-tile:#eceef4;--fire-tip:#c8ccda;--fire-mid:#b6bdcc;--fire-base:#a4aabb;--fire-core:#dedfe8;--fire-glow:transparent}
+.streak-count[data-fire-level="2"]{--fire-bg:#fff0f1;--fire-border:#ffced0;--fire-tile:#ffd6dc;--fire-tip:#ff926f;--fire-mid:#ff456c;--fire-base:#ef1749;--fire-core:#fff7b7;--fire-glow:#fb416ca1;--fire-speed:1.25s;--fire-sway:4deg;--fire-rise:1.08;--spark-opacity:.45}
+.streak-count[data-fire-level="3"]{--fire-bg:#fff0eb;--fire-border:#ffd3bf;--fire-tile:#ffd9cb;--fire-tip:#ffc755;--fire-mid:#ff6b38;--fire-base:#ea2448;--fire-core:#fff399;--fire-glow:#ff5a4ca6;--fire-speed:1.04s;--fire-sway:6deg;--fire-rise:1.11;--spark-opacity:.7}
+.streak-count[data-fire-level="4"]{--fire-bg:#fff1e5;--fire-border:#ffc289;--fire-tile:#ffd6a9;--fire-tip:#ffec86;--fire-mid:#ff861b;--fire-base:#e52c34;--fire-core:#fffbc6;--fire-glow:#ff632bce;--fire-speed:.9s;--fire-sway:8deg;--fire-rise:1.16;--spark-opacity:.9}
+.streak-count[data-fire-level="5"]{--fire-bg:#fff0dc;--fire-border:#ffab4e;--fire-tile:#ffca7c;--fire-tip:#fff5b5;--fire-mid:#ffad14;--fire-base:#ef3e25;--fire-core:#fffef0;--fire-glow:#ff6418e0;--fire-speed:.76s;--fire-sway:10deg;--fire-rise:1.22;--spark-opacity:1}
+.streak-count .flame{position:relative;background:var(--fire-tile);color:var(--fire-core);transition:background-color .28s}
+.streak-count .flame svg{position:relative;z-index:1;overflow:visible;filter:drop-shadow(0 1px 4px var(--fire-glow));transition:filter .28s}
+.fire-tip{stop-color:var(--fire-tip)}.fire-mid{stop-color:var(--fire-mid)}.fire-base{stop-color:var(--fire-base)}
+.fire-outer,.fire-core{transform-box:fill-box;transform-origin:center bottom}
+.streak-count:not([data-fire-level="0"]) .fire-outer{animation:fire-shape var(--fire-speed) cubic-bezier(.37,.14,.45,.85) infinite}
+.streak-count:not([data-fire-level="0"]) .fire-core{animation:fire-heart calc(var(--fire-speed) * .74) ease-in-out infinite alternate}
+.fire-sparks{position:absolute;inset:0;pointer-events:none}
+.fire-sparks b{position:absolute;left:48%;bottom:33%;width:2px;height:2px;border-radius:100%;background:var(--fire-mid);opacity:0;--spark-path:-9px}
+.fire-sparks b:nth-child(2){left:59%;width:3px!important;--spark-path:9px;animation-delay:-.63s!important}
+.fire-sparks b:nth-child(3){left:36%;--spark-path:-6px;animation-delay:-1.13s!important}
+.streak-count:not([data-fire-level="0"]) .fire-sparks b{animation:fire-spark calc(var(--fire-speed) * 1.7) ease-out infinite}
+.streak-test{align-self:center;display:flex;gap:4px;flex:none}
+.streak-test .quiet{padding:3px 8px;min-height:30px;font-size:11px}
+@keyframes fire-shape{0%,100%{transform:rotate(calc(0deg - var(--fire-sway))) scale(.98,var(--fire-rise))}34%{transform:rotate(var(--fire-sway)) scale(1.04,.95)}66%{transform:rotate(-2deg) scale(.93,var(--fire-rise))}84%{transform:rotate(3deg) scale(1.03,1)}}
+@keyframes fire-heart{from{transform:scale(.78,.81);opacity:.78}to{transform:scale(1.02,1.10);opacity:1}}
+@keyframes fire-spark{0%,16%{opacity:0;transform:translate(0,0) scale(.45)}28%{opacity:var(--spark-opacity)}64%{opacity:calc(var(--spark-opacity) * .75)}100%{opacity:0;transform:translate(var(--spark-path),-29px) scale(.32)}}
+@media(max-width:760px){.streak:has(.streak-test){flex-wrap:wrap}.streak-test{flex-basis:100%;justify-content:flex-end}}
+@media(prefers-reduced-motion:reduce){.fire-outer,.fire-core,.fire-sparks b{animation:none!important}}

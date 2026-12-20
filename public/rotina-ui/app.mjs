@@ -146,18 +146,29 @@ const monthLabel=ym=>new Date(ym+"-01T12:00").toLocaleDateString("pt-BR",{month:
 const entries=d=>db.days[d]?.items??[];
 const allLoose=(includeDone=false)=>[...inbox().map(x=>({x,d:"inbox"})),...Object.entries(db.days).flatMap(([d,v])=>v.items.filter(x=>x.start==null&&!x.fixed&&(includeDone||!x.done)).map(x=>({x,d}))).sort((a,b)=>(a.d===date?-1:0)-(b.d===date?-1:0)||a.d.localeCompare(b.d))];
 const chartTicks=(percentage,total=34)=>Array.from({length:total},(_,i)=>'<i class="'+(i<Math.round(total*percentage/100)?'filled':'')+'" style="--i:'+i+'"></i>').join("");
-const flame='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2.4c.5 4.6-1.9 5.7-3.1 7.3-1.1-1-1.3-2.1-1.3-3.4C5.4 9.6 4.5 12 4.5 14.3a7.5 7.5 0 0 0 15 0c0-3-1.6-5.4-3-6.6.2 2-1 2.8-1.6 3.1.6-3.5-.2-5.9-1.7-8.4ZM12 19.7c-1.7 0-3-1.2-3-2.7 0-1.6 1.5-3 2.7-4.2.1 1.2.6 1.9 1.3 2.4.4-.2.7-.6.8-1 .8.8 1.2 1.6 1.2 2.8 0 1.5-1.3 2.7-3 2.7Z"/></svg>';
+const flame='<svg aria-hidden="true" viewBox="0 0 24 24"><defs><linearGradient id="routineFireGradient" x1="0" y1="0" x2="0" y2="1"><stop class="fire-tip" offset="0%"/><stop class="fire-mid" offset="54%"/><stop class="fire-base" offset="100%"/></linearGradient></defs><path class="fire-outer" fill="url(#routineFireGradient)" d="M13.1 1.9c.5 4.7-2 5.9-3.2 7.6-1.1-.9-1.5-2.1-1.4-3.5C5.2 9.3 4.2 11.8 4.2 14.3a7.8 7.8 0 0 0 15.6 0c0-3.2-1.6-5.6-3-6.8.1 1.9-.9 2.7-1.7 3.2.6-3.5-.2-6-2-8.8Z"/><path class="fire-core" fill="currentColor" d="M12 20.4c-1.9 0-3.4-1.4-3.4-3.2 0-1.7 1.5-3.5 2.9-4.7.2 1.1.8 2 1.6 2.5.4-.3.8-.8 1-1.3 1 1 1.4 2 1.4 3.5 0 1.8-1.6 3.2-3.5 3.2Z"/></svg><span class="fire-sparks" aria-hidden="true"><b></b><b></b><b></b></span>';
+let simulatedStreak=null;
+const fireLevel=n=>n===0?0:n<3?1:n<7?2:n<14?3:n<30?4:5;
 function overview(items){
  const done=items.filter(x=>x.done).length, scheduled=items.filter(x=>x.start!=null).length, open=items.length-done;
  const percent=items.length?Math.round(done*100/items.length):0;
  const previous=Number($("progressDay").dataset.percent??0), priorStreak=Number($("streak").dataset.count??0);
  $("progressDay").dataset.percent=percent;
- const dayComplete=d=>entries(d).some(x=>x.done);
+ const dayComplete=d=>example&&simulatedStreak!==null?d<=today&&d>=shift(today,1-simulatedStreak):entries(d).some(x=>x.done);
  let anchor=dayComplete(today)?today:shift(today,-1), streak=0;
  while(dayComplete(anchor)){streak++;anchor=shift(anchor,-1);}
- const start=weekStart(today);
- $("streak").innerHTML='<div class="streak-count"><span class="flame">'+flame+'</span><div><strong><span id="streakNumber">'+streak+'</span>'+(streak===1?' dia seguido':' dias seguidos')+'</strong><small>Sequência atual</small></div></div><div class="streak-week"><div class="streak-caption"><strong>Esta semana</strong><small>1 tarefa concluída já conta</small></div><div class="streak-sticks">'+
- Array.from({length:7},(_,i)=>{const d=shift(start,i), active=dayComplete(d);return '<div class="streak-day '+(active?'checked':'')+(d===today?' current':'')+'" aria-label="'+safe(longDate(d)+(active?', concluído':', sem tarefa concluída'))+'"><span>'+ (active?'✓':'')+'</span><small>'+safe(weekday(d))+'</small></div>';}).join("")+'</div></div>';
+ const start=weekStart(today),level=fireLevel(streak);
+ $("streak").innerHTML='<div class="streak-count" data-fire-level="'+level+'"><span class="flame" aria-hidden="true">'+flame+'</span><div><strong><span id="streakNumber">'+streak+'</span>'+(streak===1?' dia seguido':' dias seguidos')+'</strong><small>Sequência atual</small></div></div><div class="streak-week"><div class="streak-caption"><strong>Esta semana</strong><small>1 tarefa concluída já conta</small></div><div class="streak-sticks">'+
+ Array.from({length:7},(_,i)=>{const d=shift(start,i), active=dayComplete(d);return '<div class="streak-day '+(active?'checked':'')+(d===today?' current':'')+'" aria-label="'+safe(longDate(d)+(active?', concluído':', sem tarefa concluída'))+'"><span>'+ (active?'✓':'')+'</span><small>'+safe(weekday(d))+'</small></div>';}).join("")+'</div></div>'+(example?'<div class="streak-test"><button type="button" class="quiet" id="fireAdd" aria-label="Aumentar sequência em um dia" title="Aumentar só neste teste">+1 dia</button><button type="button" class="quiet" id="fireReset" aria-label="Zerar sequência de teste" title="Apagar a chama no teste">Zerar</button></div>':'');
+ if(example){
+  const setTestDays=(n,id)=>{
+   simulatedStreak=Math.max(0,Math.min(365,n));overview(items);
+   $(id)?.focus({preventScroll:true});
+   if(n>0)cue(fireLevel(n)>level?"done":"click");
+  };
+  $("fireAdd").onclick=()=>setTestDays(streak+1,"fireAdd");
+  $("fireReset").onclick=()=>setTestDays(0,"fireReset");
+ }
  $("daySummary").innerHTML=[[items.length,"Tarefas no dia"],[scheduled,"Com horário"],[done,"Concluídas"],[open,"Pendentes"]].map(([n,l])=>'<div><strong>'+n+'</strong><span>'+l+'</span></div>').join("");
  $("progressDay").innerHTML='<div class="progress-dial" role="img" aria-label="'+percent+' por cento concluído">'+chartTicks(percent)+'<strong><span id="progressNumber">'+percent+'</span><small>%</small></strong></div><div class="progress-copy"><strong>'+done+' de '+items.length+'</strong><span>tarefas concluídas</span><span>'+open+(open===1?' pendente':' pendentes')+'</span></div>';
  $("streak").dataset.count=streak;
