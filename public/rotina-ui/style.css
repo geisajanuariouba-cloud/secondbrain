@@ -27,3 +27,19 @@ main{max-width:1285px}.daybar{margin-bottom:15px;max-width:none}.columns{grid-te
 
 .sync-state{color:#526579;font-size:13px;margin:-8px 0 10px}button:disabled{opacity:.55;cursor:not-allowed}button[hidden]{display:none}
 .intro-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+
+/* The routine is the workspace: full canvas, with only a small edge gutter. */
+.shell{min-height:100dvh;display:flex;flex-direction:column}
+main{width:100%;max-width:none;flex:1;padding:clamp(16px,2vw,30px) clamp(14px,2vw,34px) 20px}
+footer{width:100%;max-width:none;margin:0;padding:0 clamp(14px,2vw,34px) 18px}
+.routine-history{display:inline-flex;align-items:center;min-height:42px;padding:5px 8px;font-size:13px;font-weight:600;color:var(--muted);border-radius:8px}
+.routine-history:hover{color:var(--blue);background:#e7eef5}
+.routine-history:focus-visible{outline:3px solid #4a82ad;outline-offset:2px}
+@media(min-width:1051px){
+  .columns{grid-template-columns:clamp(208px,14vw,264px) minmax(0,1fr) clamp(266px,17vw,320px);gap:clamp(15px,1.25vw,24px)}
+}
+@media(max-width:760px){
+  main{padding:15px 12px 12px}
+  footer{padding:0 12px 14px}
+  .intro-actions .routine-history{order:3;padding-inline:6px}
+}

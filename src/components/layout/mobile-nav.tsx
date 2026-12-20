@@ -10,13 +10,13 @@ import { cn } from "@/lib/utils";
 const PRIMARY = ["dashboard", "rotina", "estudos", "financeiro"];
 const LABEL: Record<string, string> = { dashboard: "Início", financeiro: "Finanças" };
 
-export function MobileNav() {
+export function MobileNav({ inFlow = false }: { inFlow?: boolean }) {
   const pathname = usePathname();
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const expanded = menuPath === pathname;
   const items = MODULES.filter((m) => PRIMARY.includes(m.key));
   return (
-    <nav aria-label="Navegação móvel" className="sb-mobile-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-bg/95 px-2 pt-2 backdrop-blur-xl lg:hidden">
+    <nav aria-label="Navegação móvel" className={cn("sb-mobile-nav z-50 border-t border-border bg-bg/95 px-2 pt-2 backdrop-blur-xl lg:hidden", inFlow ? "relative shrink-0" : "fixed inset-x-0 bottom-0")}>
       {expanded && (
         <div id="mobile-modules" className="absolute inset-x-2 bottom-full mb-2 max-h-[min(66svh,32rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-3 shadow-[var(--shadow-lg)]">
           <div className="mb-2 flex items-center justify-between px-2">
