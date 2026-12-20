@@ -78,7 +78,7 @@ export async function hydrateFromCloud(): Promise<string | null> {
   const { data, error } = await supabase.from("user_data").select("key, value").eq("user_id", userId);
   if (!error && data) {
     for (const row of data) {
-      if (stillDirty[row.key]) continue; // keep the newer local version
+      if (stillDirty[row.key] || row.key === "rotina-pessoal-plano-v1") continue; // keep the newer local version
       localStorage.setItem(row.key, toStorageValue(row.value));
     }
   }
