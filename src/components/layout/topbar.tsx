@@ -45,10 +45,10 @@ export function Topbar() {
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-border bg-bg/70 px-5 backdrop-blur-xl lg:px-8">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 sm:gap-4 border-b border-border bg-bg/95 px-4 backdrop-blur-xl sm:px-5 lg:px-8">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold leading-tight" suppressHydrationWarning>
-          {greetingText}, {displayName} 👋
+          {greetingText}, {displayName}
         </p>
         <p className="truncate text-xs capitalize text-text-muted" suppressHydrationWarning>{dateLabel}</p>
       </div>
@@ -64,6 +64,8 @@ export function Topbar() {
       {/* Notificações */}
       <div className="relative">
         <button
+          aria-label="Notificações"
+          aria-expanded={showNotifs}
           onClick={() => { setShowNotifs((v) => !v); setShowUser(false); }}
           className="relative grid h-9 w-9 place-items-center rounded-xl border border-border bg-surface text-text-secondary transition-colors hover:bg-surface-hover hover:text-text"
         >
@@ -71,7 +73,7 @@ export function Topbar() {
           <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-danger ring-2 ring-surface" />
         </button>
         {showNotifs && (
-          <div className="absolute right-0 top-12 z-50 w-72 rounded-2xl border border-border bg-surface shadow-xl">
+          <div className="absolute right-[-5rem] top-12 z-50 w-[min(18rem,calc(100vw-2rem))] sm:right-0 rounded-2xl border border-border bg-surface shadow-xl">
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <p className="text-sm font-bold">Notificações</p>
               <button onClick={() => setShowNotifs(false)} className="text-text-muted hover:text-text">
@@ -90,8 +92,10 @@ export function Topbar() {
       {/* Avatar / menu do usuário */}
       <div className="relative">
         <button
+          aria-label="Menu da conta"
+          aria-expanded={showUser}
           onClick={() => { setShowUser((v) => !v); setShowNotifs(false); }}
-          className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-primary to-secondary text-sm font-bold text-white transition-opacity hover:opacity-80"
+          className="grid h-9 w-9 place-items-center rounded-full bg-[var(--ink-blue)] text-sm font-bold text-white transition-opacity hover:opacity-80"
         >
           {initials}
         </button>

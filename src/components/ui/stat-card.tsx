@@ -26,7 +26,7 @@ export function StatCard({
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.06, type: "spring", stiffness: 220, damping: 22 }}
-      className="relative overflow-hidden rounded-[var(--radius)] border border-border bg-surface p-5 shadow-[var(--shadow-sm)]"
+      className="relative min-w-0 overflow-hidden rounded-[var(--radius)] border border-border bg-surface p-3.5 shadow-[var(--shadow-sm)] sm:p-5"
     >
       <div
         className="absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-[0.12] blur-xl"
@@ -49,7 +49,7 @@ export function StatCard({
           </span>
         )}
       </div>
-      <p className="text-2xl font-extrabold tracking-tight">{value}</p>
+      <p className="break-words text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</p>
       <p className="text-sm text-text-secondary">{label}</p>
       {hint && <p className="mt-1 text-xs text-text-muted">{hint}</p>}
     </motion.div>

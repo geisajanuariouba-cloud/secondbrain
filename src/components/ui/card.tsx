@@ -20,7 +20,7 @@ export function Card({
       whileHover={interactive ? { y: -4 } : undefined}
       transition={{ type: "spring", stiffness: 300, damping: 24 }}
       className={cn(
-        "rounded-[var(--radius)] border border-border bg-surface p-5 shadow-[var(--shadow-sm)]",
+        "rounded-[var(--radius)] border border-border bg-surface p-4 shadow-[var(--shadow-sm)] sm:p-5",
         interactive && "cursor-pointer hover:border-border-strong hover:shadow-[var(--shadow-md)]",
         glow && "shadow-[var(--shadow-glow)]",
         className
@@ -33,8 +33,8 @@ export function Card({
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-4 flex items-center justify-between">
-      <h2 className="text-lg font-bold tracking-tight">{children}</h2>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <h2 className="text-base font-semibold tracking-tight">{children}</h2>
       {action}
     </div>
   );

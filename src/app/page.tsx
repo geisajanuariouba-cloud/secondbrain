@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { OrbitArt } from "@/components/layout/brand";
 import { Clock, Target, RefreshCw, Wallet, Flame, ChevronRight, Droplets, CalendarClock } from "lucide-react";
 import { StatCard } from "@/components/ui/stat-card";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
@@ -96,6 +97,16 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
+      <section className="sb-hero">
+        <OrbitArt />
+        <p className="sb-eyebrow">01 / Visão geral</p>
+        <h1 className="sb-display">Seu espaço, suas prioridades.</h1>
+        <p className="text-sm leading-relaxed text-text-secondary sm:text-base">Estudos, rotina e metas, reunidos pra você decidir o que vem primeiro.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link className="sb-action" href="/rotina">Abrir rotina <ChevronRight size={15} aria-hidden="true" /></Link>
+          <Link className="sb-action sb-action-secondary" href="/estudos">Ver estudos</Link>
+        </div>
+      </section>
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard index={0} label="Horas esta semana" value={formatHours(totals.hoursWeek)} icon={<Clock size={18} />} accent="var(--primary)" trend={12} hint="Meta: 40h" />

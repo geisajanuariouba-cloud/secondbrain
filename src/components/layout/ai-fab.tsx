@@ -83,7 +83,7 @@ export function AIFab() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: 40 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="fixed bottom-24 right-4 z-50 w-[min(420px,calc(100vw-32px))] overflow-hidden rounded-3xl border border-border shadow-[var(--shadow-lg)]"
+            className="fixed bottom-36 right-4 z-50 lg:bottom-24 w-[min(420px,calc(100vw-32px))] overflow-hidden rounded-3xl border border-border shadow-[var(--shadow-lg)]"
             style={{ background: "var(--bg-elevated)" }}
           >
             {/* Header */}
@@ -191,7 +191,7 @@ export function AIFab() {
         onClick={() => setOpen((o) => !o)}
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.95 }}
-        className="fixed bottom-6 right-5 z-50 grid h-14 w-14 place-items-center rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.4)] transition-all"
+        className="fixed bottom-20 right-4 z-40 lg:bottom-6 lg:right-5 grid h-14 w-14 place-items-center rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.4)] transition-all"
         style={{
           background: open ? "var(--danger)" : "var(--primary)",
           color: open ? "#fff" : "var(--primary-fg)",

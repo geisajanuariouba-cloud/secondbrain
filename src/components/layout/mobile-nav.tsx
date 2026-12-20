@@ -1,37 +1,51 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Ellipsis, X } from "lucide-react";
 import { MODULES } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 
-const PRIMARY = ["dashboard", "rotina", "estudos", "financeiro", "config"];
+const PRIMARY = ["dashboard", "rotina", "estudos", "financeiro"];
+const LABEL: Record<string, string> = { dashboard: "Início", financeiro: "Finanças" };
 
 export function MobileNav() {
   const pathname = usePathname();
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const expanded = menuPath === pathname;
   const items = MODULES.filter((m) => PRIMARY.includes(m.key));
-
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-border bg-bg/90 px-2 py-2 backdrop-blur-xl lg:hidden">
-      {items.map((m) => {
-        const active = pathname === m.href || (m.href !== "/" && pathname.startsWith(m.href));
-        const Icon = m.icon;
-        return (
-          <Link
-            key={m.key}
-            href={m.href}
-            className={cn(
-              "flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[10px] font-medium transition-colors",
-              active ? "text-text" : "text-text-muted"
-            )}
-          >
-            <span style={{ color: active ? m.accent : undefined }}>
-              <Icon size={20} />
-            </span>
-            {m.label.split(" ")[0]}
-          </Link>
-        );
-      })}
+    <nav aria-label="Navegação móvel" className="sb-mobile-nav fixed inset-x-0 bottom-0 z-50 border-t border-border bg-bg/95 px-2 pt-2 backdrop-blur-xl lg:hidden">
+      {expanded && (
+        <div id="mobile-modules" className="absolute inset-x-2 bottom-full mb-2 max-h-[min(66svh,32rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-3 shadow-[var(--shadow-lg)]">
+          <div className="mb-2 flex items-center justify-between px-2">
+            <p className="sb-eyebrow">Todos os módulos</p>
+            <button aria-label="Fechar módulos" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-surface-hover" onClick={() => setMenuPath(null)}><X size={18} /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-1">
+            {MODULES.filter((m) => m.available).map(({ key, href, label, icon: Icon, accent }) => (
+              <Link key={key} href={href} prefetch={false} onClick={() => setMenuPath(null)} aria-current={pathname === href ? "page" : undefined} className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-xs text-text-secondary hover:bg-surface-hover aria-[current=page]:bg-primary-soft aria-[current=page]:font-semibold">
+                <Icon aria-hidden="true" className="shrink-0" size={16} style={{ color: accent }} />{label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="grid grid-cols-5 items-stretch gap-0.5">
+        {items.map(({ key, href, label, icon: Icon }) => {
+          const active = pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+          return (
+            <Link key={key} href={href} aria-current={active ? "page" : undefined} onClick={() => setMenuPath(null)}
+              className={cn("flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold", active ? "bg-primary-soft text-primary" : "text-text-muted hover:bg-surface-hover")}>
+              <Icon size={18} aria-hidden="true" />{LABEL[key] ?? label}
+            </Link>
+          );
+        })}
+        <button type="button" aria-expanded={expanded} aria-controls={expanded ? "mobile-modules" : undefined} onClick={() => setMenuPath(expanded ? null : pathname)} className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-text-muted hover:bg-surface-hover aria-expanded:bg-primary-soft aria-expanded:text-primary">
+          <Ellipsis size={18} aria-hidden="true" />Mais
+        </button>
+      </div>
     </nav>
   );
 }
