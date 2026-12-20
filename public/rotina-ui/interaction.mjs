@@ -1,5 +1,5 @@
 let context;
-const notes={click:[510],pickup:[435],drop:[540,710],capture:[470,625],done:[523,659,784],error:[260],test:[523,659,784]};
+const notes={click:[510],close:[405,295],pickup:[435],drop:[540,710],capture:[470,625],done:[523,659,784],error:[260],test:[523,659,784]};
 export async function unlockSound(){
  if(document.visibilityState==="hidden")return false;
  const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;
@@ -15,10 +15,10 @@ export async function sound(kind,enabled){
   const now=context.currentTime+.01;
   (notes[kind]??notes.click).forEach((freq,i)=>{
    const t=now+i*.058, osc=context.createOscillator(), gain=context.createGain();
-   const volume=kind==="click"?.083:kind==="pickup"?.088:.135;
+   const volume=kind==="click"?.083:kind==="pickup"?.088:kind==="close"?.063:.135;
    osc.type=kind==="done"||kind==="test"?"triangle":"sine";osc.frequency.value=freq;gain.gain.setValueAtTime(.001,t);
-   gain.gain.exponentialRampToValueAtTime(volume,t+.017);gain.gain.exponentialRampToValueAtTime(.001,t+.155);
-   osc.connect(gain);gain.connect(context.destination);osc.start(t);osc.stop(t+.16);
+   gain.gain.exponentialRampToValueAtTime(volume,t+.017);gain.gain.exponentialRampToValueAtTime(.001,t+(kind==="close"?.105:.155));
+   osc.connect(gain);gain.connect(context.destination);osc.start(t);osc.stop(t+(kind==="close"?.11:.16));
   });
   return true;
  }catch{return false;}

@@ -1,5 +1,5 @@
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority} from "./model.mjs?v=8";
-import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=6";
+import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
 import {exampleState} from "./example.mjs?v=9";
 const $=x=>document.getElementById(x), today=iso(new Date());
 const example=new URLSearchParams(location.search).get("exemplo")==="1";
@@ -47,6 +47,36 @@ const cue=(kind)=>void sound(kind,db.sound!==false);
 for(const type of ["pointerdown","pointerup","keydown"])document.addEventListener(type,e=>{
  if(e.isTrusted&&db.sound!==false)void unlockSound();
 },{capture:true,passive:true});
+const closingPanels=new WeakMap();
+function cancelExit(panel){
+ if(!panel)return;
+ const animation=closingPanels.get(panel);closingPanels.delete(panel);
+ animation?.cancel();delete panel.dataset.closing;
+}
+function closePanel(panel,{restore=null,audible=true}={}){
+ if(!panel?.open||closingPanels.has(panel))return;
+ if(panel.id==="capture"&&rec){
+  killed=true;const mic=rec;rec=null;mic.abort();$("record").textContent="Iniciar microfone";
+ }
+ if(audible)cue("close");
+ const finish=()=>{
+  delete panel.dataset.closing;
+  if(panel.open)panel.close();
+  if(restore?.isConnected)restore.focus({preventScroll:true});
+ };
+ const x=panel.id==="detail"?(panel.dataset.side==="left"?3:panel.dataset.side==="right"?-3:0):0;
+ const y=panel.id==="detail"&&panel.dataset.side==="below"?-5:5;
+ const animation=pulse(panel,[{opacity:Number(getComputedStyle(panel).opacity),transform:"none"},{opacity:0,transform:`translate(${x}px,${y}px) scale(.985)`}],{duration:138,easing:"cubic-bezier(.33,.05,.69,.47)",fill:"forwards"});
+ if(!animation){finish();return;}
+ closingPanels.set(panel,animation);panel.dataset.closing="true";
+ animation.finished.then(()=>{
+  if(closingPanels.get(panel)!==animation)return;
+  closingPanels.delete(panel);finish();animation.cancel();
+ }).catch(()=>{});
+}
+for(const id of ["capture","preferences","resolve"]){
+ $(id).addEventListener("cancel",e=>{e.preventDefault();closePanel($(id));});
+}
 const checkSvg='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg>';
 let toastTimer;
 function toast(message){
@@ -302,7 +332,7 @@ function applyText(){
   id:uid(),title:x.text.slice(0,180),area:chosenArea(x.area),detail:x.raw,duration:Number.isInteger(x.duration)&&x.duration>0&&x.duration<=900?x.duration:db.dur,
   start:null,fixed:false,done:false,priority:!x.priorityExplicit&&x.priority==="medium"&&x.due&&x.due<=date?"high":x.priority,due:x.due??null,intent:{...x,duration:x.duration??null}
  });
- save();$("capture").close();$("transcript").value="";render();cue("capture");
+ save();closePanel($("capture"),{audible:false});$("transcript").value="";render();cue("capture");
  $("taskTray").classList.remove("minimized");$("taskTray").parentElement.classList.remove("tray-folded");
  $("trayContent").hidden=false;setRailLabel(false);
  pulse($("taskTray"),[{opacity:.65,transform:"translateX(9px)"},{opacity:1,transform:"translateX(0)"}]);
@@ -338,7 +368,7 @@ let detailAnchor=null, detailPoint=null;
 function positionDetail(){
  const card=$("detail");if(!card.open||!detailAnchor)return;
  const r=detailAnchor.getBoundingClientRect();
- if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){card.close();return;}
+ if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){closePanel(card,{audible:false});return;}
  const w=card.offsetWidth,h=card.offsetHeight,g=12, mobile=innerWidth<=650;
  const leftRoom=r.left-g,rightRoom=innerWidth-r.right-g;
  const above=r.top-g,below=innerHeight-r.bottom-g;
@@ -358,18 +388,18 @@ function positionDetail(){
 window.addEventListener("resize",positionDetail);
 document.addEventListener("scroll",e=>{if(e.target===$("detail")||$("detail").contains(e.target))return;positionDetail();},{capture:true,passive:true});
 document.addEventListener("pointerdown",e=>{
- const card=$("detail");if(card.open&&!card.contains(e.target))card.close();
+ const card=$("detail");if(card.open&&!card.contains(e.target))closePanel(card,{audible:!e.target.closest("[data-task],[data-grab]")});
 },{capture:true});
 document.addEventListener("keydown",e=>{
  if(e.key==="Escape"&&$("detail").open){
-  e.preventDefault();const anchor=detailAnchor;$("detail").close();anchor?.focus({preventScroll:true});
+  e.preventDefault();closePanel($("detail"),{restore:detailAnchor});
  }
 });
 $("detail").addEventListener("close",()=>{if(!$("detail").open){detailAnchor=null;detailPoint=null;}});
 const categoryMarker=a=>'<i class="category-swatch" style="'+colorStyle(a)+'">'+icon(a)+'</i>';
 function detail(id,suggest,origin=date,anchor=null,point=null){
  const x=task(id,origin);if(!x)return;
- const card=$("detail");
+ const card=$("detail");cancelExit(card);
  const type=x.type??(/\b(call|ligacao|reuniao|chamada)\b/.test(norm(x.title))?"call":"task");
  const areas=Object.keys(palette());if(!areas.includes(x.area))areas.push(x.area);
  const d=x.start!=null?origin:validDate(x.intent?.date)?x.intent.date:validDate(x.lastSlot?.date)?x.lastSlot.date:origin==="inbox"?date:origin;
@@ -404,7 +434,7 @@ function detail(id,suggest,origin=date,anchor=null,point=null){
  let selectedType=type;
  if(!card.open)card.show();
  positionDetail();card.querySelector("[data-close-detail]").focus({preventScroll:true});
- card.querySelector("[data-close-detail]").onclick=()=>{const current=detailAnchor;card.close();current?.focus({preventScroll:true});};
+ card.querySelector("[data-close-detail]").onclick=()=>{closePanel(card,{restore:detailAnchor});};
  card.querySelectorAll("[data-editor-type]").forEach(b=>b.onclick=()=>{
   selectedType=b.dataset.editorType;
   card.querySelectorAll("[data-editor-type]").forEach(v=>v.setAttribute("aria-pressed",String(v===b)));
@@ -439,10 +469,10 @@ function detail(id,suggest,origin=date,anchor=null,point=null){
    else if(origin!=="inbox"&&dayValue!==origin){detach(id,origin);day(dayValue).items.push(x);}
    save();render();
   }
-  card.close();toast("Tarefa salva");
+  closePanel(card);toast("Tarefa salva");
  };
- $("doneBtn").onclick=()=>{card.close();completeTask(id,origin,false,anchor);};
- $("unplace").onclick=()=>{if(returnToLoose(id,origin))card.close();};
+ $("doneBtn").onclick=()=>{closePanel(card,{audible:false});completeTask(id,origin,false,anchor);};
+ $("unplace").onclick=()=>{if(returnToLoose(id,origin))closePanel(card,{audible:false});};
 }
 function returnToLoose(id,origin,target=origin){
  const t=task(id,origin);if(!ready||errored||!t||t.start==null||origin==="inbox")return false;
@@ -482,14 +512,14 @@ function detailQuestion(id){
  const needsEnd=question.prompt.includes("término");
  $("resolve").innerHTML=`<div class="dialog-head"><h2>Resolver pergunta</h2><button class="quiet" data-close="resolve">Fechar</button></div><p>${safe(question.prompt)}</p><p class="hint">${safe(question.raw)}</p><label>${needsEnd?"Horário de término":"Escolher o horário"}<input type="time" id="answerTime"></label><button class="primary" id="answerBtn">Aplicar resposta</button><button class="quiet" id="dismissQuestion">Descartar pergunta</button><p id="selectError" role="alert"></p>`;
  $("resolve").showModal();
- $("dismissQuestion").onclick=()=>{day().questions=day().questions.filter(x=>x.id!==id);$("resolve").close();save();render()};
+ $("dismissQuestion").onclick=()=>{day().questions=day().questions.filter(x=>x.id!==id);closePanel($("resolve"));save();render()};
  $("answerBtn").onclick=()=>{
   const n=time($("answerTime").value);if(n==null){$("selectError").textContent="Escolha um horário.";return}
   const x={...question.x,ambiguous:false};
   if(needsEnd){if(n<=x.start){$("selectError").textContent="O término deve ser depois do início.";return}x.duration=n-x.start}
   else{x.start=n;x.fixed=false}
   day().questions=day().questions.filter(x=>x.id!==id);
-  const out=applyParsed(x,{fixed:x.fixed});save();render();$("resolve").close();
+  const out=applyParsed(x,{fixed:x.fixed});save();render();closePanel($("resolve"));
   if(out.moves?.length)moveNotice(out.moves.map(m=>({...m,date:x.date})));
   else box(out.pending?"O conflito continua; veja a nova pergunta.":"Resposta aplicada.");
  };
@@ -588,9 +618,9 @@ document.addEventListener("click",e=>{
  if(b.dataset.task){detail(b.dataset.task,null,b.dataset.taskDate||date,b,e.detail?e.clientX:null);cue("click");}
  if(b.dataset.grab){detail(b.dataset.grab,null,b.dataset.taskDate||date,b,e.detail?e.clientX:null);cue("click");}
  if(b.dataset.pick)picker(+b.dataset.pick);
- if(b.dataset.fit){const err=place(b.dataset.fit,+b.dataset.time,b.dataset.taskDate||date,date);if(err)$("selectError").textContent=err;else $("resolve").close();}
+ if(b.dataset.fit){const err=place(b.dataset.fit,+b.dataset.time,b.dataset.taskDate||date,date);if(err)$("selectError").textContent=err;else closePanel($("resolve"));}
  if(b.dataset.question)detailQuestion(b.dataset.question);
- if(b.dataset.close)$(b.dataset.close).close();
+ if(b.dataset.close)closePanel($(b.dataset.close));
 });
 $("monthPrev").onclick=()=>{mini=monthStep(mini+"-01",-1).slice(0,7);miniRender();};
 $("monthNext").onclick=()=>{mini=monthStep(mini+"-01",1).slice(0,7);miniRender();};
@@ -604,16 +634,23 @@ function setRailLabel(minimized){
  $("railToggle").setAttribute("aria-label",minimized?"Expandir tarefas":"Minimizar tarefas");
  $("railToggle").title=$("railToggle").getAttribute("aria-label");
 }
+let trayExit=null;
 $("railToggle").onclick=()=>{
- const minimized=$("taskTray").classList.toggle("minimized");
- $("taskTray").parentElement.classList.toggle("tray-folded",minimized);
- $("trayContent").hidden=minimized;setRailLabel(minimized);cue("click");
- pulse($("taskTray"),[{opacity:.63},{opacity:1}]);
+ const pane=$("taskTray"),content=$("trayContent"),minimized=pane.classList.contains("minimized");
+ if(trayExit){trayExit.cancel();trayExit=null;cue("click");return;}
+ if(minimized){
+  pane.classList.remove("minimized");pane.parentElement.classList.remove("tray-folded");
+  content.hidden=false;setRailLabel(false);cue("click");pulse(content,[{opacity:.2,transform:"translateX(5px)"},{opacity:1,transform:"none"}]);return;
+ }
+ cue("close");const finish=()=>{pane.classList.add("minimized");pane.parentElement.classList.add("tray-folded");content.hidden=true;setRailLabel(true);};
+ trayExit=pulse(content,[{opacity:1,transform:"none"},{opacity:0,transform:"translateX(7px)"}],{duration:135,fill:"forwards"});
+ if(!trayExit){finish();return;}
+ const own=trayExit;own.finished.then(()=>{if(trayExit!==own)return;trayExit=null;finish();own.cancel();}).catch(()=>{});
 };
 $("organizeBtn").onclick=organizeDay;
 const openCapture=()=>{if(!ready||errored)return;$("recStatus").textContent="";$("capture").showModal();cue("click");};
 $("voiceBtn").onclick=openCapture;$("addBtn").onclick=openCapture;
-$("capClose").onclick=()=>$("capture").close();
+$("capClose").onclick=()=>closePanel($("capture"));
 $("capture").addEventListener("close",()=>{if(rec){killed=true;rec.abort();rec=null;$("record").textContent="Iniciar microfone"}});
 $("apply").onclick=()=>{if(!rec)applyText();else {rec.stop();$("recStatus").textContent="Finalizando a transcrição…"}};
 $("record").onclick=()=>{
@@ -640,12 +677,12 @@ $("categoryAdd").onclick=()=>{
  settings.lastElementChild.querySelector("[data-category-name]").focus();
 };
 $("testSound").onclick=async()=>{if(!$("soundPref").checked){$("soundStatus").textContent="Ative Sons da Rotina para testar.";return;}const ok=await sound("test",true);$("soundStatus").textContent=ok?"Som de teste reproduzido.":"O navegador não liberou o áudio. Confira se a aba está sem som e tente de novo.";};
-$("prefClose").onclick=()=>$("preferences").close();
+$("prefClose").onclick=()=>closePanel($("preferences"));
 $("savePrefs").onclick=()=>{
  const n=time($("endPref").value),d=+$("durPref").value;
  if(n==null||n<540||!Number.isInteger(d)||d<5||d>180){$("prefsError").textContent="Use um fim de dia a partir das 09h e duração de 5 a 180 min.";return;}
  if(!ready||errored||!applyCategories())return;
- db.end=n;db.dur=d;db.sound=$("soundPref").checked;save();$("preferences").close();render();box("Preferências atualizadas.");
+ db.end=n;db.dur=d;db.sound=$("soundPref").checked;save();closePanel($("preferences"));render();box("Preferências atualizadas.");
 };
 if(example){
  db=exampleState(today);ready=true;

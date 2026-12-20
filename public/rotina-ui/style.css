@@ -437,3 +437,6 @@ dialog::backdrop{animation:shade-in .2s ease-out}
 .task-editor-foot .primary{padding-inline:15px}
 .editor-icon{background:#edf7f0;border:1px solid #d8ebdf;display:grid;place-items:center;color:#246948}
 .editor-loose{justify-self:start}
+dialog[data-closing]{pointer-events:none}
+dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
+@keyframes shade-out{from{opacity:1}to{opacity:0}}
