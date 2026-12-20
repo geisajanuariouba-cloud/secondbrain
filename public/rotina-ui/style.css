@@ -235,3 +235,95 @@ footer{color:#647085}
 .example-banner{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:12px;border:1px solid #eadfbf;border-radius:11px;background:#fff8e7;color:#553e26;font-size:13px}
 .example-banner span{display:inline-block;margin-left:4px}
 .example-banner .quiet{color:#553e26;min-height:34px;text-decoration:none}
+
+/* Canvas based on the horizontal streak and the reference's colored schedule. */
+:root{--pink:#fa3f6e;--violet:#9262eb}
+body:has(dialog[open]){overscroll-behavior:contain}
+main{padding-top:clamp(10px,1.2vw,19px)}
+.sr-local{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap}
+.streak{justify-content:flex-start;gap:10px;border:0;background:none;padding:0;margin:0 0 11px;flex-direction:row;align-items:stretch}
+.streak-count{padding:8px 11px;border:1px solid #f6d7e1;border-radius:13px;background:#fff3f7;gap:8px}
+.streak-count strong{font-size:18px}
+.streak-count .flame{width:35px;height:35px;background:#ffe1eb}
+.streak-count .flame svg{width:23px;height:23px}
+.streak-week{flex:0 1 435px;border:1px solid #e9eaf3;border-radius:13px;gap:9px;padding:7px 10px;background:#f8f8fc}
+.streak-caption{flex:none;font-size:11px}
+.streak-sticks{gap:4px}
+.streak-day{padding:3px;background:transparent;line-height:1.08}
+.streak-day span{width:15px;height:15px}
+.streak-day small{font-size:9px}
+.streak-day.checked span{box-shadow:0 2px 6px #fa3f6e40}
+.daily-overview{padding:6px 11px;margin-bottom:12px;gap:10px;border-radius:12px}
+.daily-overview h2{font-size:.99rem}
+.summary-counts{gap:3px}
+.summary-counts>div{padding:3px 8px}
+.summary-counts strong{font-size:17px}
+.summary-counts span{margin-top:1px}
+.routine-chat{margin-bottom:5px}
+.organize-day{width:100%;border-radius:10px;margin:0 0 8px}
+.organize-day span:not(:empty){background:#eef0fb;border-radius:6px;padding:1px 6px}
+.routine-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:11px;color:#535c71}
+.routine-links a{color:inherit}
+.routine-links button{min-height:33px;font-size:11px;padding:4px 6px}
+.retry-sync{display:block;margin-bottom:5px}
+#notice{position:static;margin:6px 0 0;padding:6px 8px;font-size:12px}
+#notice .quiet{min-height:29px;padding:3px 6px}
+.week-wrap{border:0;padding-top:0;max-height:calc(100dvh - 228px);min-height:270px;border-radius:11px;scrollbar-width:thin}
+.week-grid{grid-template-columns:49px repeat(7,minmax(79px,1fr));min-width:602px;border-bottom:1px solid #e8eaf2}
+.week-times>div,.week-head{height:43px}
+.week-times>div{display:flex;align-items:center;justify-content:center;font-size:9px;color:#657187;padding:0 2px;white-space:nowrap}
+.week-head{border:0;border-bottom:9px solid white;border-left:3px solid white;border-right:3px solid white;border-radius:10px;background:#edf1fa;gap:5px}
+.week-head[aria-pressed=true]{background:#e3ddff;border-radius:10px;color:#352d71}
+.week-head small,.week-head strong{text-transform:capitalize;color:inherit}
+.week-times span,.week-slot{height:26px}
+.week-times span{font-size:10px;line-height:12px;padding:0 4px}
+.week-slot{background:#fafbfe;border-left:1px solid #e7eaf2;border-top:0}
+.week-slot.on-hour{border-top:1px solid #e0e5ef}
+.week-col:nth-child(2n+1) .week-slot{background:#f6f7fb}
+.week-event{left:3px;right:3px;padding:3px 5px;border-radius:8px;box-shadow:0 3px 7px #11183c29;font-weight:650}
+.week-event strong{font-size:11px;line-height:1.14}
+.week-event small{font-size:10px;line-height:1.1;margin-top:2px}
+.task-tray .flexible-panel{min-height:155px;background:#fbfcff;border-color:#e4e8f4}
+.task-tray.minimized .flexible-panel{min-height:70px}
+#loose{margin-top:9px;min-height:60px}
+.inbox-card,.drag-card{background:var(--task-color);color:var(--task-ink);border:1px solid color-mix(in srgb,var(--task-color),#172431 12%);border-radius:12px;padding:7px 8px;
+ display:grid;grid-template-columns:27px minmax(0,1fr);gap:7px;align-items:center;text-align:left;font:inherit;line-height:1.18;min-height:48px}
+.inbox-card{width:100%;margin:5px 0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform 150ms ease,opacity 160ms ease,box-shadow 170ms ease}
+.inbox-card:hover{box-shadow:0 5px 9px #1a2d5b26;transform:translateY(-1px)}
+.inbox-card:active{cursor:grabbing;transform:scale(.98)}
+.inbox-card strong,.drag-card strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.inbox-card small,.drag-card small{display:block;font-size:11px;margin-top:2px;opacity:.88}
+.inbox-card .task-icon,.drag-card .task-icon{background:#ffffff32;width:25px;height:25px;border:0}
+.drag-origin{opacity:.28}
+.drag-card{position:fixed;z-index:100;left:0;top:0;pointer-events:none;box-shadow:0 16px 31px #23345c61;will-change:transform}
+.drag-hint:not(:empty){grid-column:2;font-size:10px;font-weight:650}
+[data-drop].active{background:#ebe3ff!important;outline:2px solid #9262eb;outline-offset:-2px}
+button.quiet,button.primary,.view-switch button,.calendar-days button,.week-head,.month-date{transition:transform 150ms ease,background-color 170ms ease,box-shadow 170ms ease}
+button.quiet:not(:disabled):active,button.primary:not(:disabled):active,.view-switch button:active,.calendar-days button:active,.week-head:active,.month-date:active{transform:scale(.96)}
+dialog[open]{animation:opened .24s cubic-bezier(.2,.8,.3,1) both}
+dialog::backdrop{animation:shade-in .2s ease-out}
+@keyframes opened{from{opacity:0;transform:translateY(9px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes shade-in{from{opacity:0}to{opacity:1}}
+.progress-dial i.filled{background:#9262eb}
+.sound-setting{display:flex!important;align-items:center;gap:5px}
+.sound-setting input{margin:0;accent-color:#7656e8}
+@media(max-width:760px){
+ .streak{flex-wrap:nowrap;gap:5px}
+ .streak-count{padding:5px 6px;gap:5px}
+ .streak-count strong{font-size:13px}
+ .streak-count small{font-size:9px}
+ .streak-count .flame{width:24px;height:26px}
+ .streak-count .flame svg{width:17px;height:17px}
+ .streak-week{gap:3px;padding:4px 5px;flex:1;display:flex;align-items:center;justify-content:center}
+ .streak-caption{display:none}
+ .streak-sticks{width:100%;gap:2px;min-width:0;grid-template-columns:repeat(7,minmax(0,1fr))}
+ .streak-day{padding:3px 0}
+ .daily-overview{padding:7px}
+ .summary-counts{grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+ .summary-counts span{white-space:normal;font-size:9px}
+ .week-wrap{max-height:57dvh;min-height:220px}
+ .task-tray .flexible-panel{min-height:0}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}

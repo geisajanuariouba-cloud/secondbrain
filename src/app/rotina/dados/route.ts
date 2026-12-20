@@ -6,9 +6,20 @@ const KEY = "rotina-pessoal-plano-v1";
 const maxBody = 384_000;
 const reply = (body: unknown, status=200) => NextResponse.json(body, {status,headers:{"Cache-Control":"private, no-store"}});
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+const dateKey = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+function validInboxItem(x: unknown) {
+  if (!record(x) || typeof x.id !== "string" || typeof x.title !== "string" || x.title.length > 180 ||
+    typeof x.area !== "string" || x.start !== null || x.fixed !== false || x.done !== false ||
+    !Number.isInteger(x.duration) || Number(x.duration) < 1 || Number(x.duration) > 900 || !record(x.intent)) return false;
+  const a = x.intent;
+  return dateKey(a.date) && (a.start === null || Number.isInteger(a.start) && Number(a.start) >= 0 && Number(a.start) < 1440) &&
+    typeof a.fixed === "boolean" && typeof a.ambiguous === "boolean";
+}
 function validState(s: unknown) {
   if (!record(s) || !Number.isInteger(s.end) || Number(s.end)<540 || Number(s.end)>1439 ||
     !Number.isInteger(s.dur) || Number(s.dur)<5 || Number(s.dur)>180 || !record(s.days)) return false;
+  if (s.inbox !== undefined && (!Array.isArray(s.inbox) || s.inbox.length > 200 || !s.inbox.every(validInboxItem))) return false;
+  if (s.sound !== undefined && typeof s.sound !== "boolean") return false;
   return Object.entries(s.days).every(([key,value]) => /^\d{4}-\d{2}-\d{2}$/.test(key) &&
     record(value) && Array.isArray(value.items) && Array.isArray(value.questions) &&
     value.items.every(x=>record(x) && typeof x.id==="string" && typeof x.title==="string" &&
