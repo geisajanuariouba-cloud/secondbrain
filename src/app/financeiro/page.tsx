@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  DollarSign, TrendingUp, TrendingDown, PiggyBank, Check, Clock,
+  DollarSign, Check, Clock,
   RotateCcw, PieChart, Plus, X, Pencil, Landmark, AlertCircle,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -14,6 +14,7 @@ import {
   type RecurringExpense, type Transaction, type BankAccount,
 } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
+import { FinanceDashboard } from "./finance-dashboard";
 
 const TABS = ["Visão Geral", "Contas", "Recorrentes", "Orçamento"] as const;
 type Tab = typeof TABS[number];
@@ -148,28 +149,25 @@ interface VisaoGeralProps {
   monthlyIncome: number;
   onIncomeChange: (v: number) => void;
   accounts: BankAccount[];
+  onViewAccounts: () => void;
 }
-function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIncomeChange, accounts }: VisaoGeralProps) {
+function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIncomeChange, accounts, onViewAccounts }: VisaoGeralProps) {
   const [pendingExplain, setPendingExplain] = useState<Record<string, string>>({});
   const [showForm, setShowForm] = useState(false);
   const [editingIncome, setEditingIncome] = useState(false);
   const [incomeInput, setIncomeInput] = useState(String(monthlyIncome));
   const incomeRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showForm) return;
+    formRef.current?.scrollIntoView({ block: "nearest" });
+    formRef.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [showForm]);
 
   useEffect(() => {
     if (editingIncome) incomeRef.current?.focus();
   }, [editingIncome]);
-
-  const income = transactions.filter((t) => t.type === "Receita").reduce((s, t) => s + t.value, 0);
-  const expenses = transactions.filter((t) => t.type !== "Receita").reduce((s, t) => s + t.value, 0);
-  const balance = income - expenses;
-
-  const byCategory = transactions.filter((t) => t.type !== "Receita").reduce<Record<string, number>>((acc, t) => {
-    const cat = t.category ?? "Outros";
-    acc[cat] = (acc[cat] ?? 0) + t.value;
-    return acc;
-  }, {});
-  const topCategories = Object.entries(byCategory).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
   const handleAddTransaction = (t: Transaction) => {
     onAdd(t);
@@ -188,7 +186,9 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIn
     <div className="space-y-5">
       <AnimatePresence>
         {showForm && (
-          <TransactionForm onAdd={handleAddTransaction} onClose={() => setShowForm(false)} accounts={accounts} />
+          <div ref={formRef}>
+            <TransactionForm onAdd={handleAddTransaction} onClose={() => setShowForm(false)} accounts={accounts} />
+          </div>
         )}
       </AnimatePresence>
 
@@ -241,25 +241,7 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIn
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[
-          { label: "Receita", value: income, icon: <TrendingUp size={18} />, color: "var(--success)" },
-          { label: "Despesas", value: expenses, icon: <TrendingDown size={18} />, color: "var(--danger)" },
-          { label: "Saldo", value: balance, icon: <PiggyBank size={18} />, color: balance >= 0 ? "var(--success)" : "var(--danger)" },
-        ].map((kpi) => (
-          <Card key={kpi.label} glow={kpi.label === "Saldo"}>
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${kpi.color} 15%, transparent)`, color: kpi.color }}>
-                {kpi.icon}
-              </div>
-              <div>
-                <p className="text-xs text-text-muted">{kpi.label}</p>
-                <p className="text-xl font-extrabold tabular-nums" style={{ color: kpi.color }}>{formatBRL(kpi.value)}</p>
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <FinanceDashboard transactions={transactions} accounts={accounts} onViewAccounts={onViewAccounts} onNew={() => setShowForm(true)} />
 
       {/* Renda mensal editável */}
       <Card>
@@ -299,52 +281,6 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIn
         </div>
       </Card>
 
-      <div className="flex justify-end">
-        <button
-          onClick={() => setShowForm((v) => !v)}
-          className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-[var(--shadow-glow)] transition-transform hover:scale-[1.03]"
-          style={{ background: "var(--primary)", color: "var(--primary-fg)" }}
-        >
-          <Plus size={16} /> Transação
-        </button>
-      </div>
-
-      <Card>
-        <SectionTitle>Últimas transações</SectionTitle>
-        <div className="mt-3 space-y-1.5">
-          {transactions.slice(0, 8).map((t) => (
-            <div key={t.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-hover">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-base">
-                {t.type === "Receita" ? "💰" : t.category === "Alimentação" ? "🍽️" : t.category === "Estudos" ? "📚" : t.category === "Saúde & Beleza" ? "💊" : t.category === "Lazer" ? "🎮" : "🧾"}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="truncate text-sm font-semibold">{t.name}</p>
-                <p className="text-xs text-text-muted">{t.category ?? t.type} · {new Date(t.date).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</p>
-              </div>
-              <span className="shrink-0 text-sm font-bold tabular-nums" style={{ color: t.type === "Receita" ? "var(--success)" : "var(--danger)" }}>
-                {t.type === "Receita" ? "+" : "-"}{formatBRL(t.value)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      {topCategories.length > 0 && (
-        <Card>
-          <SectionTitle>Top categorias de gasto</SectionTitle>
-          <div className="mt-3 space-y-3">
-            {topCategories.map(([cat, val]) => (
-              <div key={cat}>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-semibold">{cat}</span>
-                  <span className="text-text-muted">{formatBRL(val)}</span>
-                </div>
-                <ProgressBar value={pct(val, expenses)} color="var(--primary)" />
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
     </div>
   );
 }
@@ -683,7 +619,7 @@ export default function FinanceiroPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7">
+    <div className="mx-auto w-full min-w-0 max-w-[1660px] space-y-5">
       <PageHeader
         title="Financeiro"
         subtitle="Controle total do seu dinheiro"
@@ -720,6 +656,7 @@ export default function FinanceiroPage() {
               onExplainPending={handleExplainPending}
               monthlyIncome={monthlyIncome}
               onIncomeChange={handleIncomeChange}
+              onViewAccounts={() => setTab("Contas")}
               accounts={accounts}
             />
           )}
