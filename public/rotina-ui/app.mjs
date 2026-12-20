@@ -87,18 +87,19 @@ function toast(message){
 function completeTask(id,origin,byIcon=false,source=null){
  if(!ready||errored)return;
  const t=task(id,origin);if(!t)return;
- if(origin==="inbox"){ $("placeError").textContent="Encaixe a tarefa antes de marcar como concluída.";return; }
- const newDone=!t.done;
+ const newDone=!t.done, originalRect=source?.getBoundingClientRect();
  const frame=document.querySelector(".week-wrap"),pos=frame?[frame.scrollLeft,frame.scrollTop]:null;
+ // An inbox task can be done without ever having a time. Record it on today, still unscheduled.
+ if(origin==="inbox"){detach(id,origin);day(today).items.push(t);}
  t.done=newDone;save();render();
  if(pos){const current=document.querySelector(".week-wrap");if(current){current.scrollLeft=pos[0];current.scrollTop=pos[1];}}
- const marker=$("timeline").querySelector('[data-complete="'+CSS.escape(id)+'"]');
+ const marker=document.querySelector('[data-complete="'+CSS.escape(id)+'"]');
  if(byIcon&&marker)marker.focus({preventScroll:true});
  pulse(marker,[{transform:"scale(.75)"},{transform:"scale(1.12)",offset:.62},{transform:"scale(1)"}],{duration:315});
- if(newDone)confetti(marker??source??$("agendaTitle"));
+ const bounds=marker?.getBoundingClientRect();
+ if(newDone)confetti(bounds?.top>=0&&bounds?.bottom<=innerHeight?marker:originalRect?{getBoundingClientRect:()=>originalRect}:$("agendaTitle"));
  toast(newDone?"✓ Tarefa concluída":"Tarefa reaberta");cue(newDone?"done":"click");
 }
-
 const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T12:00"))&&iso(new Date(d+"T12:00"))===d;
 const time=(s)=>{const m=s.match(/^(\d\d):(\d\d)$/);return m?+m[1]*60+ +m[2]:null};
 const label=x=>x.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
@@ -176,7 +177,7 @@ const row=(x,loose=false,d=date)=>{
  const hue=theme(x.area)[0], colors=colorStyle(x.area);
  const suggest=d==="inbox"&&x.intent?.start!=null?" · pedido: "+fmt(x.intent.start):"";
  const info=safe(x.area)+(x.start!=null?" · "+fmt(x.start)+"–"+fmt(x.start+x.duration):" · "+x.duration+" min")+suggest+(x.done?" · Concluído":x.fixed?" · Fixo":"");
- if(loose)return `<button type="button" class="inbox-card cat-${hue}" style="${colors}" data-grab="${safe(x.id)}" data-task-date="${d}" draggable="false"><span class="task-icon">${icon(x.area)}</span><span><strong>${safe(x.title)}</strong><small>${info}</small>${priorityChip(x,d==="inbox"?date:d)}</span></button>`;
+ if(loose)return `<div class="inbox-card cat-${hue}${x.done?" inbox-done":""}" style="${colors}" data-grab="${safe(x.id)}" data-task-date="${d}" draggable="false"><button type="button" class="task-icon task-check${x.done?" checked":""}" data-complete="${safe(x.id)}" data-task-date="${d}" aria-pressed="${!!x.done}" aria-label="${x.done?"Reabrir":"Concluir"} ${safe(x.title)}" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}">${x.done?checkSvg:icon(x.area)}</button><button type="button" class="inbox-body" data-task="${safe(x.id)}" data-task-date="${d}" draggable="false"><strong>${safe(x.title)}</strong><small>${info}</small>${priorityChip(x,d==="inbox"?date:d)}</button></div>`;
  return `<div class="task cat-${hue} ${x.fixed?"fixed":""} ${x.done?"done":""}" style="${colors}"><span class="tag">${safe(when(x))}</span><button type="button" class="task-icon task-check${x.done?" checked":""}" data-complete="${safe(x.id)}" data-task-date="${d}" aria-pressed="${!!x.done}" aria-label="${x.done?"Reabrir":"Concluir"} ${safe(x.title)}" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}">${x.done?checkSvg:icon(x.area)}</button><button class="task-body" data-task="${safe(x.id)}" data-return="${safe(x.id)}" draggable="false" data-task-date="${d}">${safe(x.title)}<small>${info}</small>${priorityChip(x,d)}</button></div>`;
 };
 const longDate=d=>new Date(d+"T12:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
@@ -429,7 +430,7 @@ function detail(id,suggest,origin=date,anchor=null,point=null){
   ${x.steps?.length?'<ol class="editor-steps">'+x.steps.map(t=>'<li>'+safe(t)+'</li>').join("")+'</ol>':""}
   <p id="placeError" class="editor-error" role="alert"></p>
  </div>
- <div class="task-editor-foot"><button type="button" class="editor-icon" id="doneBtn" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}" aria-label="${x.done?"Reabrir tarefa":"Marcar como concluída"}" ${origin==="inbox"?'disabled':""}>${checkSvg}</button>
+ <div class="task-editor-foot"><button type="button" class="editor-icon" id="doneBtn" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}" aria-label="${x.done?"Reabrir tarefa":"Marcar como concluída"}">${checkSvg}</button>
  <button type="button" class="quiet editor-loose" id="unplace" ${x.start==null?'disabled':""}>Sem horário</button><button type="button" class="primary" id="taskSave">Salvar</button></div>`;
  let selectedType=type;
  if(!card.open)card.show();
@@ -555,7 +556,7 @@ function autoScroll(){
  updateDrag();scrollFrame=requestAnimationFrame(autoScroll);
 }
 document.addEventListener("pointerdown",e=>{
- didDrag=false;const b=e.target.closest("[data-grab],[data-return]");if(b)startDrag(e,b);
+ didDrag=false;if(e.target.closest("[data-complete]"))return;const b=e.target.closest("[data-grab],[data-return]");if(b)startDrag(e,b);
 });
 document.addEventListener("pointermove",e=>{
  if(!drag||e.pointerId!==drag.pointer)return;
@@ -606,7 +607,7 @@ document.addEventListener("pointerup",e=>endDrag(e));
 document.addEventListener("pointercancel",e=>endDrag(e,true));
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
- if(didDrag&&(b.closest("#timeline")||b.hasAttribute("data-grab")))return;
+ if(didDrag&&(b.closest("#timeline")||b.closest("[data-grab]")))return;
  if(b.dataset.view){view=b.dataset.view;render();cue("click");pulse($("timeline"),[{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}]);}
  if(b.dataset.day){if(b.hasAttribute("data-return-day"))view="day";changeDay(b.dataset.day);cue("click");pulse($("timeline"),[{opacity:.55},{opacity:1}]);}
  if(b.dataset.complete){completeTask(b.dataset.complete,b.dataset.taskDate||date,true,b);return;}

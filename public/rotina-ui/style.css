@@ -440,3 +440,9 @@ dialog::backdrop{animation:shade-in .2s ease-out}
 dialog[data-closing]{pointer-events:none}
 dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
 @keyframes shade-out{from{opacity:1}to{opacity:0}}
+
+.inbox-card .inbox-body{min-width:0;padding:0;border:0;background:none;text-align:left;color:inherit;cursor:grab}
+.inbox-card .inbox-body:active{cursor:grabbing}
+.inbox-card .task-check{cursor:pointer;touch-action:manipulation}
+.inbox-card .task-check.checked{background:#12985e;color:#fff;box-shadow:0 0 0 2px #c5f1dc}
+.inbox-card.inbox-done{background:color-mix(in srgb,var(--task-color),#fff 67%);color:#27364a}
