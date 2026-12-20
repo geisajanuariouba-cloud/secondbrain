@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { MobileNav } from "./mobile-nav";
-import { AIFab } from "./ai-fab";
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -25,7 +24,6 @@ export function AppFrame({ children }: { children: ReactNode }) {
         </div>
       </div>
       <MobileNav inFlow={fullRoutine} />
-      <AIFab />
     </div>
   );
 }
