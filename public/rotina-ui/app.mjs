@@ -1,5 +1,7 @@
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve} from "./model.mjs";
+import {exampleState} from "./example.mjs";
 const $=x=>document.getElementById(x), today=iso(new Date());
+const example=new URLSearchParams(location.search).get("exemplo")==="1";
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let date=today, question=null, undo=null, rec=null, killed=false, liveSpeech="", drag=null, view="day", mini=date.slice(0,7);
 const uid=()=>globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2);
@@ -35,7 +37,7 @@ async function sync(){
 const retry=document.createElement("button");
 retry.className="quiet";retry.type="button";retry.textContent="Tentar salvar de novo";retry.hidden=true;retry.onclick=()=>sync();
 $("syncState").after(retry);
-const save=()=>{if(!ready)return;pending=JSON.parse(JSON.stringify(db));void sync();};
+const save=()=>{if(!ready)return;if(example){status("Alteração no exemplo · não salva na sua Rotina");return;}pending=JSON.parse(JSON.stringify(db));void sync();};
 const day=(d=date)=>db.days[d]??=( {items:[],questions:[]} );
 const task=(id,d=date)=>db.days[d]?.items.find(t=>t.id===id);
 const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T12:00"))&&iso(new Date(d+"T12:00"))===d;
@@ -404,5 +406,8 @@ $("savePrefs").onclick=()=>{
  if(!ready||errored||!applyCategories())return;
  db.end=n;db.dur=d;save();$("preferences").close();render();box("Preferências atualizadas.");
 };
-render();
-void loadState();
+if(example){
+ db=exampleState(today);ready=true;
+ $("exampleBanner").classList.remove("hidden");$("exampleLink").classList.add("hidden");
+ render();status("Dados fictícios · só para testar");
+}else{render();void loadState();}

@@ -232,3 +232,6 @@ footer{color:#647085}
 @media(min-width:761px){
  .sheet.detail{inset:0;margin:auto;height:max-content;max-height:calc(100dvh - 36px);border-radius:18px;width:min(475px,calc(100% - 32px));padding:19px}
 }
+.example-banner{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:12px;border:1px solid #eadfbf;border-radius:11px;background:#fff8e7;color:#553e26;font-size:13px}
+.example-banner span{display:inline-block;margin-left:4px}
+.example-banner .quiet{color:#553e26;min-height:34px;text-decoration:none}
