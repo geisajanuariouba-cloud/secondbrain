@@ -334,42 +334,121 @@ function moveNotice(moves){
  if(moves.length===1){undo=moves[0];box(`${undo.title}: ${fmt(undo.before)} → ${undo.after==null?"Pra encaixar":fmt(undo.after)}. O fixo foi mantido.`,true)}
  else{undo=null;box("Blocos flexíveis reajustados: "+moves.map(m=>m.title+" → "+(m.after==null?"Pra encaixar":fmt(m.after))).join("; ")+".")}
 }
-function detail(id,suggest,origin=date){
- const x=task(id,origin);if(!x)return;
- const flex=!x.fixed, type=x.type??(/\b(call|ligacao|reuniao|chamada)\b/.test(norm(x.title))?"call":"task");
- const areas=Object.keys(palette());if(!areas.includes(x.area))areas.push(x.area);
- $("detail").innerHTML=`<div class="dialog-head"><div><div class="eyebrow">${safe(x.area)}</div><h2>${safe(x.title)}</h2></div><button type="button" class="quiet" data-close="detail">Fechar</button></div>
- <p class="detail-date">${origin==="inbox"?"Na lateral":safe(longDate(origin))} · ${x.start==null?"Sem horário":fmt(x.start)+"–"+fmt(x.start+x.duration)}${x.fixed?" · Fixo":""}${x.origin?" · "+safe(x.origin):""}</p>
- <div class="detail-fields"><label class="wide">Nome da tarefa<input id="taskTitle" maxlength="180" value="${safe(x.title)}"></label>
- <label>Categoria<select id="taskArea" aria-label="Categoria">${areas.map(a=>'<option'+(a===x.area?' selected':'')+'>'+safe(a)+'</option>').join("")}</select></label>
- <label>Prioridade<select id="taskPriority" aria-label="Prioridade">${priorityOptions(x)}</select></label>
- <label>Tipo<select id="taskType" aria-label="Tipo"><option value="task"${type==="task"?" selected":""}>Tarefa</option><option value="call"${type==="call"?" selected":""}>Ligação / reunião</option></select></label>
- <div id="callFields" class="wide detail-fields ${type==="call"?"":"hidden"}"><label>Com quem<input id="callPerson" maxlength="150" value="${safe(x.callPerson)}"></label><label>Link ou telefone<input id="callContact" maxlength="300" value="${safe(x.callContact)}"></label></div>
- <label class="wide">O que precisa sair<textarea id="taskNotes" rows="4" maxlength="2800">${safe(x.detail)}</textarea></label>
- ${x.steps?.length?'<div class="wide"><h3>Passos</h3><ol class="steps">'+x.steps.map(s=>'<li>'+safe(s)+'</li>').join("")+'</ol></div>':""}
- </div><button type="button" class="primary" id="taskSave">Salvar detalhes</button>
- ${flex?`<div class="detail-schedule"><h3>Encaixar no calendário</h3><div class="detail-fields"><label>Dia<input id="moveDay" aria-label="Dia" type="date" value="${safe(x.start==null?(validDate(x.intent?.date)?x.intent.date:validDate(x.lastSlot?.date)?x.lastSlot.date:date):origin)}"></label><label>Início<input id="moveTime" aria-label="Início" type="time" value="${suggest!=null?fmt(suggest):x.start==null?(Number.isInteger(x.intent?.start)?fmt(x.intent.start):Number.isInteger(x.lastSlot?.start)?fmt(x.lastSlot.start):""):fmt(x.start)}"></label></div><button type="button" class="quiet" id="placeBtn">Encaixar</button></div>`:""}
- <p id="placeError" role="alert"></p><div class="detail-footer"><button type="button" class="quiet" id="doneBtn">${x.done?"Reabrir tarefa":"Marcar como concluída"}</button>${x.start!=null?'<button type="button" class="quiet" id="unplace">Voltar para Sem horário</button>':""}</div>`;
- if(!$("detail").open)$("detail").showModal();
- $("taskType").onchange=()=>$("callFields").classList.toggle("hidden",$("taskType").value!=="call");
- const readDetails=()=>{
-  const title=$("taskTitle").value.trim(), area=$("taskArea").value, type=$("taskType").value;
-  if(!title){$("placeError").textContent="Escreva um nome para a tarefa.";return null;}
-  return {title,area,type,priority:$("taskPriority").value,detail:$("taskNotes").value.trim(),callPerson:$("callPerson").value.trim(),callContact:$("callContact").value.trim()};
- };
- $("taskSave").onclick=()=>{const patch=readDetails();if(!patch||!ready||errored)return;Object.assign(x,patch);save();render();$("detail").close();box("Detalhes salvos.");};
- if($("placeBtn"))$("placeBtn").onclick=()=>{
-  const patch=readDetails();if(!patch)return;
-  const err=place(id,time($("moveTime").value),origin,$("moveDay").value,patch);
-  if(err)$("placeError").textContent=err;else $("detail").close();
- };
- $("doneBtn").onclick=()=>{if(origin==="inbox"){completeTask(x.id,origin);return;}const rectSource=Array.from($("timeline").querySelectorAll("[data-task]")).find(el=>el.dataset.task===id);$("detail").close();completeTask(x.id,origin,false,rectSource);};
- if($("unplace"))$("unplace").onclick=()=>{if(returnToLoose(x.id,origin))$("detail").close();};
+let detailAnchor=null, detailPoint=null;
+function positionDetail(){
+ const card=$("detail");if(!card.open||!detailAnchor)return;
+ const r=detailAnchor.getBoundingClientRect();
+ if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){card.close();return;}
+ const w=card.offsetWidth,h=card.offsetHeight,g=12, mobile=innerWidth<=650;
+ const leftRoom=r.left-g,rightRoom=innerWidth-r.right-g;
+ const above=r.top-g,below=innerHeight-r.bottom-g;
+ let left,top,side;
+ if(!mobile&&(rightRoom>=w||leftRoom>=w)){
+  side=(rightRoom>=w&&(leftRoom<w||r.left<innerWidth*.54))?"right":"left";
+  left=side==="right"?r.right+8:r.left-w-8;
+  top=Math.min(r.top,innerHeight-h-g);
+ }else{
+  side=(below>=h||(above<h&&below>=above))?"below":"above";
+  const cx=detailPoint??((r.left+r.right)/2);
+  left=cx-w*.45;top=side==="above"?r.top-h-8:r.bottom+8;
+ }
+ card.dataset.side=side;card.style.left=Math.round(Math.max(g,Math.min(innerWidth-w-g,left)))+"px";
+ card.style.top=Math.round(Math.max(g,Math.min(innerHeight-h-g,top)))+"px";
 }
-function returnToLoose(id,origin){
+window.addEventListener("resize",positionDetail);
+document.addEventListener("scroll",e=>{if(e.target===$("detail")||$("detail").contains(e.target))return;positionDetail();},{capture:true,passive:true});
+document.addEventListener("pointerdown",e=>{
+ const card=$("detail");if(card.open&&!card.contains(e.target))card.close();
+},{capture:true});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&$("detail").open){
+  e.preventDefault();const anchor=detailAnchor;$("detail").close();anchor?.focus({preventScroll:true});
+ }
+});
+$("detail").addEventListener("close",()=>{if(!$("detail").open){detailAnchor=null;detailPoint=null;}});
+const categoryMarker=a=>'<i class="category-swatch" style="'+colorStyle(a)+'">'+icon(a)+'</i>';
+function detail(id,suggest,origin=date,anchor=null,point=null){
+ const x=task(id,origin);if(!x)return;
+ const card=$("detail");
+ const type=x.type??(/\b(call|ligacao|reuniao|chamada)\b/.test(norm(x.title))?"call":"task");
+ const areas=Object.keys(palette());if(!areas.includes(x.area))areas.push(x.area);
+ const d=x.start!=null?origin:validDate(x.intent?.date)?x.intent.date:validDate(x.lastSlot?.date)?x.lastSlot.date:origin==="inbox"?date:origin;
+ const timeValue=x.start!=null?fmt(x.start):suggest!=null?fmt(suggest):"";
+ const checked=priorityOf(x,d);
+ const options=Object.entries(priorities).map(([key,label])=>'<label class="priority-choice p-'+key+'"><input type="radio" name="taskPriority" value="'+key+'"'+(key===checked?' checked':'')+'><span><i></i>'+label+'</span></label>').join("");
+ detailAnchor=anchor??$("agendaTitle");detailPoint=point;
+ card.style.cssText=colorStyle(x.area);
+ card.innerHTML=`<header class="task-editor-head"><div class="task-editor-badge">${icon(x.area)}</div><div><p>${x.start==null?"Sem horário":"No calendário"}</p><strong>Detalhes da tarefa</strong></div><button type="button" class="editor-close" data-close-detail aria-label="Fechar tarefa">×</button></header>
+ <div class="task-editor-body">
+  <label class="editor-field title-field">Nome<input id="taskTitle" maxlength="180" value="${safe(x.title)}"></label>
+  <div class="editor-row">
+   <div class="editor-field"><span>Categoria</span><details id="categoryPick" class="category-picker"><summary aria-label="Escolher categoria"><span id="categorySelected">${categoryMarker(x.area)}${safe(x.area)}</span><i aria-hidden="true">⌄</i></summary><div class="category-options">${areas.map(a=>'<button type="button" data-category-option="'+safe(a)+'" aria-pressed="'+(a===x.area)+'">'+categoryMarker(a)+'<span>'+safe(a)+'</span></button>').join("")}</div></details><input id="taskArea" type="hidden" value="${safe(x.area)}"></div>
+   <div class="editor-field"><span>Tipo</span><div id="taskType" class="editor-segment" role="group" aria-label="Tipo de tarefa"><button type="button" data-editor-type="task" aria-pressed="${type!=="call"}">Tarefa</button><button type="button" data-editor-type="call" aria-pressed="${type==="call"}">Call</button></div></div>
+  </div>
+  <fieldset class="editor-priority"><legend>Prioridade</legend><div>${options}</div></fieldset>
+  <div class="editor-row editor-when">
+   <label class="editor-field">Data<input id="moveDay" type="date" value="${safe(d)}"></label>
+   <label class="editor-field">Hora<input id="moveTime" type="time" value="${timeValue}"></label>
+   <label class="editor-field editor-duration">Min<input id="editDuration" aria-label="Duração em minutos" type="number" min="1" max="1440" value="${safe(x.duration)}"></label>
+  </div>
+  <div class="editor-row">
+   <label class="editor-field"><span id="contactTitle">${type==="call"?"Com quem":"Pessoa"}</span><input id="callPerson" maxlength="150" value="${safe(x.callPerson)}" placeholder="Opcional"></label>
+   <label class="editor-field"><span id="linkTitle">${type==="call"?"Link ou telefone":"Link ou referência"}</span><input id="callContact" maxlength="300" value="${safe(x.callContact)}" placeholder="Opcional"></label>
+  </div>
+  <label class="editor-field">Notas<textarea id="taskNotes" rows="2" maxlength="2800" placeholder="O que precisa sair?">${safe(x.detail)}</textarea></label>
+  ${x.steps?.length?'<ol class="editor-steps">'+x.steps.map(t=>'<li>'+safe(t)+'</li>').join("")+'</ol>':""}
+  <p id="placeError" class="editor-error" role="alert"></p>
+ </div>
+ <div class="task-editor-foot"><button type="button" class="editor-icon" id="doneBtn" title="${x.done?"Reabrir tarefa":"Marcar como concluída"}" aria-label="${x.done?"Reabrir tarefa":"Marcar como concluída"}" ${origin==="inbox"?'disabled':""}>${checkSvg}</button>
+ <button type="button" class="quiet editor-loose" id="unplace" ${x.start==null?'disabled':""}>Sem horário</button><button type="button" class="primary" id="taskSave">Salvar</button></div>`;
+ let selectedType=type;
+ if(!card.open)card.show();
+ positionDetail();card.querySelector("[data-close-detail]").focus({preventScroll:true});
+ card.querySelector("[data-close-detail]").onclick=()=>{const current=detailAnchor;card.close();current?.focus({preventScroll:true});};
+ card.querySelectorAll("[data-editor-type]").forEach(b=>b.onclick=()=>{
+  selectedType=b.dataset.editorType;
+  card.querySelectorAll("[data-editor-type]").forEach(v=>v.setAttribute("aria-pressed",String(v===b)));
+  $("contactTitle").textContent=selectedType==="call"?"Com quem":"Pessoa";
+  $("linkTitle").textContent=selectedType==="call"?"Link ou telefone":"Link ou referência";
+ });
+ card.querySelectorAll("[data-category-option]").forEach(b=>b.onclick=()=>{
+  const area=b.dataset.categoryOption;$("taskArea").value=area;
+  $("categorySelected").innerHTML=categoryMarker(area)+safe(area);
+  for(const declaration of colorStyle(area).split(";")){const [key,value]=declaration.split(":");card.style.setProperty(key,value);}
+  card.querySelector(".task-editor-badge").innerHTML=icon(area);
+  card.querySelectorAll("[data-category-option]").forEach(v=>v.setAttribute("aria-pressed",String(v===b)));
+  $("categoryPick").open=false;$("categoryPick").querySelector("summary").focus({preventScroll:true});cue("click");
+ });
+ $("taskSave").onclick=()=>{
+  if(!ready||errored)return;
+  const name=$("taskTitle").value.trim(),dayValue=$("moveDay").value,n=time($("moveTime").value),duration=+$("editDuration").value;
+  const error=msg=>{$("placeError").textContent=msg;};
+  if(!name)return error("Escreva um nome para a tarefa.");
+  if(!validDate(dayValue))return error("Escolha uma data válida.");
+  if(!Number.isInteger(duration)||duration<1||duration>(n==null?900:1440))return error("Confira a duração da tarefa.");
+  const patch={title:name,area:$("taskArea").value,type:selectedType,priority:card.querySelector('[name="taskPriority"]:checked').value,duration,
+   detail:$("taskNotes").value.trim(),callPerson:$("callPerson").value.trim(),callContact:$("callContact").value.trim()};
+  if(n!=null){
+   if(n===x.start&&dayValue===origin&&duration===x.duration){Object.assign(x,patch);save();render();}
+   else{const err=place(id,n,origin,dayValue,patch,false,true);if(err)return error(err);}
+  }else if(x.start!=null){
+   Object.assign(x,patch);if(!returnToLoose(id,origin,dayValue))return;
+  }else{
+   Object.assign(x,patch);
+   if(origin==="inbox"&&x.intent)x.intent.date=dayValue;
+   else if(origin!=="inbox"&&dayValue!==origin){detach(id,origin);day(dayValue).items.push(x);}
+   save();render();
+  }
+  card.close();toast("Tarefa salva");
+ };
+ $("doneBtn").onclick=()=>{card.close();completeTask(id,origin,false,anchor);};
+ $("unplace").onclick=()=>{if(returnToLoose(id,origin))card.close();};
+}
+function returnToLoose(id,origin,target=origin){
  const t=task(id,origin);if(!ready||errored||!t||t.start==null||origin==="inbox")return false;
- undo={id,origin,target:origin,before:t.start,beforeFixed:!!t.fixed};
+ undo={id,origin,target,before:t.start,beforeFixed:!!t.fixed};
  t.lastSlot={date:origin,start:t.start};t.start=null;t.fixed=false;delete t.intent;
+ if(target!==origin){detach(id,origin);day(target).items.push(t);}
  const w=document.querySelector(".week-wrap"),scroll=w?[w.scrollLeft,w.scrollTop]:null;
  save();render();
  if(scroll){const nw=document.querySelector(".week-wrap");if(nw){nw.scrollLeft=scroll[0];nw.scrollTop=scroll[1];}}
@@ -377,10 +456,11 @@ function returnToLoose(id,origin){
  $("trayContent").hidden=false;setRailLabel(false);
  box("Tarefa sem horário.",true);cue("drop");return true;
 }
-function place(id,n,origin=date,target=date,patch=null,silent=false){
+function place(id,n,origin=date,target=date,patch=null,silent=false,explicitEdit=false){
  const t=task(id,origin);
- if(!ready||errored||!t||t.fixed||!validDate(target)||!Number.isInteger(n)||n<0)return "Escolha um dia e um horário livre.";
- if(n+t.duration>1440||entries(target).some(x=>x.id!==id&&overlaps(x,{...t,start:n})))return "Não cabe aí. Escolha outro intervalo.";
+ if(!ready||errored||!t||t.fixed&&!explicitEdit||!validDate(target)||!Number.isInteger(n)||n<0)return "Escolha um dia e um horário livre.";
+ const nextDuration=patch?.duration??t.duration;
+ if(n+nextDuration>1440||entries(target).some(x=>x.id!==id&&overlaps(x,{start:n,duration:nextDuration})))return "Não cabe aí. Escolha outro intervalo.";
  const before=t.start,intent=t.intent;
  if(origin!==target){detach(id,origin);day(target).items.push(t);}
  delete t.intent;delete t.lastSlot;
@@ -505,8 +585,8 @@ document.addEventListener("click",e=>{
  if(b.dataset.view){view=b.dataset.view;render();cue("click");pulse($("timeline"),[{opacity:.35,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}]);}
  if(b.dataset.day){if(b.hasAttribute("data-return-day"))view="day";changeDay(b.dataset.day);cue("click");pulse($("timeline"),[{opacity:.55},{opacity:1}]);}
  if(b.dataset.complete){completeTask(b.dataset.complete,b.dataset.taskDate||date,true,b);return;}
- if(b.dataset.task){detail(b.dataset.task,null,b.dataset.taskDate||date);cue("click");}
- if(b.dataset.grab){detail(b.dataset.grab,null,b.dataset.taskDate||date);cue("click");}
+ if(b.dataset.task){detail(b.dataset.task,null,b.dataset.taskDate||date,b,e.detail?e.clientX:null);cue("click");}
+ if(b.dataset.grab){detail(b.dataset.grab,null,b.dataset.taskDate||date,b,e.detail?e.clientX:null);cue("click");}
  if(b.dataset.pick)picker(+b.dataset.pick);
  if(b.dataset.fit){const err=place(b.dataset.fit,+b.dataset.time,b.dataset.taskDate||date,date);if(err)$("selectError").textContent=err;else $("resolve").close();}
  if(b.dataset.question)detailQuestion(b.dataset.question);
