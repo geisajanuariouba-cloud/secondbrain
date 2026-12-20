@@ -327,3 +327,15 @@ dialog::backdrop{animation:shade-in .2s ease-out}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
+[data-return]{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+[data-return]:active{cursor:grabbing}
+#taskTray.active .flexible-panel{outline:2px solid #9262eb;background:#f3edff;outline-offset:-2px}
+.task-check{padding:0;cursor:pointer;transition:transform 145ms,background-color 200ms,color 200ms;box-shadow:0 0 0 1px #22314a1a}
+.task-check:hover{filter:brightness(1.07);transform:scale(1.06)}
+.task-check:active{transform:scale(.79);box-shadow:0 0 0 1px #22314a2b,inset 0 2px 5px #18203338}
+.task-check.checked{color:#fff;background:#12985e;box-shadow:0 0 0 2px #c5f1dc}
+.task-confetti{position:fixed;width:6px;height:6px;z-index:105;pointer-events:none}
+.routine-toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,0);z-index:108;pointer-events:none;opacity:0;
+ padding:9px 16px;color:#095435;background:#e7f8ed;border:1px solid #b1e2c5;border-radius:20px;font-size:13px;font-weight:700;box-shadow:0 5px 18px #12473520;transition:opacity 180ms}
+.routine-toast.shown{opacity:1}
+#soundStatus{margin-left:6px}
