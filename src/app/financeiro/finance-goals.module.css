@@ -1,0 +1,21 @@
+.section{border:1px solid var(--fin-border,var(--border));border-radius:22px;padding:clamp(16px,3vw,25px);background:var(--fin-panel,var(--surface));color:var(--fin-ink,var(--text));box-shadow:var(--fin-shadow,var(--shadow-sm))}
+.heading,.goalTitle,.amount,.actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.heading h2,.reached{display:flex;align-items:center;gap:8px;font-weight:700}
+.heading h2{font-size:1.14rem}.heading svg{color:var(--fin-accent,var(--primary))}
+.heading p,.form p,.empty,.goal p,.amount span{font-size:.78rem;color:var(--fin-muted,var(--text-muted));margin:4px 0}
+.section button{cursor:pointer}.section button:disabled{cursor:default;opacity:.58}
+.primary,.record,.actions button,.goalTitle button{border-radius:10px;padding:7px 10px;border:1px solid var(--fin-border,var(--border));font-size:.78rem;font-weight:700;transition:background .16s,transform .16s}
+.primary{display:inline-flex;align-items:center;gap:5px;background:var(--fin-active,var(--primary-soft));color:var(--fin-ink,var(--text))}
+.record:hover,.primary:hover,.actions button:hover,.goalTitle button:hover{background:var(--fin-active,var(--surface-hover));transform:translateY(-1px)}
+.record:active,.primary:active,.actions button:active,.goalTitle button:active{transform:scale(.97)}
+.form,.goal{background:var(--fin-mist,var(--surface-2));border:1px solid var(--fin-border,var(--border));border-radius:15px;padding:13px;min-width:0}
+.form{margin:10px 0}.form h3,.goal h3{font-size:.93rem;font-weight:700;overflow-wrap:anywhere}
+.fields,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:9px;margin:9px 0}
+.fields label{font-size:.75rem;font-weight:600;min-width:0}
+.fields input{display:block;width:100%;margin-top:4px;border-radius:8px;border:1px solid var(--fin-border,var(--border));padding:7px;color:var(--fin-ink,var(--text));background:var(--fin-panel,var(--surface))}
+.actions{justify-content:flex-end}.goalTitle{flex-wrap:nowrap}.goalTitle button{flex:none;padding:5px}.amount{justify-content:flex-start;align-items:baseline;margin:6px 0}.amount strong{font-variant-numeric:tabular-nums}
+.track{height:7px;border-radius:999px;background:var(--fin-grid,var(--border));overflow:hidden;margin:9px 0}
+.track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--fin-plot,var(--primary)),var(--fin-green,var(--success)));transition:width .4s cubic-bezier(.2,.7,.3,1)}
+.goal p.reached,.notice{color:var(--fin-green,var(--success));font-weight:700}.notice:not(:empty){margin:7px 0;font-size:.8rem}.warning{color:var(--fin-red,var(--danger));font-size:.78rem;margin:7px 0}.record{margin-top:6px}
+.goal[data-celebrating=true]{animation:meta-done .85s ease-out}@keyframes meta-done{0%,100%{transform:scale(1);box-shadow:none}35%{transform:scale(1.024);box-shadow:0 0 0 4px color-mix(in srgb,var(--fin-green,var(--success)) 30%,transparent)}}
+@media(prefers-reduced-motion:reduce){.section *{transition:none!important;animation:none!important}}

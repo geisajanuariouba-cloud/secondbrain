@@ -75,7 +75,7 @@ function BalanceChart({ points, hasData }: { points: Point[]; hasData: boolean }
 const categoryColors = ["#cced13", "#e5f34a", "#5947f2", "#ff4755", "#ff7034", "#ffad0c"];
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
 
-function SpendingChart({ categories }: { categories: [string, number][] }) {
+export function SpendingChart({ categories }: { categories: [string, number][] }) {
   const stripe = useId();
   const [selected, setSelected] = useState<string | null>(null);
   const total = categories.reduce((sum, [, amount]) => sum + amount, 0);

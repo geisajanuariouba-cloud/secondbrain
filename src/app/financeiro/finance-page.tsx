@@ -4,38 +4,31 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import {
-  DollarSign, Check, Clock,
-  RotateCcw, PieChart, Plus, X, Pencil, Landmark, AlertCircle, Eye, ArrowLeft, Volume2, VolumeX,
+  DollarSign,
+  Plus, X, Pencil, Landmark, AlertCircle, Eye, ArrowLeft, Volume2, VolumeX,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
-import { ProgressBar } from "@/components/ui/progress";
 import {
-  TRANSACTIONS, BUDGET_CATEGORIES, RECURRING_EXPENSES, DEFAULT_ACCOUNTS,
-  type RecurringExpense, type Transaction, type BankAccount, type BudgetCategory,
+  TRANSACTIONS, DEFAULT_ACCOUNTS,
+  type Transaction, type BankAccount,
 } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
+import { FinanceAccountForm } from "./finance-account-form";
 import { FinanceDashboard } from "./finance-dashboard";
 import { useFinanceSound } from "./finance-sound";
-import { estimateMonthlyIncome } from "./finance-income";
+import { FinancePlanning } from "./finance-planning";
+import { DEMO_GOALS, type Goal } from "./finance-goals";
+import { PLAN_KEY, VARIABLE_CATEGORIES, starterPlan, validPlan, type FinancePlan } from "./finance-plan-model";
 import css from "./finance-dashboard.module.css";
-import { EXAMPLE_ACCOUNTS, exampleTransactions, exampleRecurringExpenses, exampleBudget } from "./finance-example";
+import { EXAMPLE_ACCOUNTS, exampleTransactions } from "./finance-example";
 
-const TABS = ["Visão Geral", "Contas", "Recorrentes", "Orçamento"] as const;
+const TABS = ["Visão Geral", "Contas", "Planejamento"] as const;
 type Tab = typeof TABS[number];
-
-const FREQ_ORDER: RecurringExpense["frequency"][] = ["Mensal", "Trimestral", "Semestral", "Anual"];
-
-const TRANSACTION_CATEGORIES = [
-  "Alimentação", "Estudos", "Saúde & Beleza", "Lazer", "Transporte",
-  "Moradia", "Roupas", "Assinaturas", "Outros",
-];
 
 function formatBRL(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
-
-function pct(v: number, total: number) { return total ? Math.min(100, (v / total) * 100) : 0; }
 
 function todayISO() {
   return todayLocalISO();
@@ -46,12 +39,13 @@ interface TransactionFormProps {
   onAdd: (t: Transaction) => void;
   onClose: () => void;
   accounts: BankAccount[];
+  categories: string[];
 }
-function TransactionForm({ onAdd, onClose, accounts }: TransactionFormProps) {
+function TransactionForm({ onAdd, onClose, accounts, categories }: TransactionFormProps) {
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const [type, setType] = useState<Transaction["type"]>("Gasto variável");
-  const [category, setCategory] = useState(TRANSACTION_CATEGORIES[0]);
+  const [category, setCategory] = useState(categories[0]);
   const [date, setDate] = useState(todayISO());
   const [account, setAccount] = useState(accounts[0]?.id ?? "");
 
@@ -109,7 +103,7 @@ function TransactionForm({ onAdd, onClose, accounts }: TransactionFormProps) {
           <div>
             <label className={labelClass}>Categoria</label>
             <select className={inputClass} value={category} onChange={e => setCategory(e.target.value)}>
-              {TRANSACTION_CATEGORIES.map(c => <option key={c}>{c}</option>)}
+              {categories.map(c => <option key={c}>{c}</option>)}
             </select>
           </div>
         )}
@@ -147,8 +141,9 @@ interface VisaoGeralProps {
   accounts: BankAccount[];
   onViewAccounts: () => void;
   onWalletSwipe: () => void;
+  categories: string[];
 }
-function VisaoGeral({ transactions, onAdd, onExplainPending, accounts, onViewAccounts, onWalletSwipe }: VisaoGeralProps) {
+function VisaoGeral({ transactions, onAdd, onExplainPending, accounts, onViewAccounts, onWalletSwipe, categories }: VisaoGeralProps) {
   const [pendingExplain, setPendingExplain] = useState<Record<string, string>>({});
   const [showForm, setShowForm] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
@@ -171,7 +166,7 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, accounts, onViewAcc
       <AnimatePresence>
         {showForm && (
           <motion.div ref={formRef} initial={{ opacity: 0, y: -6, scale: .99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: .99 }} transition={{ duration: .19 }}>
-            <TransactionForm onAdd={handleAddTransaction} onClose={() => setShowForm(false)} accounts={accounts} />
+            <TransactionForm onAdd={handleAddTransaction} onClose={() => setShowForm(false)} accounts={accounts} categories={categories} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -234,10 +229,14 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, accounts, onViewAcc
 // ── Contas ──
 interface ContasProps {
   accounts: BankAccount[];
+  onAddAccount: (account: BankAccount) => string | null;
   onUpdateBalance: (id: string, balance: number) => void;
   transactions: Transaction[];
 }
-function Contas({ accounts, onUpdateBalance, transactions }: ContasProps) {
+function Contas({ accounts, onAddAccount, onUpdateBalance, transactions }: ContasProps) {
+  const [adding, setAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const closeAdd = () => { setAdding(false); addButton.current?.focus(); };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editVal, setEditVal] = useState("");
 
@@ -261,6 +260,17 @@ function Contas({ accounts, onUpdateBalance, transactions }: ContasProps) {
           </div>
         </div>
       </Card>
+
+      <div className="flex justify-end">
+        <button ref={addButton} type="button" aria-expanded={adding} onClick={() => setAdding(v => !v)}
+          data-fin-sound={adding ? "close" : undefined}
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-fg transition-opacity hover:opacity-90">
+          <Plus size={16} aria-hidden="true" /> Adicionar conta
+        </button>
+      </div>
+      <AnimatePresence>
+        {adding && <FinanceAccountForm onAdd={onAddAccount} onClose={closeAdd} />}
+      </AnimatePresence>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {accounts.map((acc) => {
@@ -331,208 +341,36 @@ function Contas({ accounts, onUpdateBalance, transactions }: ContasProps) {
   );
 }
 
-// ── Recorrentes ──
-const RECURRING_STORAGE_KEY = "financeiro-recorrentes-paid";
-
-function loadRecurringExpenses(): RecurringExpense[] {
-  if (typeof window === "undefined") return RECURRING_EXPENSES;
-  try {
-    const saved = localStorage.getItem(RECURRING_STORAGE_KEY);
-    if (!saved) return RECURRING_EXPENSES;
-    const paidMap: Record<string, boolean> = JSON.parse(saved);
-    return RECURRING_EXPENSES.map((e) => paidMap[e.id] !== undefined ? { ...e, paid: paidMap[e.id] } : e);
-  } catch {
-    return RECURRING_EXPENSES;
-  }
-}
-
-function RecorrentesReais() {
-  const [items, setItems] = useState(RECURRING_EXPENSES);
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    setItems(loadRecurringExpenses());
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    const paidMap: Record<string, boolean> = {};
-    items.forEach((e) => { paidMap[e.id] = e.paid; });
-    localStorage.setItem(RECURRING_STORAGE_KEY, JSON.stringify(paidMap));
-  }, [items, hydrated]);
-
-  const togglePaid = (id: string) =>
-    setItems((prev) => prev.map((e) => e.id === id ? { ...e, paid: !e.paid } : e));
-
-  return <Recorrentes items={items} onToggle={togglePaid} />;
-}
-
-function Recorrentes({ items, onToggle }: { items: RecurringExpense[]; onToggle: (id: string) => void }) {
-  const totalPending = items.filter((e) => !e.paid).reduce((s, e) => s + e.value, 0);
-  const totalPaid = items.filter((e) => e.paid).reduce((s, e) => s + e.value, 0);
-
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "color-mix(in srgb, var(--danger) 15%, transparent)", color: "var(--danger)" }}>
-              <Clock size={18} />
-            </div>
-            <div>
-              <p className="text-xs text-text-muted">Pendente</p>
-              <p className="text-xl font-extrabold" style={{ color: "var(--danger)" }}>{formatBRL(totalPending)}</p>
-            </div>
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "color-mix(in srgb, var(--success) 15%, transparent)", color: "var(--success)" }}>
-              <Check size={18} />
-            </div>
-            <div>
-              <p className="text-xs text-text-muted">Pago</p>
-              <p className="text-xl font-extrabold" style={{ color: "var(--success)" }}>{formatBRL(totalPaid)}</p>
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {FREQ_ORDER.map((freq) => {
-        const group = items.filter((e) => e.frequency === freq);
-        if (!group.length) return null;
-        const freqColor = freq === "Mensal" ? "var(--primary)" : freq === "Trimestral" ? "var(--c-amber)" : freq === "Semestral" ? "var(--accent)" : "var(--c-rose)";
-        return (
-          <Card key={freq}>
-            <div className="mb-3 flex items-center gap-2">
-              <RotateCcw size={14} className="text-text-muted" />
-              <SectionTitle>{freq}</SectionTitle>
-              <Badge color={freqColor}>{group.length}</Badge>
-            </div>
-            <div className="space-y-2">
-              {group.map((e) => (
-                <motion.div
-                  key={e.id}
-                  layout
-                  className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5 transition-colors"
-                  style={{ background: e.paid ? "color-mix(in srgb, var(--success) 5%, transparent)" : "transparent" }}
-                >
-                  <button
-                    type="button"
-                    aria-label={e.paid ? `Marcar ${e.name} como pendente` : `Marcar ${e.name} como pago`}
-                    onClick={() => onToggle(e.id)}
-                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2 transition-all"
-                    style={{
-                      borderColor: e.paid ? "var(--success)" : "var(--border-strong)",
-                      background: e.paid ? "var(--success)" : "transparent",
-                      color: "#fff",
-                    }}
-                  >
-                    {e.paid && <Check size={14} />}
-                  </button>
-                  <span className="text-xl leading-none">{e.emoji}</span>
-                  <div className="flex-1 min-w-0">
-                    <p className={`text-sm font-semibold ${e.paid ? "line-through text-text-muted" : ""}`}>{e.name}</p>
-                    <p className="text-xs text-text-muted">{e.category} · vence {new Date(e.nextDue).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" })}</p>
-                  </div>
-                  <span className="shrink-0 text-sm font-bold tabular-nums" style={{ color: e.paid ? "var(--text-muted)" : e.color }}>
-                    {formatBRL(e.value)}
-                  </span>
-                </motion.div>
-              ))}
-            </div>
-          </Card>
-        );
-      })}
-    </div>
-  );
-}
-
-// ── Orçamento ──
-interface OrcamentoProps { estimate: ReturnType<typeof estimateMonthlyIncome>; categories?: BudgetCategory[]; example?: boolean }
-function Orcamento({ estimate, categories = BUDGET_CATEGORIES, example = false }: OrcamentoProps) {
-  const income = estimate?.value;
-  const totalSpent = categories.reduce((s, c) => s + c.spent, 0);
-
-  return (
-    <div className="space-y-5">
-      <Card glow>
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <p className="text-xs text-text-muted uppercase tracking-wide">Renda mensal estimada</p>
-            <p className="mt-1 text-3xl font-extrabold tabular-nums" style={{ color: "var(--primary)" }}>{income === undefined ? "Sem histórico" : formatBRL(income)}</p>
-            <p className="mt-1 text-xs text-text-muted">{estimate ? `Média de ${estimate.months} ${estimate.months === 1 ? "mês com receita registrada" : "meses com receita registrada"}, sem contar o mês atual.` : "Aparece quando houver receita registrada em um mês anterior."}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-text-muted">Total gasto</p>
-            <p className="text-xl font-bold tabular-nums" style={{ color: "var(--danger)" }}>{formatBRL(totalSpent)}</p>
-            {income !== undefined && <p className="text-xs text-text-muted">
-              Saldo estimado: <span className="font-bold" style={{ color: income >= totalSpent ? "var(--success)" : "var(--danger)" }}>{formatBRL(income - totalSpent)}</span>
-            </p>}
-          </div>
-        </div>
-        <div className="mt-4">
-          {income !== undefined && <>
-            <ProgressBar value={pct(totalSpent, income)} color="var(--danger)" />
-            <p className="mt-1 text-right text-xs text-text-muted">{Math.round((totalSpent / income) * 100)}% da renda estimada</p>
-          </>}
-          {example && <p className="mt-2 text-xs text-text-muted">Gastos do mês calculados pelos lançamentos do exemplo.</p>}
-        </div>
-      </Card>
-
-      <Card>
-        <SectionTitle>
-          <span className="flex items-center gap-2">
-            <PieChart size={15} style={{ color: "var(--primary)" }} />
-            Alocação por categoria
-          </span>
-        </SectionTitle>
-        <div className="mt-3 space-y-4">
-          {categories.map((cat) => {
-            const allocated = income === undefined ? null : income * (cat.percentage / 100);
-            const overBudget = allocated !== null && cat.spent > allocated;
-            return (
-              <div key={cat.id}>
-                <div className="mb-1.5 flex items-center gap-2">
-                  <span className="text-base">{cat.emoji}</span>
-                  <span className="flex-1 text-sm font-semibold">{cat.name}</span>
-                  <Badge color={cat.color}>{cat.percentage}%</Badge>
-                  {overBudget && <Badge color="var(--danger)">excedido</Badge>}
-                </div>
-                {allocated !== null && <ProgressBar value={pct(cat.spent, allocated)} color={overBudget ? "var(--danger)" : cat.color} />}
-                <div className="mt-1 flex justify-between text-[11px] text-text-muted">
-                  <span>Gasto: <b className="text-text">{formatBRL(cat.spent)}</b></span>
-                  {allocated !== null && <>
-                    <span>Limite: <b className="text-text">{formatBRL(allocated)}</b></span>
-                    <span style={{ color: overBudget ? "var(--danger)" : "var(--success)" }}>
-                      {overBudget ? `+${formatBRL(cat.spent - allocated)} excedido` : `${formatBRL(allocated - cat.spent)} restam`}
-                    </span>
-                  </>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
 // ── Main ──
 export function FinancePage({ example }: { example: boolean }) {
   const { enabled, toggle, play } = useFinanceSound(example);
   const [tab, setTab] = useState<Tab>("Visão Geral");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [demoRecurring, setDemoRecurring] = useState<RecurringExpense[]>([]);
+  const [plan, setPlan] = useState<FinancePlan | null>(null);
+  const [demoGoals, setDemoGoals] = useState<Goal[]>(DEMO_GOALS);
+  const [planError, setPlanError] = useState(false);
   const [accounts, setAccounts] = useState<BankAccount[]>(example ? EXAMPLE_ACCOUNTS : DEFAULT_ACCOUNTS);
 
   useEffect(() => {
     if (example) {
       setTransactions(exampleTransactions());
-      setDemoRecurring(exampleRecurringExpenses());
+      setPlan(starterPlan(true));
       return;
     }
+    try {
+      const saved = localStorage.getItem(PLAN_KEY);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (!validPlan(parsed)) throw new Error("invalid plan");
+        setPlan(parsed);
+      } else {
+        const legacy = localStorage.getItem("financeiro-recorrentes-paid");
+        let paid = {};
+        try { paid = legacy ? JSON.parse(legacy) ?? {} : {}; } catch { /* preserve legacy key */ }
+        setPlan(starterPlan(false, paid));
+      }
+    } catch { setPlanError(true); }
+
     const savedTx = localStorage.getItem("financeiro-transacoes");
     const localTx: Transaction[] = savedTx ? JSON.parse(savedTx) : [];
     const localIds = new Set(localTx.map((t) => t.id));
@@ -544,6 +382,16 @@ export function FinancePage({ example }: { example: boolean }) {
       try { setAccounts(JSON.parse(savedAccounts)); } catch { /* ignore */ }
     }
   }, [example]);
+
+  const handleSavePlan = (next: FinancePlan) => {
+    if (!validPlan(next) || planError) return false;
+    try {
+      if (!example) localStorage.setItem(PLAN_KEY, JSON.stringify(next));
+      setPlan(next);
+      void play("done");
+      return true;
+    } catch { return false; }
+  };
 
   function saveTransactions(txList: Transaction[]) {
     if (example) return;
@@ -567,6 +415,21 @@ export function FinancePage({ example }: { example: boolean }) {
       saveTransactions(next);
       return next;
     });
+  };
+
+  const handleAddAccount = (account: BankAccount) => {
+    const key = (value: string) => value.trim().toLocaleLowerCase("pt-BR");
+    if (accounts.some(existing => key(existing.name) === key(account.name) && key(existing.bank) === key(account.bank))) {
+      return "Já existe uma conta com esse nome nessa instituição.";
+    }
+    const next = [account, ...accounts];
+    if (!example) {
+      try { localStorage.setItem("financeiro-contas", JSON.stringify(next)); }
+      catch { return "Não consegui salvar a conta neste navegador. Tente novamente."; }
+    }
+    setAccounts(next);
+    void play("done");
+    return null;
   };
 
   const handleUpdateAccountBalance = (id: string, balance: number) => {
@@ -633,6 +496,7 @@ export function FinancePage({ example }: { example: boolean }) {
           {tab === "Visão Geral" && (
             <VisaoGeral
               transactions={transactions}
+              categories={[...new Set([...VARIABLE_CATEGORIES,...(plan?.variable.map(v=>v.name)??[]),...(plan?.fixed.map(f=>f.category)??[])])]}
               onAdd={handleAddTransaction}
               onExplainPending={handleExplainPending}
               onViewAccounts={() => setTab("Contas")}
@@ -643,19 +507,14 @@ export function FinancePage({ example }: { example: boolean }) {
           {tab === "Contas" && (
             <Contas
               accounts={accounts}
+              onAddAccount={handleAddAccount}
               onUpdateBalance={handleUpdateAccountBalance}
               transactions={transactions}
             />
           )}
-          {tab === "Recorrentes" && (example ? (
-            <Recorrentes
-              items={demoRecurring}
-              onToggle={(id) => setDemoRecurring((prev) => prev.map((item) => item.id === id ? { ...item, paid: !item.paid } : item))}
-            />
-          ) : <RecorrentesReais />)}
-          {tab === "Orçamento" && (
-            <Orcamento estimate={estimateMonthlyIncome(transactions, todayLocalISO())} categories={example ? exampleBudget(transactions) : undefined} example={example} />
-          )}
+          {tab === "Planejamento" && (plan ? (
+            <FinancePlanning plan={plan} transactions={transactions} onSave={handleSavePlan} example={example} demoGoals={demoGoals} onDemoChange={setDemoGoals} onGoalSuccess={() => { void play("done"); }} />
+          ) : <Card><p role={planError ? "alert" : undefined}>{planError ? "Não consegui carregar seu planejamento. Os dados salvos foram preservados." : "Carregando planejamento…"}</p></Card>)}
         </motion.div>
       </AnimatePresence>
     </div>
