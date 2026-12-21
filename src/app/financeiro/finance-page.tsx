@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import {
   DollarSign, Check, Clock,
-  RotateCcw, PieChart, Plus, X, Pencil, Landmark, AlertCircle, Eye, ArrowLeft,
+  RotateCcw, PieChart, Plus, X, Pencil, Landmark, AlertCircle, Eye, ArrowLeft, Volume2, VolumeX,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
@@ -16,6 +16,8 @@ import {
 } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
 import { FinanceDashboard } from "./finance-dashboard";
+import { useFinanceSound } from "./finance-sound";
+import css from "./finance-dashboard.module.css";
 import { EXAMPLE_ACCOUNTS, EXAMPLE_INCOME, exampleTransactions } from "./finance-example";
 
 const TABS = ["Visão Geral", "Contas", "Recorrentes", "Orçamento"] as const;
@@ -74,15 +76,10 @@ function TransactionForm({ onAdd, onClose, accounts }: TransactionFormProps) {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-md)]"
-    >
+    <div className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-md)]">
       <div className="mb-4 flex items-center justify-between">
         <p className="font-bold text-sm">Nova transação</p>
-        <button onClick={onClose} className="text-text-muted hover:text-text transition-colors">
+        <button aria-label="Fechar nova transação" data-fin-sound="close" onClick={onClose} className="text-text-muted hover:text-text transition-colors">
           <X size={16} />
         </button>
       </div>
@@ -134,12 +131,12 @@ function TransactionForm({ onAdd, onClose, accounts }: TransactionFormProps) {
           >
             Adicionar
           </button>
-          <button type="button" onClick={onClose} className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-muted hover:bg-surface-hover transition-colors">
+          <button type="button" data-fin-sound="close" onClick={onClose} className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-muted hover:bg-surface-hover transition-colors">
             Cancelar
           </button>
         </div>
       </form>
-    </motion.div>
+    </div>
   );
 }
 
@@ -152,8 +149,9 @@ interface VisaoGeralProps {
   onIncomeChange: (v: number) => void;
   accounts: BankAccount[];
   onViewAccounts: () => void;
+  onWalletSwipe: () => void;
 }
-function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIncomeChange, accounts, onViewAccounts }: VisaoGeralProps) {
+function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIncomeChange, accounts, onViewAccounts, onWalletSwipe }: VisaoGeralProps) {
   const [pendingExplain, setPendingExplain] = useState<Record<string, string>>({});
   const [showForm, setShowForm] = useState(false);
   const [editingIncome, setEditingIncome] = useState(false);
@@ -188,9 +186,9 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIn
     <div className="space-y-5">
       <AnimatePresence>
         {showForm && (
-          <div ref={formRef}>
+          <motion.div ref={formRef} initial={{ opacity: 0, y: -6, scale: .99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: .99 }} transition={{ duration: .19 }}>
             <TransactionForm onAdd={handleAddTransaction} onClose={() => setShowForm(false)} accounts={accounts} />
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -243,7 +241,7 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIn
         </Card>
       )}
 
-      <FinanceDashboard transactions={transactions} accounts={accounts} onViewAccounts={onViewAccounts} onNew={() => setShowForm(true)} />
+      <FinanceDashboard transactions={transactions} accounts={accounts} onViewAccounts={onViewAccounts} onWalletSwipe={onWalletSwipe} onNew={() => setShowForm(true)} />
 
       {/* Renda mensal editável */}
       <Card>
@@ -565,6 +563,7 @@ function Orcamento({ monthlyIncome }: OrcamentoProps) {
 
 // ── Main ──
 export function FinancePage({ example }: { example: boolean }) {
+  const { enabled, toggle, play } = useFinanceSound(example);
   const [tab, setTab] = useState<Tab>("Visão Geral");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [monthlyIncome, setMonthlyIncome] = useState(example ? EXAMPLE_INCOME : DEFAULT_INCOME);
@@ -597,6 +596,7 @@ export function FinancePage({ example }: { example: boolean }) {
   }
 
   const handleAddTransaction = (t: Transaction) => {
+    void play("done");
     setTransactions((prev) => {
       const next = [t, ...prev];
       saveTransactions(next);
@@ -605,6 +605,7 @@ export function FinancePage({ example }: { example: boolean }) {
   };
 
   const handleExplainPending = (id: string, explanation: string) => {
+    void play("done");
     setTransactions((prev) => {
       const next = prev.map((t) => t.id === id ? { ...t, name: explanation, pending: false } : t);
       saveTransactions(next);
@@ -613,11 +614,13 @@ export function FinancePage({ example }: { example: boolean }) {
   };
 
   const handleIncomeChange = (v: number) => {
+    void play("done");
     setMonthlyIncome(v);
     if (!example) localStorage.setItem("financeiro-income", String(v));
   };
 
   const handleUpdateAccountBalance = (id: string, balance: number) => {
+    void play("done");
     setAccounts((prev) => {
       const next = prev.map((a) => a.id === id ? { ...a, balance } : a);
       if (!example) localStorage.setItem("financeiro-contas", JSON.stringify(next));
@@ -626,7 +629,14 @@ export function FinancePage({ example }: { example: boolean }) {
   };
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1660px] space-y-5">
+    <MotionConfig reducedMotion="user" transition={{ duration: .2 }}>
+    <div className={`mx-auto w-full min-w-0 max-w-[1660px] space-y-5 ${css.financeMotion}`}
+      onClickCapture={(e) => {
+        const control = (e.target as Element).closest<HTMLElement>("button, a");
+        if (!control || control.matches('[data-fin-sound="mute"], button[type="submit"], [disabled]')) return;
+        const sound = control.dataset.finSound;
+        void play(sound === "switch" || sound === "close" ? sound : "click");
+      }}>
       <PageHeader
         title="Financeiro"
         subtitle={example ? "Dados fictícios para testar o painel" : "Controle total do seu dinheiro"}
@@ -634,7 +644,12 @@ export function FinancePage({ example }: { example: boolean }) {
         accent="var(--success)"
       />
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" data-fin-sound="mute" aria-label="Sons do Financeiro" aria-pressed={enabled} onClick={toggle}
+          className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-text">
+          {enabled ? <Volume2 size={15} aria-hidden="true" /> : <VolumeX size={15} aria-hidden="true" />}
+          {enabled ? "Som ligado" : "Som desligado"}
+        </button>
         <Link prefetch={false} href={example ? "/financeiro" : "/financeiro?exemplo=1"}
           className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-surface-hover hover:text-text">
           {example ? <ArrowLeft size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
@@ -646,6 +661,7 @@ export function FinancePage({ example }: { example: boolean }) {
         {(example ? TABS.slice(0, 2) : TABS).map((t) => (
           <button
             key={t}
+            data-fin-sound="switch"
             onClick={() => setTab(t)}
             className="relative flex-1 rounded-xl py-2 text-sm font-semibold transition-all"
             style={{ color: tab === t ? "var(--primary-fg)" : "var(--text-muted)" }}
@@ -672,6 +688,7 @@ export function FinancePage({ example }: { example: boolean }) {
               monthlyIncome={monthlyIncome}
               onIncomeChange={handleIncomeChange}
               onViewAccounts={() => setTab("Contas")}
+              onWalletSwipe={() => { void play("switch"); }}
               accounts={accounts}
             />
           )}
@@ -687,5 +704,6 @@ export function FinancePage({ example }: { example: boolean }) {
         </motion.div>
       </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

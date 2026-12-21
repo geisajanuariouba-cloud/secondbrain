@@ -1,17 +1,17 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, ChevronLeft, ChevronRight, CreditCard, Layers, Plus, Receipt, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, Layers, Plus, Receipt, Wallet } from "lucide-react";
 import type { BankAccount, Transaction } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
 import css from "./finance-dashboard.module.css";
+import { FinanceWallet } from "./finance-wallet";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
 const shortMonth = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 const periods = [[12, "1 ano"], [6, "6 meses"], [3, "3 meses"], [1, "1 mês"]] as const;
-const cardColors = ["#b9572d", "#8e5943", "#455663", "#694966", "#38655a"];
 
 function localDate(iso: string) { return new Date(`${iso.slice(0, 10)}T12:00:00`); }
 function dayKey(date: Date) {
@@ -72,10 +72,68 @@ function BalanceChart({ points, hasData }: { points: Point[]; hasData: boolean }
   );
 }
 
-type Props = { transactions: Transaction[]; accounts: BankAccount[]; onNew: () => void; onViewAccounts: () => void };
-export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts }: Props) {
+const categoryColors = ["#cced13", "#e5f34a", "#5947f2", "#ff4755", "#ff7034", "#ffad0c"];
+const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+
+function SpendingChart({ categories }: { categories: [string, number][] }) {
+  const stripe = useId();
+  const [selected, setSelected] = useState<string | null>(null);
+  const total = categories.reduce((sum, [, amount]) => sum + amount, 0);
+  const active = categories.find(([name]) => name === selected);
+  const center = 140, baseline = 137, radius = 117;
+  const point = (angle: number) => [center - radius * Math.cos(angle), baseline - radius * Math.sin(angle)];
+  let running = 0;
+  const arcs = categories.map(([name, amount], i) => {
+    const start = running / total * Math.PI;
+    running += amount;
+    const end = running / total * Math.PI;
+    const [x, y] = point(start);
+    const [x2, y2] = point(end);
+    return { name, amount, color: categoryColors[i], path: `M ${x} ${y} A ${radius} ${radius} 0 0 1 ${x2} ${y2}` };
+  });
+  if (!arcs.length || total <= 0) return <div className={css.placeholder}><Layers size={20}/>Sem saídas no período.</div>;
+
+  return (
+    <div className={css.categoryChart}>
+      <div className={css.semicircle}>
+        <svg viewBox="0 0 280 138" role="img" aria-label="Distribuição das saídas por categoria em meio círculo">
+          <defs>
+            <pattern id={stripe} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(27)">
+              <path d="M0 0v9" stroke="#405a00" strokeOpacity=".25" strokeWidth="3" />
+            </pattern>
+          </defs>
+          <path d="M23 137 A117 117 0 0 1 257 137" fill="none" stroke="var(--fin-grid)" strokeWidth="42" />
+          {arcs.map(({name, color, path}, i) => (
+            <g key={name} className={css.chartSegment} data-muted={!!active && active[0] !== name}>
+              <path d={path} fill="none" stroke={color} strokeWidth="42" />
+              {i === 0 && <path d={path} fill="none" stroke={`url(#${stripe})`} strokeWidth="42" />}
+            </g>
+          ))}
+        </svg>
+        <div className={css.semicircleTotal} aria-live="polite">
+          <strong>{brl.format(active?.[1] ?? total)}</strong>
+          <span>{active ? `${active[0]} · ${percent.format(active[1] / total)}` : "Total de saídas"}</span>
+        </div>
+      </div>
+      <ul className={css.categoryLegend} aria-label="Categorias e porcentagem das saídas">
+        {arcs.map(({name, color, amount}) => (
+          <li key={name}>
+            <button type="button" title={`${name}: ${brl.format(amount)}`} aria-pressed={active?.[0] === name}
+              onClick={() => setSelected(active?.[0] === name ? null : name)}>
+              <i aria-hidden="true" style={{ background: color }} />
+              <span>{name}</span>
+              <strong>{percent.format(amount / total)}</strong>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+type Props = { transactions: Transaction[]; accounts: BankAccount[]; onNew: () => void; onViewAccounts: () => void; onWalletSwipe?: () => void };
+export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts, onWalletSwipe }: Props) {
   const [months, setMonths] = useState<number>(6);
-  const [accountIndex, setAccountIndex] = useState(0);
   const [all, setAll] = useState(false);
   const today = todayLocalISO();
   const summary = useMemo(() => {
@@ -104,15 +162,16 @@ export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts
       total += days.get(dayKey(date)) ?? 0;
       points.push({ date: new Date(date), value: total });
     }
-    const bars = [...categories].sort((a,b) => b[1] - a[1]).slice(0, 6);
+    const ranked = [...categories].filter(([, amount]) => amount > 0).sort((a, b) => b[1] - a[1]);
+    const expenseCategories: [string, number][] = ranked.length > 6
+      ? [...ranked.slice(0, 5), ["Demais categorias", ranked.slice(5).reduce((sum, [, value]) => sum + value, 0)]]
+      : ranked;
     const thisMonth = recent.filter(t => !t.pending && t.date.slice(0, 10) >= dayKey(startMonthsAgo(end,1)) && t.date.slice(0,10) <= today);
     const monthDelta = thisMonth.reduce((sum, t) => sum + (isIncoming(t) ? t.value : -t.value), 0);
-    return { recent, income, expense, points, bars, monthDelta, hasData: inRange.length > 0, month: shortMonth.format(end).replace(".", "") };
+    return { recent, income, expense, points, expenseCategories, monthDelta, hasData: inRange.length > 0, month: shortMonth.format(end).replace(".", "") };
   }, [transactions, months, today]);
 
   const totalBalance = accounts.reduce((sum, a) => sum + a.balance, 0);
-  const index = accounts.length ? accountIndex % accounts.length : 0;
-  const account = accounts[index];
   const visible = all ? summary.recent : summary.recent.slice(0, 4);
 
   return (
@@ -120,7 +179,7 @@ export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts
       <section className={`${css.panel} ${css.balance}`} aria-label="Resumo de saldo e movimentação">
         <div className={css.balanceHead}>
           <div><h2>Saldo em contas</h2><p className={css.total}>{brl.format(totalBalance)}</p><p className={css.helper}>Soma dos saldos cadastrados</p></div>
-          <div className={css.periods} aria-label="Período do gráfico">{periods.map(([val, label]) => <button type="button" aria-pressed={months === val} onClick={() => setMonths(val)} key={val}>{label}</button>)}</div>
+          <div className={css.periods} aria-label="Período do gráfico">{periods.map(([val, label]) => <button type="button" aria-pressed={months === val} data-fin-sound="switch" onClick={() => setMonths(val)} key={val}>{label}</button>)}</div>
         </div>
         <BalanceChart key={months} points={summary.points} hasData={summary.hasData} />
         <div className={css.balanceFoot}>
@@ -134,21 +193,7 @@ export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts
 
       <section className={`${css.panel} ${css.accounts}`}>
         <div className={css.sectionHead}><h2>Minhas contas</h2><button type="button" className={css.ghost} onClick={onViewAccounts}>Ver contas <ArrowUpRight size={14}/></button></div>
-        {account ? <>
-          <div className={css.stack}>
-            {accounts.length > 2 && <div className={css.backCard} aria-hidden="true"/>}
-            {accounts.length > 1 && <div className={css.midCard} aria-hidden="true"/>}
-            <div className={css.accountCard} key={account.id} style={{ "--account-ink": cardColors[index % cardColors.length] } as React.CSSProperties}>
-              <div className={css.cardLine}><strong>{account.bank}</strong><CreditCard size={23} strokeWidth={1.45}/></div>
-              <p>{account.name}</p>
-              <div className={css.cardLine}><div><small>Saldo cadastrado</small><strong className={css.cardValue}>{brl.format(account.balance)}</strong></div><span>{account.type}</span></div>
-            </div>
-          </div>
-          {accounts.length > 1 && <div className={css.pager}>
-            <span>{index + 1} / {accounts.length}</span>
-            <div><button type="button" aria-label="Conta anterior" onClick={() => setAccountIndex((index + accounts.length - 1) % accounts.length)}><ChevronLeft size={17}/></button><button type="button" aria-label="Próxima conta" onClick={() => setAccountIndex((index + 1) % accounts.length)}><ChevronRight size={17}/></button></div>
-          </div>}
-        </> : <p className={css.placeholder}>Nenhuma conta cadastrada.</p>}
+        <FinanceWallet accounts={accounts} onSwipe={onWalletSwipe} />
         <button type="button" className={css.action} onClick={onNew}><Plus size={17}/> Nova transação</button>
       </section>
 
@@ -161,13 +206,11 @@ export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts
       <section className={`${css.panel} ${css.spending}`}>
         <div className={css.sectionHead}><h2>Saídas por categoria</h2><Layers size={16} aria-hidden="true" /></div>
         <p className={css.helper}>No período selecionado</p>
-        {summary.bars.length ? <div className={css.bars}>{summary.bars.map(([name,value], i) => <div key={name} className={css.barColumn} title={`${name}: ${brl.format(value)}`}>
-          <span>{compact.format(value)}</span><div className={css.bar} data-top={i === 0} style={{ "--height": `${Math.max(5, value / summary.bars[0][1] * 100)}%` } as React.CSSProperties}/><small>{name}</small>
-        </div>)}</div> : <div className={css.placeholder}><Layers size={20}/>Sem saídas no período.</div>}
+        <SpendingChart key={months} categories={summary.expenseCategories} />
       </section>
 
       <section className={`${css.panel} ${css.recent}`}>
-        <div className={css.sectionHead}><h2>Últimas transações</h2>{summary.recent.length > 4 && <button type="button" className={css.ghost} onClick={() => setAll(!all)} aria-expanded={all}>{all ? "Ver menos" : "Ver todas"}</button>}</div>
+        <div className={css.sectionHead}><h2>Últimas transações</h2>{summary.recent.length > 4 && <button type="button" className={css.ghost} data-fin-sound={all ? "close" : "switch"} onClick={() => setAll(!all)} aria-expanded={all}>{all ? "Ver menos" : "Ver todas"}</button>}</div>
         {visible.length ? <ul className={css.list}>{visible.map(t => {
           const incoming = isIncoming(t);
           return <li key={t.id}><span className={incoming ? css.iconIn : css.iconOut}>{incoming ? <ArrowDownLeft size={16}/> : <ArrowUpRight size={16}/>}</span><span className={css.txName}><strong title={t.name}>{t.name}</strong><small>{t.pending ? "Pendente" : t.category ?? t.type} · {shortDate.format(localDate(t.date))}</small></span><strong className={incoming ? css.positive : css.negative}>{incoming ? "+" : "−"}{brl.format(t.value)}</strong></li>;
