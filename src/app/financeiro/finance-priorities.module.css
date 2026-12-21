@@ -1,0 +1,26 @@
+.head {display:flex;justify-content:space-between;align-items:center;gap:6px 9px;flex-wrap:wrap;}
+.head h2 {display:inline-flex;align-items:center;gap:6px;}
+.head h2 svg {color:var(--fin-accent);}
+.head button {display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:700;padding:5px 7px;border:1px solid var(--fin-border);border-radius:999px;color:var(--fin-muted);background:var(--fin-panel);}
+.head button:hover {background:var(--fin-active);color:var(--fin-accent);}
+.period {font-size:.72rem;color:var(--fin-muted);line-height:1.25;margin:4px 0 0;}
+.list {display:grid;gap:6px;padding:0;margin:10px 0 0;list-style:none;}
+.list li {--alert-ink:#3d528e;--alert-bg:#edf2ff;display:grid;grid-template-columns:28px minmax(0,1fr);align-items:start;gap:7px;padding:8px;border:1px solid color-mix(in srgb,var(--alert-ink) 18%,var(--fin-border));border-inline-start:3px solid var(--alert-ink);background:var(--alert-bg);border-radius:10px;animation:priority-in .24s ease both;}
+.list li[data-priority-tone=over] {--alert-ink:#a22f43;--alert-bg:#fff0f1;}
+.list li[data-priority-tone=near] {--alert-ink:#805101;--alert-bg:#fdf2d9;}
+.list li[data-priority-tone=planned] {--alert-ink:#644596;--alert-bg:#f3eefe;}
+:global(.dark) .list li[data-priority-tone=over] {--alert-ink:#ffadba;--alert-bg:#48242a;}
+:global(.dark) .list li[data-priority-tone=near] {--alert-ink:#ffcc78;--alert-bg:#3b2c16;}
+:global(.dark) .list li[data-priority-tone=planned] {--alert-ink:#dbc5ff;--alert-bg:#342844;}
+:global(.dark) .list li[data-priority-tone=share] {--alert-ink:#b6cbff;--alert-bg:#26344d;}
+.icon {display:grid;place-items:center;width:26px;height:26px;color:var(--alert-ink);background:color-mix(in srgb,var(--alert-ink) 13%,transparent);border-radius:7px;}
+.copy {display:grid;gap:2px;min-width:0;}
+.copy strong {font-size:.8rem;line-height:1.1;overflow-wrap:anywhere;}
+.copy small {font-size:.71rem;line-height:1.3;color:var(--fin-muted);overflow-wrap:anywhere;}
+.tone {color:var(--alert-ink);font-size:.65rem;font-weight:700;line-height:1.15;}
+.empty {min-height:82px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:.77rem;color:var(--fin-muted);text-align:center;}
+.empty svg {flex:none;}
+.list li:nth-child(2) {animation-delay:20ms}
+.list li:nth-child(3) {animation-delay:40ms}
+.list li:nth-child(4) {animation-delay:60ms}
+@keyframes priority-in {from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}

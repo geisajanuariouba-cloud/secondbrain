@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, Layers, Plus, Receipt, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, Layers, Plus, Wallet } from "lucide-react";
 import type { BankAccount, Transaction } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
 import css from "./finance-dashboard.module.css";
 import { FinanceWallet } from "./finance-wallet";
+import { FinancePriorities } from "./finance-priorities";
+import type { FinancePlan } from "./finance-plan-model";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
@@ -177,10 +179,9 @@ function MonthFlow({ income, expense }: { income: number; expense: number }) {
   );
 }
 
-type Props = { transactions: Transaction[]; accounts: BankAccount[]; onNew: () => void; onViewAccounts: () => void; onWalletSwipe?: () => void };
-export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts, onWalletSwipe }: Props) {
+type Props = { transactions: Transaction[]; accounts: BankAccount[]; onNew: () => void; onViewAccounts: () => void; onWalletSwipe?: () => void; plan: FinancePlan | null; onViewPlanning: () => void };
+export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts, onWalletSwipe, plan, onViewPlanning }: Props) {
   const [months, setMonths] = useState<number>(6);
-  const [all, setAll] = useState(false);
   const today = todayLocalISO();
   const summary = useMemo(() => {
     const end = localDate(today);
@@ -215,12 +216,11 @@ export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts
     const thisMonth = recent.filter(t => !t.pending && t.date.slice(0, 10) >= dayKey(startMonthsAgo(end,1)) && t.date.slice(0,10) <= today);
     const monthIncome = thisMonth.reduce((sum, t) => sum + (isIncoming(t) ? t.value : 0), 0);
     const monthExpense = thisMonth.reduce((sum, t) => sum + (isIncoming(t) ? 0 : t.value), 0);
-    return { recent, income, expense, points, expenseCategories, monthIncome, monthExpense, hasData: inRange.length > 0, month: fullMonth.format(end) };
+    return { income, expense, points, expenseCategories, monthIncome, monthExpense, hasData: inRange.length > 0, month: fullMonth.format(end) };
   }, [transactions, months, today]);
 
   const totalBalance = accounts.reduce((sum, a) => sum + a.balance, 0);
   const monthDelta = summary.monthIncome - summary.monthExpense;
-  const visible = all ? summary.recent : summary.recent.slice(0, 4);
 
   return (
     <div className={css.dashboard}>
@@ -259,11 +259,7 @@ export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts
       </section>
 
       <section className={`${css.panel} ${css.recent}`}>
-        <div className={css.sectionHead}><h2>Últimas transações</h2>{summary.recent.length > 4 && <button type="button" className={css.ghost} data-fin-sound={all ? "close" : "switch"} onClick={() => setAll(!all)} aria-expanded={all}>{all ? "Ver menos" : "Ver todas"}</button>}</div>
-        {visible.length ? <ul className={css.list}>{visible.map(t => {
-          const incoming = isIncoming(t);
-          return <li key={t.id}><span className={incoming ? css.iconIn : css.iconOut}>{incoming ? <ArrowDownLeft size={16}/> : <ArrowUpRight size={16}/>}</span><span className={css.txName}><strong title={t.name}>{t.name}</strong><small>{t.pending ? "Pendente" : t.category ?? t.type} · {shortDate.format(localDate(t.date))}</small></span><strong className={incoming ? css.positive : css.negative}>{incoming ? "+" : "−"}{brl.format(t.value)}</strong></li>;
-        })}</ul> : <div className={css.placeholder}><Receipt size={20}/>Nenhuma transação registrada.</div>}
+        <FinancePriorities plan={plan} transactions={transactions} onOpen={onViewPlanning} />
       </section>
     </div>
   );

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import {
   DollarSign,
-  Plus, X, Pencil, Landmark, AlertCircle, Eye, ArrowLeft, Volume2, VolumeX,
+  Plus, X, Pencil, Landmark, Eye, ArrowLeft, Volume2, VolumeX,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
@@ -18,12 +18,13 @@ import { FinanceAccountForm } from "./finance-account-form";
 import { FinanceDashboard } from "./finance-dashboard";
 import { useFinanceSound } from "./finance-sound";
 import { FinancePlanning } from "./finance-planning";
+import { FinanceTransactions } from "./finance-transactions";
 import { DEMO_GOALS, type Goal } from "./finance-goals";
 import { PLAN_KEY, VARIABLE_CATEGORIES, starterPlan, validPlan, type FinancePlan } from "./finance-plan-model";
 import css from "./finance-dashboard.module.css";
 import { EXAMPLE_ACCOUNTS, exampleTransactions } from "./finance-example";
 
-const TABS = ["Visão Geral", "Contas", "Planejamento"] as const;
+const TABS = ["Visão Geral", "Contas", "Planejamento", "Transações"] as const;
 type Tab = typeof TABS[number];
 
 function formatBRL(v: number) {
@@ -129,99 +130,6 @@ function TransactionForm({ onAdd, onClose, accounts, categories }: TransactionFo
           </button>
         </div>
       </form>
-    </div>
-  );
-}
-
-// ── Visão Geral ──
-interface VisaoGeralProps {
-  transactions: Transaction[];
-  onAdd: (t: Transaction) => void;
-  onExplainPending: (id: string, explanation: string) => void;
-  accounts: BankAccount[];
-  onViewAccounts: () => void;
-  onWalletSwipe: () => void;
-  categories: string[];
-}
-function VisaoGeral({ transactions, onAdd, onExplainPending, accounts, onViewAccounts, onWalletSwipe, categories }: VisaoGeralProps) {
-  const [pendingExplain, setPendingExplain] = useState<Record<string, string>>({});
-  const [showForm, setShowForm] = useState(false);
-  const formRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!showForm) return;
-    formRef.current?.scrollIntoView({ block: "nearest" });
-    formRef.current?.querySelector("input")?.focus({ preventScroll: true });
-  }, [showForm]);
-
-  const handleAddTransaction = (t: Transaction) => {
-    onAdd(t);
-    setShowForm(false);
-  };
-
-  const pendingList = transactions.filter((t) => t.pending);
-
-  return (
-    <div className="space-y-5">
-      <AnimatePresence>
-        {showForm && (
-          <motion.div ref={formRef} initial={{ opacity: 0, y: -6, scale: .99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: .99 }} transition={{ duration: .19 }}>
-            <TransactionForm onAdd={handleAddTransaction} onClose={() => setShowForm(false)} accounts={accounts} categories={categories} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Transações pendentes */}
-      {pendingList.length > 0 && (
-        <Card>
-          <div className="mb-3 flex items-center gap-2">
-            <AlertCircle size={15} style={{ color: "var(--c-amber)" }} />
-            <SectionTitle>Transações pendentes ({pendingList.length})</SectionTitle>
-          </div>
-          <div className="space-y-2">
-            {pendingList.map((t) => (
-              <div key={t.id} className="rounded-xl border border-c-amber/40 bg-c-amber/5 px-3 py-2.5">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div>
-                    <p className="text-sm font-semibold">{t.name}</p>
-                    <p className="text-xs text-text-muted">{new Date(t.date).toLocaleDateString("pt-BR")} · {formatBRL(t.value)}</p>
-                  </div>
-                  <span className="text-sm font-bold tabular-nums" style={{ color: t.type === "Receita" ? "var(--success)" : "var(--danger)" }}>
-                    {t.type === "Receita" ? "+" : "-"}{formatBRL(t.value)}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    className="flex-1 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs outline-none focus:border-c-amber/60"
-                    placeholder="Do que foi essa transação?"
-                    value={pendingExplain[t.id] ?? ""}
-                    onChange={(e) => setPendingExplain((p) => ({ ...p, [t.id]: e.target.value }))}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && pendingExplain[t.id]?.trim()) {
-                        onExplainPending(t.id, pendingExplain[t.id]);
-                        setPendingExplain((p) => { const n = { ...p }; delete n[t.id]; return n; });
-                      }
-                    }}
-                  />
-                  <button
-                    onClick={() => {
-                      if (pendingExplain[t.id]?.trim()) {
-                        onExplainPending(t.id, pendingExplain[t.id]);
-                        setPendingExplain((p) => { const n = { ...p }; delete n[t.id]; return n; });
-                      }
-                    }}
-                    className="rounded-lg px-3 py-1.5 text-xs font-bold text-white"
-                    style={{ background: "var(--c-amber)" }}
-                  >OK</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      <FinanceDashboard transactions={transactions} accounts={accounts} onViewAccounts={onViewAccounts} onWalletSwipe={onWalletSwipe} onNew={() => setShowForm(true)} />
-
     </div>
   );
 }
@@ -345,6 +253,8 @@ function Contas({ accounts, onAddAccount, onUpdateBalance, transactions }: Conta
 export function FinancePage({ example }: { example: boolean }) {
   const { enabled, toggle, play } = useFinanceSound(example);
   const [tab, setTab] = useState<Tab>("Visão Geral");
+  const [showForm, setShowForm] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [plan, setPlan] = useState<FinancePlan | null>(null);
   const [demoGoals, setDemoGoals] = useState<Goal[]>(DEMO_GOALS);
@@ -383,6 +293,12 @@ export function FinancePage({ example }: { example: boolean }) {
     }
   }, [example]);
 
+  useEffect(() => {
+    if (!showForm) return;
+    formRef.current?.scrollIntoView({ block: "nearest" });
+    formRef.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [showForm]);
+
   const handleSavePlan = (next: FinancePlan) => {
     if (!validPlan(next) || planError) return false;
     try {
@@ -401,6 +317,7 @@ export function FinancePage({ example }: { example: boolean }) {
 
   const handleAddTransaction = (t: Transaction) => {
     void play("done");
+    setShowForm(false);
     setTransactions((prev) => {
       const next = [t, ...prev];
       saveTransactions(next);
@@ -476,7 +393,8 @@ export function FinancePage({ example }: { example: boolean }) {
             key={t}
             data-fin-sound="switch"
             onClick={() => setTab(t)}
-            className="relative flex-1 rounded-xl py-2 text-sm font-semibold transition-all"
+            aria-pressed={tab === t}
+            className="relative min-w-0 flex-1 rounded-xl px-0.5 py-2 text-xs font-semibold transition-all sm:text-sm"
             style={{ color: tab === t ? "var(--primary-fg)" : "var(--text-muted)" }}
           >
             {tab === t && (
@@ -491,19 +409,23 @@ export function FinancePage({ example }: { example: boolean }) {
         ))}
       </div>
 
+      <AnimatePresence>
+        {showForm && (
+          <motion.div ref={formRef} initial={{ opacity: 0, y: -6, scale: .99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: .99 }} transition={{ duration: .19 }}>
+            <TransactionForm onAdd={handleAddTransaction} onClose={() => setShowForm(false)} accounts={accounts}
+              categories={[...new Set([...VARIABLE_CATEGORIES,...(plan?.variable.map(v=>v.name)??[]),...(plan?.fixed.map(f=>f.category)??[])])]} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
           {tab === "Visão Geral" && (
-            <VisaoGeral
-              transactions={transactions}
-              categories={[...new Set([...VARIABLE_CATEGORIES,...(plan?.variable.map(v=>v.name)??[]),...(plan?.fixed.map(f=>f.category)??[])])]}
-              onAdd={handleAddTransaction}
-              onExplainPending={handleExplainPending}
-              onViewAccounts={() => setTab("Contas")}
-              onWalletSwipe={() => { void play("switch"); }}
-              accounts={accounts}
-            />
+            <FinanceDashboard transactions={transactions} accounts={accounts} plan={plan}
+              onViewAccounts={() => setTab("Contas")} onViewPlanning={() => setTab("Planejamento")}
+              onWalletSwipe={() => { void play("switch"); }} onNew={() => setShowForm(true)} />
           )}
+          {tab === "Transações" && <FinanceTransactions transactions={transactions} onAdd={() => setShowForm(true)} onExplainPending={handleExplainPending} />}
           {tab === "Contas" && (
             <Contas
               accounts={accounts}
