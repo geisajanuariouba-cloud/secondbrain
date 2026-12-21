@@ -164,3 +164,12 @@
   .dashboard * {transition:none!important;animation:none!important;}
 }
 .plot:focus-visible {outline:2px solid var(--fin-accent);outline-offset:3px;border-radius:5px;}
+.monthFlow {display:grid;gap:10px;}
+.monthRow {display:grid;gap:5px;color:var(--fin-green);}
+.monthRow[data-kind="out"] {color:var(--fin-red);}
+.monthRow>div {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 7px;font-size:.78rem;}
+.monthRow>div span {color:var(--fin-ink);font-weight:600;}
+.monthRow>div strong {white-space:nowrap;font-variant-numeric:tabular-nums;}
+.monthTrack {display:block;height:8px;border-radius:999px;background:color-mix(in srgb,var(--fin-panel) 72%,var(--fin-border));overflow:hidden;}
+.monthTrack i {display:block;height:100%;border-radius:inherit;background:currentColor;transform-origin:left;animation:month-reveal .45s cubic-bezier(.2,.7,.3,1) both;transition:width .25s ease;}
+@keyframes month-reveal {from {transform:scaleX(0)} to {transform:scaleX(1)}}

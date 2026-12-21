@@ -17,13 +17,12 @@ import {
 import { todayLocalISO } from "@/lib/date-utils";
 import { FinanceDashboard } from "./finance-dashboard";
 import { useFinanceSound } from "./finance-sound";
+import { estimateMonthlyIncome } from "./finance-income";
 import css from "./finance-dashboard.module.css";
-import { EXAMPLE_ACCOUNTS, EXAMPLE_INCOME, exampleTransactions, exampleRecurringExpenses, exampleBudget } from "./finance-example";
+import { EXAMPLE_ACCOUNTS, exampleTransactions, exampleRecurringExpenses, exampleBudget } from "./finance-example";
 
 const TABS = ["Visão Geral", "Contas", "Recorrentes", "Orçamento"] as const;
 type Tab = typeof TABS[number];
-
-const DEFAULT_INCOME = 1500;
 
 const FREQ_ORDER: RecurringExpense["frequency"][] = ["Mensal", "Trimestral", "Semestral", "Anual"];
 
@@ -145,18 +144,13 @@ interface VisaoGeralProps {
   transactions: Transaction[];
   onAdd: (t: Transaction) => void;
   onExplainPending: (id: string, explanation: string) => void;
-  monthlyIncome: number;
-  onIncomeChange: (v: number) => void;
   accounts: BankAccount[];
   onViewAccounts: () => void;
   onWalletSwipe: () => void;
 }
-function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIncomeChange, accounts, onViewAccounts, onWalletSwipe }: VisaoGeralProps) {
+function VisaoGeral({ transactions, onAdd, onExplainPending, accounts, onViewAccounts, onWalletSwipe }: VisaoGeralProps) {
   const [pendingExplain, setPendingExplain] = useState<Record<string, string>>({});
   const [showForm, setShowForm] = useState(false);
-  const [editingIncome, setEditingIncome] = useState(false);
-  const [incomeInput, setIncomeInput] = useState(String(monthlyIncome));
-  const incomeRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -165,22 +159,12 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIn
     formRef.current?.querySelector("input")?.focus({ preventScroll: true });
   }, [showForm]);
 
-  useEffect(() => {
-    if (editingIncome) incomeRef.current?.focus();
-  }, [editingIncome]);
-
   const handleAddTransaction = (t: Transaction) => {
     onAdd(t);
     setShowForm(false);
   };
 
   const pendingList = transactions.filter((t) => t.pending);
-
-  const saveIncome = () => {
-    const v = parseFloat(incomeInput);
-    if (!isNaN(v) && v > 0) onIncomeChange(v);
-    setEditingIncome(false);
-  };
 
   return (
     <div className="space-y-5">
@@ -242,44 +226,6 @@ function VisaoGeral({ transactions, onAdd, onExplainPending, monthlyIncome, onIn
       )}
 
       <FinanceDashboard transactions={transactions} accounts={accounts} onViewAccounts={onViewAccounts} onWalletSwipe={onWalletSwipe} onNew={() => setShowForm(true)} />
-
-      {/* Renda mensal editável */}
-      <Card>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "color-mix(in srgb, var(--primary) 15%, transparent)", color: "var(--primary)" }}>
-              <DollarSign size={18} />
-            </div>
-            <div>
-              <p className="text-xs text-text-muted">Renda mensal configurada</p>
-              {editingIncome ? (
-                <div className="flex items-center gap-2 mt-0.5">
-                  <input
-                    ref={incomeRef}
-                    className="w-28 rounded-lg border border-primary bg-surface-2 px-2 py-1 text-sm font-bold tabular-nums outline-none"
-                    type="number" min="0" step="0.01"
-                    value={incomeInput}
-                    onChange={e => setIncomeInput(e.target.value)}
-                    onKeyDown={e => { if (e.key === "Enter") saveIncome(); if (e.key === "Escape") setEditingIncome(false); }}
-                  />
-                  <button onClick={saveIncome} className="rounded-lg px-2 py-1 text-xs font-bold" style={{ background: "var(--primary)", color: "var(--primary-fg)" }}>Salvar</button>
-                </div>
-              ) : (
-                <p className="text-xl font-extrabold tabular-nums" style={{ color: "var(--primary)" }}>{formatBRL(monthlyIncome)}</p>
-              )}
-            </div>
-          </div>
-          {!editingIncome && (
-            <button
-              onClick={() => { setIncomeInput(String(monthlyIncome)); setEditingIncome(true); }}
-              className="rounded-lg border border-border p-2 text-text-muted hover:bg-surface-hover transition-colors"
-              title="Editar renda"
-            >
-              <Pencil size={14} />
-            </button>
-          )}
-        </div>
-      </Card>
 
     </div>
   );
@@ -504,9 +450,9 @@ function Recorrentes({ items, onToggle }: { items: RecurringExpense[]; onToggle:
 }
 
 // ── Orçamento ──
-interface OrcamentoProps { monthlyIncome: number; categories?: BudgetCategory[]; example?: boolean }
-function Orcamento({ monthlyIncome, categories = BUDGET_CATEGORIES, example = false }: OrcamentoProps) {
-  const income = monthlyIncome;
+interface OrcamentoProps { estimate: ReturnType<typeof estimateMonthlyIncome>; categories?: BudgetCategory[]; example?: boolean }
+function Orcamento({ estimate, categories = BUDGET_CATEGORIES, example = false }: OrcamentoProps) {
+  const income = estimate?.value;
   const totalSpent = categories.reduce((s, c) => s + c.spent, 0);
 
   return (
@@ -514,20 +460,23 @@ function Orcamento({ monthlyIncome, categories = BUDGET_CATEGORIES, example = fa
       <Card glow>
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <p className="text-xs text-text-muted uppercase tracking-wide">Renda mensal</p>
-            <p className="mt-1 text-3xl font-extrabold tabular-nums" style={{ color: "var(--primary)" }}>{formatBRL(income)}</p>
+            <p className="text-xs text-text-muted uppercase tracking-wide">Renda mensal estimada</p>
+            <p className="mt-1 text-3xl font-extrabold tabular-nums" style={{ color: "var(--primary)" }}>{income === undefined ? "Sem histórico" : formatBRL(income)}</p>
+            <p className="mt-1 text-xs text-text-muted">{estimate ? `Média de ${estimate.months} ${estimate.months === 1 ? "mês com receita registrada" : "meses com receita registrada"}, sem contar o mês atual.` : "Aparece quando houver receita registrada em um mês anterior."}</p>
           </div>
           <div className="text-right">
             <p className="text-xs text-text-muted">Total gasto</p>
             <p className="text-xl font-bold tabular-nums" style={{ color: "var(--danger)" }}>{formatBRL(totalSpent)}</p>
-            <p className="text-xs text-text-muted">
-              Saldo livre: <span className="font-bold" style={{ color: "var(--success)" }}>{formatBRL(income - totalSpent)}</span>
-            </p>
+            {income !== undefined && <p className="text-xs text-text-muted">
+              Saldo estimado: <span className="font-bold" style={{ color: income >= totalSpent ? "var(--success)" : "var(--danger)" }}>{formatBRL(income - totalSpent)}</span>
+            </p>}
           </div>
         </div>
         <div className="mt-4">
-          <ProgressBar value={pct(totalSpent, income)} color="var(--danger)" />
-          <p className="mt-1 text-right text-xs text-text-muted">{Math.round((totalSpent / income) * 100)}% da renda utilizado</p>
+          {income !== undefined && <>
+            <ProgressBar value={pct(totalSpent, income)} color="var(--danger)" />
+            <p className="mt-1 text-right text-xs text-text-muted">{Math.round((totalSpent / income) * 100)}% da renda estimada</p>
+          </>}
           {example && <p className="mt-2 text-xs text-text-muted">Gastos do mês calculados pelos lançamentos do exemplo.</p>}
         </div>
       </Card>
@@ -541,8 +490,8 @@ function Orcamento({ monthlyIncome, categories = BUDGET_CATEGORIES, example = fa
         </SectionTitle>
         <div className="mt-3 space-y-4">
           {categories.map((cat) => {
-            const allocated = income * (cat.percentage / 100);
-            const overBudget = cat.spent > allocated;
+            const allocated = income === undefined ? null : income * (cat.percentage / 100);
+            const overBudget = allocated !== null && cat.spent > allocated;
             return (
               <div key={cat.id}>
                 <div className="mb-1.5 flex items-center gap-2">
@@ -551,13 +500,15 @@ function Orcamento({ monthlyIncome, categories = BUDGET_CATEGORIES, example = fa
                   <Badge color={cat.color}>{cat.percentage}%</Badge>
                   {overBudget && <Badge color="var(--danger)">excedido</Badge>}
                 </div>
-                <ProgressBar value={pct(cat.spent, allocated)} color={overBudget ? "var(--danger)" : cat.color} />
+                {allocated !== null && <ProgressBar value={pct(cat.spent, allocated)} color={overBudget ? "var(--danger)" : cat.color} />}
                 <div className="mt-1 flex justify-between text-[11px] text-text-muted">
                   <span>Gasto: <b className="text-text">{formatBRL(cat.spent)}</b></span>
-                  <span>Limite: <b className="text-text">{formatBRL(allocated)}</b></span>
-                  <span style={{ color: overBudget ? "var(--danger)" : "var(--success)" }}>
-                    {overBudget ? `+${formatBRL(cat.spent - allocated)} excedido` : `${formatBRL(allocated - cat.spent)} restam`}
-                  </span>
+                  {allocated !== null && <>
+                    <span>Limite: <b className="text-text">{formatBRL(allocated)}</b></span>
+                    <span style={{ color: overBudget ? "var(--danger)" : "var(--success)" }}>
+                      {overBudget ? `+${formatBRL(cat.spent - allocated)} excedido` : `${formatBRL(allocated - cat.spent)} restam`}
+                    </span>
+                  </>}
                 </div>
               </div>
             );
@@ -574,7 +525,6 @@ export function FinancePage({ example }: { example: boolean }) {
   const [tab, setTab] = useState<Tab>("Visão Geral");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [demoRecurring, setDemoRecurring] = useState<RecurringExpense[]>([]);
-  const [monthlyIncome, setMonthlyIncome] = useState(example ? EXAMPLE_INCOME : DEFAULT_INCOME);
   const [accounts, setAccounts] = useState<BankAccount[]>(example ? EXAMPLE_ACCOUNTS : DEFAULT_ACCOUNTS);
 
   useEffect(() => {
@@ -583,9 +533,6 @@ export function FinancePage({ example }: { example: boolean }) {
       setDemoRecurring(exampleRecurringExpenses());
       return;
     }
-    const savedIncome = localStorage.getItem("financeiro-income");
-    if (savedIncome) { const v = parseFloat(savedIncome); if (!isNaN(v)) setMonthlyIncome(v); }
-
     const savedTx = localStorage.getItem("financeiro-transacoes");
     const localTx: Transaction[] = savedTx ? JSON.parse(savedTx) : [];
     const localIds = new Set(localTx.map((t) => t.id));
@@ -620,12 +567,6 @@ export function FinancePage({ example }: { example: boolean }) {
       saveTransactions(next);
       return next;
     });
-  };
-
-  const handleIncomeChange = (v: number) => {
-    void play("done");
-    setMonthlyIncome(v);
-    if (!example) localStorage.setItem("financeiro-income", String(v));
   };
 
   const handleUpdateAccountBalance = (id: string, balance: number) => {
@@ -694,8 +635,6 @@ export function FinancePage({ example }: { example: boolean }) {
               transactions={transactions}
               onAdd={handleAddTransaction}
               onExplainPending={handleExplainPending}
-              monthlyIncome={monthlyIncome}
-              onIncomeChange={handleIncomeChange}
               onViewAccounts={() => setTab("Contas")}
               onWalletSwipe={() => { void play("switch"); }}
               accounts={accounts}
@@ -715,7 +654,7 @@ export function FinancePage({ example }: { example: boolean }) {
             />
           ) : <RecorrentesReais />)}
           {tab === "Orçamento" && (
-            <Orcamento monthlyIncome={monthlyIncome} categories={example ? exampleBudget(transactions) : undefined} example={example} />
+            <Orcamento estimate={estimateMonthlyIncome(transactions, todayLocalISO())} categories={example ? exampleBudget(transactions) : undefined} example={example} />
           )}
         </motion.div>
       </AnimatePresence>

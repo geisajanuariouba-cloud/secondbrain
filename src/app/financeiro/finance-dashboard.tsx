@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, Layers, Plus, Receipt, Wallet } from "lucide-react";
 import type { BankAccount, Transaction } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
@@ -10,7 +10,7 @@ import { FinanceWallet } from "./finance-wallet";
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
-const shortMonth = new Intl.DateTimeFormat("pt-BR", { month: "short" });
+const fullMonth = new Intl.DateTimeFormat("pt-BR", { month: "long" });
 const periods = [[12, "1 ano"], [6, "6 meses"], [3, "3 meses"], [1, "1 mês"]] as const;
 
 function localDate(iso: string) { return new Date(`${iso.slice(0, 10)}T12:00:00`); }
@@ -131,6 +131,52 @@ function SpendingChart({ categories }: { categories: [string, number][] }) {
   );
 }
 
+function CountingBalance({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+  const visualValue = useRef(0);
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    const set = (amount: number) => {
+      visualValue.current = amount;
+      setShown(amount);
+    };
+    if (motion.matches) { set(value); return; }
+    const from = visualValue.current;
+    if (from === value) return;
+    const start = performance.now();
+    const tick = (now: number) => {
+      if (motion.matches) { set(value); return; }
+      const fraction = Math.min(1, Math.max(0, (now - start) / 850));
+      set(fraction === 1 ? value : from + (value - from) * (1 - (1 - fraction) ** 3));
+      if (fraction < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return (
+    <p className={css.total}>
+      <span className="sr-only">{brl.format(value)}</span>
+      <span aria-hidden="true" data-balance-count>{brl.format(shown)}</span>
+    </p>
+  );
+}
+
+function MonthFlow({ income, expense }: { income: number; expense: number }) {
+  const scale = Math.max(income, expense, 1);
+  return (
+    <div className={css.monthFlow} role="group" aria-label="Entradas e saídas do mês">
+      {[{name:"Entradas", amount:income, kind:"in"}, {name:"Saídas", amount:expense, kind:"out"}].map(({name,amount,kind}) => (
+        <div className={css.monthRow} data-kind={kind} key={kind}>
+          <div><span>{name}</span><strong>{brl.format(amount)}</strong></div>
+          <span className={css.monthTrack} aria-hidden="true"><i style={{width: `${Math.max(0, amount) / scale * 100}%`}}/></span>
+        </div>
+      ))}
+      {income === 0 && expense === 0 && <p className={css.helper}>Nenhum lançamento neste mês.</p>}
+    </div>
+  );
+}
+
 type Props = { transactions: Transaction[]; accounts: BankAccount[]; onNew: () => void; onViewAccounts: () => void; onWalletSwipe?: () => void };
 export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts, onWalletSwipe }: Props) {
   const [months, setMonths] = useState<number>(6);
@@ -167,18 +213,20 @@ export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts
       ? [...ranked.slice(0, 5), ["Demais categorias", ranked.slice(5).reduce((sum, [, value]) => sum + value, 0)]]
       : ranked;
     const thisMonth = recent.filter(t => !t.pending && t.date.slice(0, 10) >= dayKey(startMonthsAgo(end,1)) && t.date.slice(0,10) <= today);
-    const monthDelta = thisMonth.reduce((sum, t) => sum + (isIncoming(t) ? t.value : -t.value), 0);
-    return { recent, income, expense, points, expenseCategories, monthDelta, hasData: inRange.length > 0, month: shortMonth.format(end).replace(".", "") };
+    const monthIncome = thisMonth.reduce((sum, t) => sum + (isIncoming(t) ? t.value : 0), 0);
+    const monthExpense = thisMonth.reduce((sum, t) => sum + (isIncoming(t) ? 0 : t.value), 0);
+    return { recent, income, expense, points, expenseCategories, monthIncome, monthExpense, hasData: inRange.length > 0, month: fullMonth.format(end) };
   }, [transactions, months, today]);
 
   const totalBalance = accounts.reduce((sum, a) => sum + a.balance, 0);
+  const monthDelta = summary.monthIncome - summary.monthExpense;
   const visible = all ? summary.recent : summary.recent.slice(0, 4);
 
   return (
     <div className={css.dashboard}>
       <section className={`${css.panel} ${css.balance}`} aria-label="Resumo de saldo e movimentação">
         <div className={css.balanceHead}>
-          <div><h2>Saldo em contas</h2><p className={css.total}>{brl.format(totalBalance)}</p><p className={css.helper}>Soma dos saldos cadastrados</p></div>
+          <div><h2>Saldo em contas</h2><CountingBalance value={totalBalance} /><p className={css.helper}>Soma dos saldos cadastrados</p></div>
           <div className={css.periods} aria-label="Período do gráfico">{periods.map(([val, label]) => <button type="button" aria-pressed={months === val} data-fin-sound="switch" onClick={() => setMonths(val)} key={val}>{label}</button>)}</div>
         </div>
         <BalanceChart key={months} points={summary.points} hasData={summary.hasData} />
@@ -200,7 +248,8 @@ export function FinanceDashboard({ transactions, accounts, onNew, onViewAccounts
       <section className={`${css.panel} ${css.snapshot}`}>
         <span className={css.decor} aria-hidden="true"/>
         <div className={css.snapshotIcon}><Wallet size={21} strokeWidth={1.6}/></div>
-        <div><p className={css.eyebrow}>Neste mês · {summary.month}</p><h2>Resultado do mês</h2><p className={css.snapshotAmount}>{summary.monthDelta > 0 ? "+" : ""}{brl.format(summary.monthDelta)}</p><p className={css.helper}>Entradas menos saídas registradas.</p></div>
+        <div><p className={css.eyebrow}>Neste mês · {summary.month}</p><h2>Resultado do mês</h2><p className={css.snapshotAmount}>{monthDelta > 0 ? "+" : ""}{brl.format(monthDelta)}</p></div>
+        <MonthFlow income={summary.monthIncome} expense={summary.monthExpense} />
       </section>
 
       <section className={`${css.panel} ${css.spending}`}>
