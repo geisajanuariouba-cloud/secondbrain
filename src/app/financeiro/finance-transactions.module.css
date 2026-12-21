@@ -25,3 +25,11 @@
 .pending form{display:flex;align-items:end;flex-wrap:wrap;gap:6px;margin-top:6px}
 .pending label{flex:1;min-width:min(100%,145px)}
 .pending input{display:block;width:100%;margin-top:3px;padding:6px;border:1px solid var(--tx-border);border-radius:7px;background:var(--tx-soft);color:var(--tx-ink)}
+.periodBalance {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 13px;--balance-ink:var(--tx-ink);padding:11px 13px;margin:0 0 12px;border:1px solid var(--tx-border);border-radius:13px;background:color-mix(in srgb,var(--balance-ink) 7%,var(--tx-surface));}
+.periodBalance[data-tone=positive] {--balance-ink:var(--fin-green,var(--success));}
+.periodBalance[data-tone=negative] {--balance-ink:var(--fin-red,var(--danger));}
+.balanceLabel {display:flex;align-items:center;gap:8px;min-width:0;}
+.balanceIcon {display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:9px;background:var(--tx-surface);color:var(--balance-ink);border:1px solid var(--tx-border);}
+.balanceLabel h3 {font-size:.86rem;line-height:1.2;font-weight:700;}
+.balanceLabel p {font-size:.74rem;line-height:1.3;margin:2px 0 0;color:var(--tx-muted);}
+.periodBalance>strong {color:var(--balance-ink);font-weight:700;font-size:clamp(1.15rem,2vw,1.55rem);font-variant-numeric:tabular-nums;letter-spacing:-.035em;white-space:nowrap;}

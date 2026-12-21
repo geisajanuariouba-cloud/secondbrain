@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, Plus, Wallet } from "lucide-react";
 import type { Transaction } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
 import { transactionDateKey, transactionRange } from "./finance-transaction-dates";
@@ -18,6 +18,9 @@ const dateFmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short
 const formatDay = (key: string) => dateFmt.format(new Date(`${key}T12:00:00Z`));
 const isIncoming = (row: Transaction) => row.type === "Receita" || row.type === "Empréstimo(Entrada)";
 type Row = { item: Transaction; day: string };
+const confirmedCents = (rows: Row[]) => rows.reduce((sum, {item}) =>
+  item.pending || !Number.isFinite(item.value) ? sum : sum + Math.round(item.value * 100), 0);
+
 
 function PendingDetails({ item, onExplain }: { item: Transaction; onExplain: (id: string, explanation: string) => void }) {
   const [explanation, setExplanation] = useState("");
@@ -33,7 +36,7 @@ function PendingDetails({ item, onExplain }: { item: Transaction; onExplain: (id
 function TransactionColumn({ title, incoming, rows, onExplainPending }: { title: string; incoming: boolean; rows: Row[]; onExplainPending?: (id: string, explanation: string) => void }) {
   const heading = useId();
   const [limit, setLimit] = useState(30);
-  const total = rows.reduce((sum, {item}) => item.pending ? sum : sum + item.value, 0);
+  const total = confirmedCents(rows) / 100;
   const pending = rows.filter(({item}) => item.pending).length;
   const Icon = incoming ? ArrowDownLeft : ArrowUpRight;
   return <section aria-labelledby={heading} className={css.column} data-kind={incoming ? "in" : "out"}>
@@ -80,6 +83,8 @@ export function FinanceTransactions({ transactions, onAdd, onExplainPending }: {
     found.in.sort(compare); found.out.sort(compare);
     return found;
   }, [transactions, start, end]);
+  const balance = (confirmedCents(selected.in) - confirmedCents(selected.out)) / 100;
+  const balanceTone = balance > 0 ? "positive" : balance < 0 ? "negative" : "neutral";
   return <section className={css.shell} aria-labelledby={heading}>
     <header className={css.heading}>
       <div><h2 id={heading}>Transações</h2><p>Confira todas as entradas e saídas registradas no período.</p></div>
@@ -94,6 +99,13 @@ export function FinanceTransactions({ transactions, onAdd, onExplainPending }: {
     </div>}
     {range ? <>
       <p className={css.range} role="status"><CalendarDays size={15} aria-hidden="true"/>{range.start === range.end ? formatDay(range.start) : `${formatDay(range.start)} a ${formatDay(range.end)}`}</p>
+      <section className={css.periodBalance} data-tone={balanceTone} aria-label="Saldo do período">
+        <div className={css.balanceLabel}>
+          <span className={css.balanceIcon}><Wallet size={18} aria-hidden="true"/></span>
+          <div><h3>Saldo do período</h3><p>Entradas menos saídas, sem contar pendências.</p></div>
+        </div>
+        <strong aria-live="polite">{balance > 0 ? "+" : ""}{brl.format(balance)}</strong>
+      </section>
       <div className={css.columns}>
         <TransactionColumn key={`in/${key}`} title="Entradas" incoming rows={selected.in} onExplainPending={onExplainPending} />
         <TransactionColumn key={`out/${key}`} title="Saídas" incoming={false} rows={selected.out} onExplainPending={onExplainPending} />
