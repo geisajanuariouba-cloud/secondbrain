@@ -262,9 +262,6 @@ main{padding-top:clamp(10px,1.2vw,19px)}
 .routine-chat{margin-bottom:5px}
 .organize-day{width:100%;border-radius:10px;margin:0 0 8px}
 .organize-day span:not(:empty){background:#eef0fb;border-radius:6px;padding:1px 6px}
-.routine-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:11px;color:#535c71}
-.routine-links a{color:inherit}
-.routine-links button{min-height:33px;font-size:11px;padding:4px 6px}
 .retry-sync{display:block;margin-bottom:5px}
 #notice{position:static;margin:6px 0 0;padding:6px 8px;font-size:12px}
 #notice .quiet{min-height:29px;padding:3px 6px}
@@ -358,12 +355,9 @@ dialog::backdrop{animation:shade-in .2s ease-out}
 .fire-sparks b:nth-child(2){left:59%;width:3px!important;--spark-path:9px;animation-delay:-.63s!important}
 .fire-sparks b:nth-child(3){left:36%;--spark-path:-6px;animation-delay:-1.13s!important}
 .streak-count:not([data-fire-level="0"]) .fire-sparks b{animation:fire-spark calc(var(--fire-speed) * 1.7) ease-out infinite}
-.streak-test{align-self:center;display:flex;gap:4px;flex:none}
-.streak-test .quiet{padding:3px 8px;min-height:30px;font-size:11px}
 @keyframes fire-shape{0%,100%{transform:rotate(calc(0deg - var(--fire-sway))) scale(.98,var(--fire-rise))}34%{transform:rotate(var(--fire-sway)) scale(1.04,.95)}66%{transform:rotate(-2deg) scale(.93,var(--fire-rise))}84%{transform:rotate(3deg) scale(1.03,1)}}
 @keyframes fire-heart{from{transform:scale(.78,.81);opacity:.78}to{transform:scale(1.02,1.10);opacity:1}}
 @keyframes fire-spark{0%,16%{opacity:0;transform:translate(0,0) scale(.45)}28%{opacity:var(--spark-opacity)}64%{opacity:calc(var(--spark-opacity) * .75)}100%{opacity:0;transform:translate(var(--spark-path),-29px) scale(.32)}}
-@media(max-width:760px){.streak:has(.streak-test){flex-wrap:wrap}.streak-test{flex-basis:100%;justify-content:flex-end}}
 @media(prefers-reduced-motion:reduce){.fire-outer,.fire-core,.fire-sparks b{animation:none!important}}
 .gap-block[data-drop].active{background:#f2edff!important}
 #timeline .blocked-drop{outline:2px solid #d45763;outline-offset:-2px}
@@ -468,7 +462,6 @@ dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
 .streak-day{padding:5px 3px}
 .streak-day span{width:19px;height:19px}
 .streak-day small{font-size:10px}
-.streak-test{padding-right:2px}
 @media(max-width:760px){
  .streak{min-height:96px;padding:6px;gap:6px;border-radius:13px}
  .streak-count{flex-basis:auto;min-width:94px;padding:5px 6px;gap:4px}

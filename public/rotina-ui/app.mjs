@@ -1,9 +1,7 @@
 import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=17";
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds} from "./model.mjs?v=14";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
-import {exampleState} from "./example.mjs?v=9";
 const $=x=>document.getElementById(x), today=iso(new Date());
-const example=new URLSearchParams(location.search).get("exemplo")==="1";
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let date=today, question=null, undo=null, rec=null, killed=false, liveSpeech="", drag=null, view="day", mini=date.slice(0,7);
 const uid=()=>globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2);
@@ -39,7 +37,7 @@ async function sync(){
 const retry=document.createElement("button");
 retry.className="quiet retry-sync";retry.type="button";retry.textContent="Tentar salvar de novo";retry.hidden=true;retry.onclick=()=>sync();
 $("taskTray").querySelector(".flexible-panel").append($("syncState"),retry);
-const save=()=>{if(!ready)return;if(example){status("Alteração feita no exemplo");return;}pending=JSON.parse(JSON.stringify(db));void sync();};
+const save=()=>{if(!ready)return;pending=JSON.parse(JSON.stringify(db));void sync();};
 const day=(d=date)=>db.days[d]??=( {items:[],questions:[]} );
 const inbox=()=>db.inbox??=[];
 const task=(id,d=date)=>d==="inbox"?inbox().find(t=>t.id===id):db.days[d]?.items.find(t=>t.id===id);
@@ -177,7 +175,6 @@ const allLoose=(includeDone=false)=>[
  ].sort((a,b)=>Number(a.x.done)-Number(b.x.done)||rankOf(b.x,date)-rankOf(a.x,date)||(a.d===date?-1:0)-(b.d===date?-1:0)||a.d.localeCompare(b.d));
 const chartTicks=(percentage,total=34)=>Array.from({length:total},(_,i)=>'<i class="'+(i<Math.round(total*percentage/100)?'filled':'')+'" style="--i:'+i+'"></i>').join("");
 const flame='<svg aria-hidden="true" viewBox="0 0 24 24"><defs><linearGradient id="routineFireGradient" x1="0" y1="0" x2="0" y2="1"><stop class="fire-tip" offset="0%"/><stop class="fire-mid" offset="54%"/><stop class="fire-base" offset="100%"/></linearGradient></defs><path class="fire-outer" fill="url(#routineFireGradient)" d="M13.1 1.9c.5 4.7-2 5.9-3.2 7.6-1.1-.9-1.5-2.1-1.4-3.5C5.2 9.3 4.2 11.8 4.2 14.3a7.8 7.8 0 0 0 15.6 0c0-3.2-1.6-5.6-3-6.8.1 1.9-.9 2.7-1.7 3.2.6-3.5-.2-6-2-8.8Z"/><path class="fire-core" fill="currentColor" d="M12 20.4c-1.9 0-3.4-1.4-3.4-3.2 0-1.7 1.5-3.5 2.9-4.7.2 1.1.8 2 1.6 2.5.4-.3.8-.8 1-1.3 1 1 1.4 2 1.4 3.5 0 1.8-1.6 3.2-3.5 3.2Z"/></svg><span class="fire-sparks" aria-hidden="true"><b></b><b></b><b></b></span>';
-let simulatedStreak=null;
 const fireLevel=n=>n===0?0:n<3?1:n<7?2:n<14?3:n<30?4:5;
 let streakResize=null;
 function fillRecentDays(dayComplete){
@@ -204,21 +201,12 @@ function overview(items){
  const percent=items.length?Math.round(done*100/items.length):0;
  const previous=Number($("progressDay").dataset.percent??0), priorStreak=Number($("streak").dataset.count??0);
  $("progressDay").dataset.percent=percent;
- const dayComplete=d=>example&&simulatedStreak!==null?d<=today&&d>=shift(today,1-simulatedStreak):entries(d).some(x=>x.done);
+ const dayComplete=d=>entries(d).some(x=>x.done);
  let anchor=dayComplete(today)?today:shift(today,-1), streak=0;
  while(dayComplete(anchor)){streak++;anchor=shift(anchor,-1);}
  const level=fireLevel(streak);
- $("streak").innerHTML='<div class="streak-count" data-fire-level="'+level+'"><span class="flame" aria-hidden="true">'+flame+'</span><div><strong><span id="streakNumber">'+streak+'</span>'+(streak===1?' dia seguido':' dias seguidos')+'</strong><small>Sequência atual</small></div></div><div class="streak-week"><div class="streak-caption"><strong>Últimos dias</strong><small>1 tarefa concluída já conta</small></div><div class="streak-sticks" aria-label="Últimos dias"></div></div>'+(example?'<div class="streak-test"><button type="button" class="quiet" id="fireAdd" aria-label="Aumentar sequência em um dia" title="Aumentar só neste teste">+1 dia</button><button type="button" class="quiet" id="fireReset" aria-label="Zerar sequência de teste" title="Apagar a chama no teste">Zerar</button></div>':'');
+ $("streak").innerHTML='<div class="streak-count" data-fire-level="'+level+'"><span class="flame" aria-hidden="true">'+flame+'</span><div><strong><span id="streakNumber">'+streak+'</span>'+(streak===1?' dia seguido':' dias seguidos')+'</strong><small>Sequência atual</small></div></div><div class="streak-week"><div class="streak-caption"><strong>Últimos dias</strong><small>1 tarefa concluída já conta</small></div><div class="streak-sticks" aria-label="Últimos dias"></div></div>';
  fillRecentDays(dayComplete);
- if(example){
-  const setTestDays=(n,id)=>{
-   simulatedStreak=Math.max(0,Math.min(365,n));overview(items);
-   $(id)?.focus({preventScroll:true});
-   if(n>0)cue(fireLevel(n)>level?"done":"click");
-  };
-  $("fireAdd").onclick=()=>setTestDays(streak+1,"fireAdd");
-  $("fireReset").onclick=()=>setTestDays(0,"fireReset");
- }
  $("progressDay").innerHTML='<div class="progress-dial" role="img" aria-label="'+percent+' por cento concluído">'+chartTicks(percent)+'<strong><span id="progressNumber">'+percent+'</span><small>%</small></strong></div><div class="progress-copy"><strong>'+done+' de '+items.length+'</strong><span>tarefas concluídas</span><span>'+open+(open===1?' pendente':' pendentes')+'</span></div>';
  $("streak").dataset.count=streak;
  if(ready&&priorStreak!==streak){
@@ -795,8 +783,4 @@ $("record").onclick=()=>{
  mic.onend=()=>{rec=null;$("record").textContent="Iniciar microfone";if(!killed&&liveSpeech.trim()&&$("capture").open)applyText()};
  try{mic.start()}catch{rec=null;$("recStatus").textContent="Não consegui abrir o microfone. Você pode digitar."}
 };
-if(example){
- db=exampleState(today);ready=true;
- $("normalLink").classList.remove("hidden");$("exampleLink").classList.add("hidden");
- render();status("Exemplo");
-}else{render();void loadState();}
+render();void loadState();
