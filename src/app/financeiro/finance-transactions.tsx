@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, Plus, Wallet } from "lucide-react";
-import type { Transaction } from "@/lib/data";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, Bus, CalendarDays, ChevronDown, CreditCard, GraduationCap, HeartPulse, House, Plus, QrCode, ReceiptText, Shield, ShoppingBag, Ticket, TrendingUp, Utensils, Wallet } from "lucide-react";
+import { TRANSACTION_METHODS, type Transaction, type TransactionMethod } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
 import { transactionDateKey, transactionRange } from "./finance-transaction-dates";
 import type { TransactionPeriod, TransactionRange } from "./finance-transaction-dates";
@@ -33,7 +33,40 @@ function PendingDetails({ item, onExplain }: { item: Transaction; onExplain: (id
   </details>;
 }
 
-function TransactionColumn({ title, incoming, rows, onExplainPending }: { title: string; incoming: boolean; rows: Row[]; onExplainPending?: (id: string, explanation: string) => void }) {
+const categoryIcons = {
+  "Alimentação": Utensils, "Estudos": GraduationCap, "Transporte": Bus, "Moradia": House,
+  "Saúde & Beleza": HeartPulse, "Lazer": Ticket, "Roupas": ShoppingBag, "Assinaturas": CreditCard,
+};
+const methodIcons: Partial<Record<TransactionMethod, typeof Wallet>> = {
+  "Pix":QrCode, "Cartão de crédito":CreditCard, "Cartão de débito":CreditCard, "Transferência":ArrowLeftRight,
+  "Boleto":ReceiptText, "Dinheiro":Banknote, "Débito automático":Banknote,
+};
+function TransactionMethodCell({ item, onChange }: { item: Transaction; onChange?: (id:string, method?:TransactionMethod)=>void }) {
+  const [editing,setEditing] = useState(false);
+  const [picked,setPicked] = useState<TransactionMethod | "">("");
+  const method = item.method && TRANSACTION_METHODS.includes(item.method) ? item.method : undefined;
+  const Icon = method ? methodIcons[method] ?? Wallet : Wallet;
+  if (editing && onChange) return (
+    <form className={css.methodEditor} onSubmit={e=>{e.preventDefault();onChange(item.id,picked||undefined);setEditing(false);}}
+      onKeyDown={e=>{if(e.key==="Escape")setEditing(false);}}>
+      <select aria-label={`Editar método de ${item.name}`} value={picked} onChange={e=>setPicked(e.target.value as TransactionMethod|"")} autoFocus>
+        <option value="">Não informado</option>
+        {TRANSACTION_METHODS.map(option=><option key={option}>{option}</option>)}
+      </select>
+      <button type="submit" className={css.methodSave}>Salvar</button>
+      <button type="button" className={css.methodCancel} onClick={()=>setEditing(false)} aria-label="Cancelar edição do método">×</button>
+    </form>
+  );
+  return onChange ? <button type="button" className={css.methodButton} aria-label={`Método de ${item.name}: ${method??"Não informado"}`}
+    onClick={()=>{setPicked(method??"");setEditing(true);}}><Icon size={14}/><span>{method??"Não informado"}</span><ChevronDown size={12}/></button>
+    : <span className={css.methodButton}><Icon size={14}/>{method??"Não informado"}</span>;
+}
+
+function TransactionColumn({ title, incoming, rows, onExplainPending, onChangeMethod }: {
+  title:string;incoming:boolean;rows:Row[];
+  onExplainPending?:(id:string, explanation:string)=>void;
+  onChangeMethod?:(id:string, method?:TransactionMethod)=>void;
+}) {
   const heading = useId();
   const [limit, setLimit] = useState(30);
   const total = confirmedCents(rows) / 100;
@@ -45,24 +78,35 @@ function TransactionColumn({ title, incoming, rows, onExplainPending }: { title:
       <div className={css.total}><strong>{brl.format(total)}</strong>{pending > 0 && <small>Total sem pendências</small>}</div>
     </header>
     {rows.length === 0 ? <p className={css.empty}>Nenhum lançamento neste período.</p> : <>
-      <ul className={css.rows}>
-        {rows.slice(0, limit).map(({item, day}) =>
-          <li key={item.id} className={css.entry}>
-            <div className={css.row}>
-              <div><strong>{item.name}</strong><span>{[item.category ?? item.type, formatDay(day)].join(" · ")}{item.pending && <em>Pendente</em>}</span></div>
-              <strong className={css.amount}>{incoming ? "+" : "−"}{brl.format(Math.abs(item.value))}</strong>
-            </div>
-            {item.pending && onExplainPending && <PendingDetails item={item} onExplain={onExplainPending} />}
-          </li>
-        )}
-      </ul>
+      <table className={css.table} aria-labelledby={heading} role="table">
+        <colgroup><col style={{width:"25%"}}/><col style={{width:"13%"}}/><col style={{width:"18%"}}/><col style={{width:"13%"}}/><col style={{width:"17%"}}/><col style={{width:"14%"}}/></colgroup>
+        <thead><tr role="row"><th scope="col">Nome</th><th scope="col">Valor</th><th scope="col">Método</th><th scope="col">Data</th><th scope="col">Categoria</th><th scope="col">Tipo</th></tr></thead>
+        <tbody role="rowgroup">{rows.slice(0,limit).map(({item,day})=>{
+          const category = item.category ?? (incoming ? item.type : item.type==="Reserva" ? "Reserva" : item.type==="Investimento" ? "Investimentos" : "Não informada");
+          const CategoryIcon = item.type === "Reserva" ? Shield : item.type==="Investimento" ? TrendingUp : incoming ? Banknote :
+            categoryIcons[category as keyof typeof categoryIcons] ?? ReceiptText;
+          return <tr className={css.dataRow} key={item.id} role="row">
+            <td className={css.nameCell} role="cell">
+              <div className={css.nameWrap}><span className={css.rowIcon}><CategoryIcon size={16} aria-hidden="true"/></span>
+                <div><strong>{item.name}</strong>{item.pending && <small className={css.pendingBadge}>Pendente</small>}</div>
+              </div>
+              {item.pending&&onExplainPending&&<PendingDetails item={item} onExplain={onExplainPending}/>}
+            </td>
+            <td className={css.valueCell} role="cell"><strong className={css.amount}>{incoming ? "+" : "−"}{brl.format(Math.abs(item.value))}</strong></td>
+            <td className={css.methodCell} role="cell"><span className={css.mobileLabel} aria-hidden="true">Método</span><TransactionMethodCell item={item} onChange={onChangeMethod}/></td>
+            <td className={css.dateCell} role="cell"><span className={css.mobileLabel} aria-hidden="true">Data</span><time dateTime={day}>{formatDay(day)}</time></td>
+            <td className={css.categoryCell} role="cell"><span className={css.mobileLabel} aria-hidden="true">Categoria</span><span className={css.category}>{category}</span></td>
+            <td className={css.typeCell} role="cell"><span className={css.direction}><Icon size={13} aria-hidden="true"/>{incoming?"Entrada":"Saída"}</span></td>
+          </tr>;
+        })}</tbody>
+      </table>
       {rows.length > limit && <button type="button" className={css.more} onClick={() => setLimit(v => v + 30)}>Mostrar mais {title.toLocaleLowerCase("pt-BR")} ({rows.length - limit} restantes)</button>}
     </>}
   </section>;
 }
 
-export function FinanceTransactions({ transactions, onAdd, onExplainPending }: {
-  transactions: Transaction[]; onAdd?: () => void; onExplainPending?: (id: string, explanation: string) => void;
+export function FinanceTransactions({ transactions, onAdd, onExplainPending, onChangeMethod }: {
+  transactions: Transaction[]; onAdd?: () => void; onExplainPending?: (id: string, explanation: string) => void; onChangeMethod?: (id:string, method?:TransactionMethod)=>void;
 }) {
   const today = todayLocalISO();
   const heading = useId();
@@ -107,8 +151,8 @@ export function FinanceTransactions({ transactions, onAdd, onExplainPending }: {
         <strong aria-live="polite">{balance > 0 ? "+" : ""}{brl.format(balance)}</strong>
       </section>
       <div className={css.columns}>
-        <TransactionColumn key={`in/${key}`} title="Entradas" incoming rows={selected.in} onExplainPending={onExplainPending} />
-        <TransactionColumn key={`out/${key}`} title="Saídas" incoming={false} rows={selected.out} onExplainPending={onExplainPending} />
+        <TransactionColumn key={`in/${key}`} title="Entradas" incoming rows={selected.in} onExplainPending={onExplainPending} onChangeMethod={onChangeMethod} />
+        <TransactionColumn key={`out/${key}`} title="Saídas" incoming={false} rows={selected.out} onExplainPending={onExplainPending} onChangeMethod={onChangeMethod} />
       </div>
     </> : <p className={css.empty} role="status">Escolha datas válidas. A data inicial não pode ser posterior à final.</p>}
   </section>;

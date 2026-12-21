@@ -57,7 +57,12 @@ export function exampleTransactions(): Transaction[] {
     { id: "example-recent-3", name: "Passagem de ônibus", category: "Transporte", value: 148.60, type: "Gasto variável", date: dateBack(2), account: "demo-travel" },
     { id: "example-recent-4", name: "Livraria", category: "Estudos", value: 95.80, type: "Gasto variável", date: dateBack(3), account: "demo-main" },
   );
-  return out;
+  return out.map((item, i) => ({
+    ...item,
+    method: item.type === "Receita" || item.type === "Reserva" || item.type === "Investimento" ? "Transferência"
+      : item.category === "Moradia" ? "Boleto"
+      : (["Pix", "Cartão de crédito", "Cartão de débito", "Dinheiro"] as const)[i % 4],
+  }));
 }
 
 const recurringFixtures = [

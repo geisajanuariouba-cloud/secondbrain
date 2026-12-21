@@ -10,8 +10,8 @@ import {
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
 import {
-  TRANSACTIONS, DEFAULT_ACCOUNTS,
-  type Transaction, type BankAccount,
+  TRANSACTIONS, DEFAULT_ACCOUNTS, TRANSACTION_METHODS,
+  type Transaction, type BankAccount, type TransactionMethod,
 } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
 import { FinanceAccountForm } from "./finance-account-form";
@@ -50,6 +50,7 @@ function TransactionForm({ onAdd, onClose, accounts, categories, initialType }: 
   const [type, setType] = useState<Transaction["type"]>(initialType);
   const [category, setCategory] = useState(categories[0]);
   const [date, setDate] = useState(todayISO());
+  const [method, setMethod] = useState<TransactionMethod | "">("");
   const [account, setAccount] = useState(accounts[0]?.id ?? "");
 
   const inputClass =
@@ -66,6 +67,7 @@ function TransactionForm({ onAdd, onClose, accounts, categories, initialType }: 
       type,
       category: type === "Receita" ? undefined : type === "Reserva" ? "Reserva" : type === "Investimento" ? "Investimentos" : category,
       date,
+      method: method || undefined,
       account: account || undefined,
     };
     onAdd(newT);
@@ -112,6 +114,12 @@ function TransactionForm({ onAdd, onClose, accounts, categories, initialType }: 
             </select>
           </div>
         )}
+        <label className={labelClass}>Método
+          <select aria-label="Método" className={inputClass} value={method} onChange={e => setMethod(e.target.value as TransactionMethod | "")}>
+            <option value="">Não informado</option>
+            {TRANSACTION_METHODS.map(option => <option key={option}>{option}</option>)}
+          </select>
+        </label>
         {accounts.length > 0 && (
           <div>
             <label className={labelClass}>Conta</label>
@@ -338,6 +346,14 @@ export function FinancePage({ example }: { example: boolean }) {
     });
   };
 
+  const handleChangeMethod = (id: string, method?: TransactionMethod) => {
+    if (method && !TRANSACTION_METHODS.includes(method)) return;
+    const next = transactions.map(t => t.id === id ? { ...t, method } : t);
+    saveTransactions(next);
+    setTransactions(next);
+    void play("done");
+  };
+
   const handleAddAccount = (account: BankAccount) => {
     const key = (value: string) => value.trim().toLocaleLowerCase("pt-BR");
     if (accounts.some(existing => key(existing.name) === key(account.name) && key(existing.bank) === key(account.bank))) {
@@ -429,7 +445,7 @@ export function FinancePage({ example }: { example: boolean }) {
               onViewAccounts={() => setTab("Contas")} onViewPlanning={() => setTab("Planejamento")}
               onWalletSwipe={() => { void play("switch"); }} onNew={() => setComposerType("Gasto variável")} />
           )}
-          {tab === "Transações" && <FinanceTransactions transactions={transactions} onAdd={() => setComposerType("Gasto variável")} onExplainPending={handleExplainPending} />}
+          {tab === "Transações" && <FinanceTransactions transactions={transactions} onAdd={() => setComposerType("Gasto variável")} onExplainPending={handleExplainPending} onChangeMethod={handleChangeMethod} />}
           {tab === "Investimentos" && <FinanceInvestments transactions={transactions} onAdd={setComposerType} />}
           {tab === "Contas" && (
             <Contas

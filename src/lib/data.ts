@@ -125,6 +125,8 @@ export type Activity = {
 export const ACTIVITIES: Activity[] = [];
 
 // ---- Financeiro ----
+export const TRANSACTION_METHODS = ["Pix", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto", "Dinheiro", "Débito automático", "Outro"] as const;
+export type TransactionMethod = (typeof TRANSACTION_METHODS)[number];
 export type Transaction = {
   id: string;
   name: string;
@@ -134,6 +136,7 @@ export type Transaction = {
   date: string;
   account?: string;
   pending?: boolean;
+  method?: TransactionMethod;
 };
 
 export type BankAccount = {

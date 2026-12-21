@@ -33,3 +33,42 @@
 .balanceLabel h3 {font-size:.86rem;line-height:1.2;font-weight:700;}
 .balanceLabel p {font-size:.74rem;line-height:1.3;margin:2px 0 0;color:var(--tx-muted);}
 .periodBalance>strong {color:var(--balance-ink);font-weight:700;font-size:clamp(1.15rem,2vw,1.55rem);font-variant-numeric:tabular-nums;letter-spacing:-.035em;white-space:nowrap;}
+.columns {grid-template-columns:minmax(0,1fr);}
+.column {--tx-sign-bg:var(--success-soft);}
+.column[data-kind=out]{--tx-sign-bg:var(--danger-soft);}
+.table {table-layout:fixed;width:100%;border-collapse:collapse;margin-top:11px;text-align:left;}
+.table thead th {color:var(--tx-muted);font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:7px 8px;border-bottom:1px solid var(--tx-border);}
+.dataRow td {font-size:.79rem;padding:9px 8px;border-bottom:1px solid var(--tx-border);line-height:1.3;vertical-align:middle;overflow-wrap:anywhere;}
+.dataRow:last-child td {border-bottom:0;}
+.dataRow:hover {background:var(--tx-soft);}
+.nameWrap {display:flex;align-items:center;gap:7px;min-width:0;}
+.nameWrap>div {min-width:0;}
+.nameWrap strong {font-size:.82rem;overflow-wrap:anywhere;}
+.rowIcon {display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:8px;background:var(--tx-sign-bg);color:var(--tx-sign);}
+.pendingBadge {display:block;margin-top:2px;font-size:.63rem;color:var(--warning);}
+.category,.direction {display:inline-flex;align-items:center;gap:3px;padding:3px 6px;border-radius:7px;font-size:.69rem;line-height:1.15;background:var(--tx-soft);color:var(--tx-muted);}
+.direction {background:var(--tx-sign-bg);color:var(--tx-sign);font-weight:700;white-space:nowrap;border-radius:999px;}
+.direction svg {flex:none;}
+.methodButton {display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:.75rem;color:var(--tx-ink);text-align:left;border-radius:5px;padding:3px 2px;}
+.methodButton span {min-width:0;}
+.methodButton svg {flex:none;color:var(--tx-muted);}
+.methodButton:hover {background:var(--tx-soft);}
+.methodEditor {display:flex;gap:4px;align-items:center;flex-wrap:wrap;}
+.methodEditor select {max-width:100%;border:1px solid var(--tx-border);border-radius:6px;padding:4px;color:var(--tx-ink);background:var(--tx-surface);font-size:.73rem;}
+.methodSave,.methodCancel {padding:3px 5px;border-radius:5px;background:var(--tx-soft);font-size:.67rem;font-weight:700;color:var(--tx-ink);}
+.methodCancel {font-size:.85rem;line-height:1;}
+.mobileLabel {display:none;}
+@media(max-width:720px){
+  .table,.table tbody {display:block;}
+  .table colgroup {display:none;}
+  .table thead {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(100%);white-space:nowrap;}
+  .dataRow {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,.85fr);grid-template-areas:"name name value" "method date category" "type type type";gap:8px 6px;padding:8px;margin:0 0 7px;border:1px solid var(--tx-border);border-radius:10px;}
+  .dataRow td {display:block;padding:0;border:0;}
+  .dataRow .nameCell {grid-area:name;}
+  .dataRow .valueCell {grid-area:value;text-align:right;align-self:center;}
+  .dataRow .methodCell {grid-area:method;}
+  .dataRow .dateCell {grid-area:date;}
+  .dataRow .categoryCell {grid-area:category;}
+  .dataRow .typeCell {grid-area:type;justify-self:start;}
+  .mobileLabel {display:block;margin-bottom:3px;color:var(--tx-muted);font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+}
