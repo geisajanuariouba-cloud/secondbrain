@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Plus, Sparkles, Target } from "lucide-react";
 import css from "./finance-goals.module.css";
+import { FinanceGoalCelebration } from "./finance-goal-celebration";
 
 export type Goal = { id: string; name: string; target: number; percent: number; saved: number };
 type Editor = { type: "goal"; id?: string } | { type: "deposit"; id: string };
@@ -33,7 +34,8 @@ export function FinanceGoals({ example, income, onSuccess, demoGoals, onDemoChan
   const [editor, setEditor] = useState<Editor | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [celebrate, setCelebrate] = useState<string | null>(null);
+  const [celebrate, setCelebrate] = useState<Goal | null>(null);
+  const section = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setEditor(null); setNotice(""); setError(""); setCelebrate(null);
@@ -48,11 +50,14 @@ export function FinanceGoals({ example, income, onSuccess, demoGoals, onDemoChan
     } catch { setLoadError(true); setReady(false); }
   }, [example]);
 
-  useEffect(() => {
-    if (!celebrate) return;
-    const timer = setTimeout(() => setCelebrate(null), 1100);
-    return () => clearTimeout(timer);
-  }, [celebrate]);
+  const dismissCelebration = () => {
+    const id = celebrate?.id;
+    setCelebrate(null);
+    requestAnimationFrame(() => {
+      const button = [...(section.current?.querySelectorAll<HTMLButtonElement>("[data-goal-record]") ?? [])].find(el => el.dataset.goalRecord === id);
+      button?.focus({ preventScroll: true });
+    });
+  };
 
   const editing = editor?.id ? goals.find(g => g.id === editor.id) : undefined;
   const availableIncome = income !== null && Number.isFinite(income) && income > 0 ? income : null;
@@ -66,7 +71,7 @@ export function FinanceGoals({ example, income, onSuccess, demoGoals, onDemoChan
     if (example) onDemoChange(next); else setSavedGoals(next);
     close();
     setNotice(finished ? `Meta alcançada: ${finished.name}!` : message);
-    if (finished) setCelebrate(finished.id);
+    if (finished) setCelebrate(finished);
     onSuccess();
   }
 
@@ -95,7 +100,7 @@ export function FinanceGoals({ example, income, onSuccess, demoGoals, onDemoChan
     commit(editing ? goals.map(g => g.id === goal.id ? goal : g) : [...goals, goal], editing ? "Meta atualizada." : "Meta adicionada.");
   }
 
-  return <section className={css.section} aria-labelledby={heading}>
+  return <section ref={section} className={css.section} aria-labelledby={heading}>
     <header className={css.heading}>
       <div><h2 id={heading}><Target size={19} aria-hidden="true"/> Metas financeiras</h2><p>Planeje quanto separar e registre só o que já guardou.</p></div>
       <button disabled={!ready} className={css.primary} type="button" onClick={() => open({ type: "goal" })}><Plus size={16} aria-hidden="true"/> Adicionar meta</button>
@@ -126,16 +131,17 @@ export function FinanceGoals({ example, income, onSuccess, demoGoals, onDemoChan
         const reached = g.saved >= g.target;
         const amount = availableIncome === null ? null : cents(availableIncome * g.percent / 100);
         const progress = Math.min(100, Math.max(0, g.saved / g.target * 100));
-        return <article key={g.id} className={css.goal} data-celebrating={celebrate === g.id}>
+        return <article key={g.id} className={css.goal} data-celebrating={celebrate?.id === g.id}>
           <div className={css.goalTitle}><h3>{g.name}</h3><button type="button" title="Editar meta" aria-label={`Editar meta: ${g.name}`} onClick={() => open({ type: "goal", id: g.id })}><Pencil size={15} aria-hidden="true"/></button></div>
           <div className={css.amount}><strong>{brl.format(g.saved)}</strong><span>guardados de {brl.format(g.target)}</span></div>
           <div role="progressbar" aria-label={`Progresso de ${g.name}`} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100} className={css.track}><span style={{width: `${progress}%`}}/></div>
           <p><strong>{percentFmt.format(g.percent)}%</strong> da renda estimada{amount !== null && <> · <strong>{brl.format(amount)}/mês projetados</strong></>}</p>
           {amount === null && g.percent > 0 && <p>Sem renda estimada para calcular a projeção.</p>}
           {reached && <p className={css.reached}><Sparkles size={15} aria-hidden="true"/> Meta alcançada</p>}
-          <button type="button" className={css.record} aria-label={`Registrar valor guardado: ${g.name}`} onClick={() => open({ type: "deposit", id: g.id })}>Registrar valor guardado</button>
+          <button type="button" className={css.record} data-goal-record={g.id} aria-label={`Registrar valor guardado: ${g.name}`} onClick={() => open({ type: "deposit", id: g.id })}>Registrar valor guardado</button>
         </article>;
       })}
     </div>
+    {celebrate && <FinanceGoalCelebration name={celebrate.name} target={celebrate.target} saved={celebrate.saved} onDismiss={dismissCelebration}/>}
   </section>;
 }

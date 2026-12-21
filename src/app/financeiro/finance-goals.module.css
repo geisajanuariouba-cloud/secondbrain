@@ -19,3 +19,38 @@
 .goal p.reached,.notice{color:var(--fin-green,var(--success));font-weight:700}.notice:not(:empty){margin:7px 0;font-size:.8rem}.warning{color:var(--fin-red,var(--danger));font-size:.78rem;margin:7px 0}.record{margin-top:6px}
 .goal[data-celebrating=true]{animation:meta-done .85s ease-out}@keyframes meta-done{0%,100%{transform:scale(1);box-shadow:none}35%{transform:scale(1.024);box-shadow:0 0 0 4px color-mix(in srgb,var(--fin-green,var(--success)) 30%,transparent)}}
 @media(prefers-reduced-motion:reduce){.section *{transition:none!important;animation:none!important}}
+
+.celebration {position:fixed;inset:0;margin:auto;padding:0;width:min(520px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);overflow:auto;border:1px solid var(--fin-border,var(--border));border-radius:26px;background:var(--fin-panel,var(--surface));color:var(--fin-ink,var(--text));box-shadow:0 30px 80px #0c060748;text-align:center;}
+.celebration[open] {animation:goal-card-in .38s cubic-bezier(.19,.84,.24,1) both;}
+.celebration::backdrop {background:#13101665;animation:goal-backdrop-in .24s ease-out both;}
+.celebration[data-leaving=true] {animation:goal-card-out .18s ease-in both;}
+.celebration[data-leaving=true]::backdrop {animation:goal-card-out .18s ease-in both;}
+.celebrationBody {position:relative;isolation:isolate;overflow:hidden;padding:clamp(23px,6vw,45px) clamp(15px,5.5vw,34px) clamp(21px,4vw,34px);border-radius:inherit;background:radial-gradient(ellipse at 50% 1%,color-mix(in srgb,var(--fin-plot,var(--primary)) 26%,transparent),transparent 61%),var(--fin-panel,var(--surface));}
+.celebrateClose {position:absolute;top:12px;right:12px;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--fin-muted,var(--text-muted));background:var(--fin-mist,var(--surface-2));border:1px solid var(--fin-border,var(--border));}
+.celebrateClose:hover {color:var(--fin-ink,var(--text));background:var(--fin-active,var(--surface-hover));}
+.trophy {display:grid;place-items:center;width:69px;height:69px;margin:0 auto 12px;border-radius:22px;border:1px solid var(--fin-border,var(--border));background:var(--fin-active,var(--surface-2));color:var(--fin-accent,var(--primary));box-shadow:0 8px 20px #692f1920;animation:goal-trophy-in .52s cubic-bezier(.14,.91,.32,1.23) both;}
+.celebrateTag {font-size:.69rem;letter-spacing:.14em;font-weight:700;text-transform:uppercase;color:var(--fin-accent,var(--primary));margin:0 0 5px;}
+.celebrationBody h2 {font-size:clamp(1.8rem,6vw,2.55rem);font-weight:750;letter-spacing:-.052em;line-height:1.06;margin:0;}
+.celebrateName {font-weight:700;color:var(--fin-muted,var(--text-muted));margin:7px 0 14px;font-size:1rem;overflow-wrap:anywhere;}
+.celebrateValue {display:grid;justify-items:center;gap:3px;background:var(--fin-mist,var(--surface-2));border:1px solid var(--fin-border,var(--border));border-radius:15px;padding:12px 10px;margin:0 auto;max-width:310px;}
+.celebrateValue strong {font-size:clamp(1.3rem,5vw,1.95rem);letter-spacing:-.04em;line-height:1.1;color:var(--fin-green,var(--success));font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.celebrateValue span,.celebrateDetail {font-size:.79rem;color:var(--fin-muted,var(--text-muted));line-height:1.35;}
+.celebrateDetail {margin:13px 0 15px;}
+.celebrateAction {display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 15px;border-radius:10px;background:var(--fin-accent,var(--primary));color:#fff;font-weight:700;font-size:.84rem;transition:filter .18s;}
+:global(.dark) .celebrateAction {color:#2b170e;}
+.celebrateAction:hover {filter:brightness(1.1);}
+.confetti {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;}
+.confetti i {position:absolute;left:50%;top:32%;width:7px;height:11px;border-radius:2px;background:var(--confetti-color);opacity:0;animation:goal-confetti var(--confetti-duration) var(--confetti-delay) cubic-bezier(.13,.58,.3,1) both;}
+.confetti i:nth-child(3n) {width:6px;height:6px;border-radius:50%;}
+@keyframes goal-backdrop-in {from{opacity:0}to{opacity:1}}
+@keyframes goal-card-in {from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes goal-card-out {to{opacity:0}}
+@keyframes goal-trophy-in {from{transform:scale(.7) rotate(-9deg)}to{transform:none}}
+@keyframes goal-confetti {
+  0% {opacity:0;transform:translate(0,0) rotate(0deg) scale(.55);}
+  12% {opacity:1;}
+  47% {opacity:1;transform:translate(var(--confetti-x),var(--confetti-top)) rotate(calc(var(--confetti-spin) / 2));}
+  78% {opacity:.9;}
+  100% {opacity:0;transform:translate(var(--confetti-x),var(--confetti-end)) rotate(var(--confetti-spin));}
+}
+@media(prefers-reduced-motion:reduce){.celebration,.celebration::backdrop{animation:none!important}.confetti{display:none}}
