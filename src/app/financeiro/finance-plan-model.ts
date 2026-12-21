@@ -2,6 +2,7 @@ import { BUDGET_CATEGORIES, RECURRING_EXPENSES, type Transaction } from "@/lib/d
 import { todayLocalISO } from "@/lib/date-utils";
 import { exampleBudget, exampleRecurringExpenses } from "./finance-example";
 import { estimateMonthlyIncome } from "./finance-income";
+import { transactionDateKey } from "./finance-transaction-dates";
 
 export const PLAN_KEY = "financeiro-planejamento-v1";
 export const SCHEDULES = ["Semanal", "Mensal", "Trimestral", "Semestral", "Anual"] as const;
@@ -15,6 +16,11 @@ export type FixedExpense = {
   estimate: number; ceiling: number | null; percent: number | null;
 };
 export type VariableLimit = { id: string; name: string; percent: number };
+export const ALLOCATIONS = [
+  { id:"finance-allocation-reserve", name:"Reserva", type:"Reserva", tone:"reserve" },
+  { id:"finance-allocation-investment", name:"Investimentos", type:"Investimento", tone:"investment" },
+] as const;
+export type AllocationTone = typeof ALLOCATIONS[number]["tone"];
 export type PlanPayment = { itemId: string; due: string; date: string; amount: number };
 export type FinancePlan = { fixed: FixedExpense[]; variable: VariableLimit[]; payments: PlanPayment[] };
 export const MAX_MONEY = 1_000_000_000;
@@ -23,6 +29,18 @@ const cents = (n: number) => Math.round(n * 100);
 const moneyEqual = (a: number, b: number) => cents(a) === cents(b);
 const norm = (s: string) => s.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 export const sameExpenseName = (a: string, b: string) => norm(a) === norm(b);
+export function allocationLabel(name: string): AllocationTone | null {
+  const label = norm(name);
+  if (["reserva","reserva de emergencia"].includes(label)) return "reserve";
+  if (["investimento","investimentos"].includes(label)) return "investment";
+  return null;
+}
+export function allocationKind(tx: Transaction): AllocationTone | null {
+  if (tx.type === "Reserva") return "reserve";
+  if (tx.type === "Investimento") return "investment";
+  if (tx.type === "Gasto variável" || tx.type === "Gasto fixo") return allocationLabel(tx.category ?? "");
+  return null;
+}
 
 function iso(y: number, m: number, d: number) {
   return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -83,7 +101,8 @@ export function starterPlan(example: boolean, legacyPaid: Record<string, boolean
     fixed.push(energy);
   }
   const entries = example ? exampleBudget([]) : BUDGET_CATEGORIES;
-  const variable = entries.map(x => ({ id:x.id, name:x.name === "Lazer & Compras" ? "Lazer" : x.name, percent:x.percentage }));
+  const variable = entries.map(x => ({ id:x.id, name:x.name === "Lazer & Compras" ? "Lazer" : x.name, percent:x.percentage - (example && (x.name==="Moradia"||x.name==="Lazer")?4:0) }));
+  if (example) variable.push({id:ALLOCATIONS[1].id,name:"Investimentos",percent:8});
   // Legacy paid flags describe the old item date, not whichever month is now open.
   const payments = (example ? exampleRecurringExpenses() : RECURRING_EXPENSES)
     .filter(item => example ? item.paid : legacyPaid[item.id] === true)
@@ -93,9 +112,17 @@ export function starterPlan(example: boolean, legacyPaid: Record<string, boolean
 
 export function forecast(plan: FinancePlan, transactions: Transaction[], month: string, today: string) {
   const income = estimateMonthlyIncome(transactions, month <= today.slice(0,7) ? month+"-01" : today);
-  const all = transactions.filter(t => !t.pending && t.date.startsWith(month+"-") && t.date.slice(0,10) <= today && t.value >= 0 && Number.isFinite(t.value));
-  const fixedLedger = all.filter(t => t.type === "Gasto fixo");
-  const variableLedger = all.filter(t => t.type === "Gasto variável" || t.type === "Reserva" || t.type === "Empréstimo(Retirada)");
+  const all = transactions.filter(t => {
+    const day=transactionDateKey(t.date);
+    return !t.pending && !!day && day.startsWith(month+"-") && day <= today && t.value >= 0 && Number.isFinite(t.value);
+  });
+  const fixedLedger = all.filter(t => t.type === "Gasto fixo" && !allocationKind(t));
+  const variableLedger = all.filter(t => (t.type === "Gasto variável" || t.type === "Empréstimo(Retirada)") && !allocationKind(t));
+  const allocations = ALLOCATIONS.map(({id,name,tone}) => {
+    const existing=plan.variable.find(item=>allocationLabel(item.name)===tone);
+    const spent=all.filter(item=>allocationKind(item)===tone).reduce((sum, item)=>sum+item.value,0);
+    return {tone,item:{id:existing?.id??id,name,percent:existing?.percent??0},spent,limit:existing&&income?income.value*existing.percent/100:null,configured:!!existing};
+  });
   const used = new Set<Transaction>();
   const fixed = plan.fixed.map(item => {
     const due = dueDates(item, month);
@@ -124,7 +151,7 @@ export function forecast(plan: FinancePlan, transactions: Transaction[], month: 
     const cat = entry.type==="Reserva" ? "Reserva" : entry.category ?? "Outros";
     variableTotals.set(norm(cat),(variableTotals.get(norm(cat))??0)+entry.value);
   }
-  const variable = plan.variable.map(item => {
+  const variable = plan.variable.filter(item=>!allocationLabel(item.name)).map(item => {
     const key = norm(item.name);
     const spent = variableTotals.get(key) ?? 0;
     variableTotals.delete(key);
@@ -133,7 +160,7 @@ export function forecast(plan: FinancePlan, transactions: Transaction[], month: 
   const unassignedFixed = fixedLedger.filter(t => !used.has(t)).reduce((s,t)=>s+t.value,0);
   const unassignedVariable = [...variableTotals.values()].reduce((s,v)=>s+v,0);
   return {
-    income, fixed, variable, unassignedFixed, unassignedVariable,
+    income, fixed, variable, allocations, unassignedFixed, unassignedVariable,
     projected: fixed.reduce((s,f)=>s+f.projected,0),
     totalFixed: unassignedFixed + fixed.reduce((s,f)=>s+f.realized,0),
     totalVariable: variableLedger.reduce((s,t)=>s+t.value,0),

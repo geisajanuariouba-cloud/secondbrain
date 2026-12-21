@@ -11,8 +11,8 @@ import { estimateMonthlyIncome } from "./finance-income";
 import dashboard from "./finance-dashboard.module.css";
 import style from "./finance-planning.module.css";
 import {
-  aboveLimit, forecast, MAX_MONEY, moveMonth, sameExpenseName, SCHEDULES, validDate, VARIABLE_CATEGORIES,
-  type FinancePlan, type FixedExpense, type PlanPayment, type VariableLimit,
+  aboveLimit, allocationLabel, forecast, MAX_MONEY, moveMonth, sameExpenseName, SCHEDULES, validDate, VARIABLE_CATEGORIES,
+  type AllocationTone, type FinancePlan, type FixedExpense, type PlanPayment, type VariableLimit,
 } from "./finance-plan-model";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -22,7 +22,7 @@ const dmy = (value: string) => value.slice(8, 10)+"/"+value.slice(5,7);
 const money = (value:number|null) => value===null ? "Sem limite" : brl.format(value);
 const motionProps = { initial:{opacity:0,y:-6,scale:.99}, animate:{opacity:1,y:0,scale:1}, exit:{opacity:0,y:-4,scale:.99}, transition:{duration:.2} };
 
-type Editor = {kind:"fixed"; item?:FixedExpense} | {kind:"variable"; item?:VariableLimit} | {kind:"payment"; item:FixedExpense; due:string; paid?:PlanPayment};
+type Editor = {kind:"fixed"; item?:FixedExpense} | {kind:"variable"; item?:VariableLimit; allocation?:AllocationTone} | {kind:"payment"; item:FixedExpense; due:string; paid?:PlanPayment};
 type Props = { plan:FinancePlan; transactions:Transaction[]; onSave:(next:FinancePlan)=>boolean; example:boolean; demoGoals:Goal[]; onDemoChange:(goals:Goal[])=>void; onGoalSuccess:()=>void };
 
 function Form({ editor, today, plan, categories, onSave, onClose }: {
@@ -36,7 +36,7 @@ function Form({ editor, today, plan, categories, onSave, onClose }: {
   const submit = (event:FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const name = String(data.get("name")??"").trim();
+    const name = editor.kind==="variable"&&editor.allocation ? editor.item?.name??"" : String(data.get("name")??"").trim();
     let next:FinancePlan;
     if (editor.kind==="fixed") {
       const category = String(data.get("category")??"").trim();
@@ -51,6 +51,9 @@ function Form({ editor, today, plan, categories, onSave, onClose }: {
         (percent!==null && (!Number.isFinite(percent)||percent<0||percent>100))) {
         setError("Confira o nome, o vencimento e os valores preenchidos."); return;
       }
+      if (allocationLabel(category) || allocationLabel(name)) {
+        setError("Configure reserva e investimentos em Aportes, fora dos gastos fixos."); return;
+      }
       if (ceiling!==null && ceiling<estimate) {
         setError("O teto por cobrança deve ser igual ou maior que o valor previsto."); return;
       }
@@ -64,11 +67,14 @@ function Form({ editor, today, plan, categories, onSave, onClose }: {
       if (!name || percent===null || !Number.isFinite(percent)||percent<0||percent>100) {
         setError("Preencha a categoria e um percentual de 0 a 100."); return;
       }
+      if (!editor.allocation && allocationLabel(name)) {
+        setError("Configure reserva e investimentos na seção Aportes, fora dos gastos variáveis."); return;
+      }
       if (plan.variable.some(item=>item.id!==editor.item?.id && sameExpenseName(item.name,name))) {
         setError("Esse limite de categoria já existe. Edite o cadastro existente."); return;
       }
       const item:VariableLimit={id:editor.item?.id ?? crypto.randomUUID(),name,percent};
-      next={...plan,variable:editor.item?plan.variable.map(x=>x.id===item.id?item:x):[...plan.variable,item]};
+      next={...plan,variable:plan.variable.some(x=>x.id===item.id)?plan.variable.map(x=>x.id===item.id?item:x):[...plan.variable,item]};
     } else {
       const date=data.get("date"), amount=number(data.get("amount"));
       if (!validDate(date) || date>today || amount===null || !Number.isFinite(amount)||amount<0||amount>MAX_MONEY) {
@@ -80,7 +86,7 @@ function Form({ editor, today, plan, categories, onSave, onClose }: {
     if (onSave(next)) onClose(); else setError("Não consegui salvar. Seus registros anteriores foram mantidos.");
   };
   const title=editor.kind==="fixed" ? editor.item?"Editar gasto fixo":"Adicionar gasto fixo" :
-    editor.kind==="variable" ? editor.item?"Editar limite variável":"Adicionar limite variável" : editor.paid?"Editar pagamento":"Registrar pagamento";
+    editor.kind==="variable" ? editor.allocation?`Configurar ${editor.item?.name}`:editor.item?"Editar limite variável":"Adicionar limite variável" : editor.paid?"Editar pagamento":"Registrar pagamento";
   return (
     <motion.form {...motionProps} id={ref} onSubmit={submit}
       onKeyDown={e=>{if(e.key==="Escape")onClose();}} className={style.editor}>
@@ -98,9 +104,9 @@ function Form({ editor, today, plan, categories, onSave, onClose }: {
         <p className={style.help}>A estimativa entra no previsto. O teto é separado, para sinalizar quando passar do valor.</p>
       </div>}
       {editor.kind==="variable" && <div className={style.fieldGrid}>
-        <label>Categoria<input name="name" list={ref+"-categories"} autoFocus required maxLength={120} defaultValue={editor.item?.name} placeholder="Ex.: Alimentação"/></label>
-        <label>Limite mensal (% da renda)<input name="percent" required type="number" min="0" max="100" step=".01" defaultValue={editor.item?.percent} placeholder="Ex.: 15"/></label>
-        <p className={style.help}>O gasto vem dos lançamentos variáveis dessa categoria. A renda estimada converte o percentual em reais.</p>
+        {!editor.allocation && <label>Categoria<input name="name" list={ref+"-categories"} autoFocus required maxLength={120} defaultValue={editor.item?.name} placeholder="Ex.: Alimentação"/></label>}
+        <label>{editor.allocation?"Meta de aporte (% da renda)":"Limite mensal (% da renda)"}<input name="percent" autoFocus={!!editor.allocation} required type="number" min="0" max="100" step=".01" defaultValue={editor.item?.percent} placeholder="Ex.: 15"/></label>
+        <p className={style.help}>{editor.allocation?"O percentual projeta o aporte mensal. Só entra no realizado o aporte que você lançar.":"O gasto vem dos lançamentos variáveis dessa categoria. A renda estimada converte o percentual em reais."}</p>
       </div>}
       {editor.kind==="payment" && <div className={style.fieldGrid}>
         <p className={style.help}>{editor.item.name} · vencimento {dmy(editor.due)}</p>
@@ -124,11 +130,12 @@ function Form({ editor, today, plan, categories, onSave, onClose }: {
 
 const displayPct = (value:number) => new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2}).format(value)+"%";
 
-function Meter({value,limit}:{value:number;limit:number|null}) {
-  if (limit===null) return null;
-  const over=aboveLimit(value,limit);
-  const progress=limit===0?(value>0?100:0):Math.min(100,Math.max(0,value/limit*100));
-  return <span className={style.meter} aria-hidden="true" data-over={over}><i style={{width:`${progress}%`}}/></span>;
+function Meter({value,limit,tone,reference}:{value:number;limit:number|null;tone?:AllocationTone;reference?:number}) {
+  if (limit===null && reference===undefined) return null;
+  const over=!tone && aboveLimit(value,limit);
+  const denominator=reference??limit??0;
+  const progress=denominator===0?(value>0?100:0):Math.min(100,Math.max(0,value/denominator*100));
+  return <span className={style.meter} aria-hidden="true" data-over={over} data-allocation={tone}><i style={{width:`${progress}%`}}/></span>;
 }
 
 export function FinancePlanning({ plan, transactions, onSave, example, demoGoals, onDemoChange, onGoalSuccess }: Props) {
@@ -157,13 +164,13 @@ export function FinancePlanning({ plan, transactions, onSave, example, demoGoals
           </div>
         </div>
         <div className={style.overview}>
-          <div><Wallet size={18}/><span>Renda estimada</span><strong>{result.income?brl.format(result.income.value):"Sem histórico"}</strong><small>{result.income?"Média de até 3 meses com receita":"Para converter os limites em reais"}</small></div>
-          <div><CalendarDays size={18}/><span>Fixos previstos</span><strong>{brl.format(result.projected)}</strong><small>Pelos vencimentos do mês</small></div>
-          <div><Target size={18}/><span>Limites variáveis</span><strong>{result.income?brl.format(result.variableLimits):displayPct(result.variablePercent)}</strong><small>{result.income?`${displayPct(result.variablePercent)} da renda estimada`:"Percentual configurado"}</small></div>
-          <div><ArrowDownRight size={18}/><span>Já gasto</span><strong>{brl.format(total)}</strong><small>Fixos pagos + variáveis lançados</small></div>
+          <div data-summary="income"><Wallet size={18}/><span>Renda estimada</span><strong>{result.income?brl.format(result.income.value):"Sem histórico"}</strong><small>{result.income?"Média de até 3 meses com receita":"Para converter os limites em reais"}</small></div>
+          <div data-summary="fixed"><CalendarDays size={18}/><span>Fixos previstos</span><strong>{brl.format(result.projected)}</strong><small>Pelos vencimentos do mês</small></div>
+          <div data-summary="variable"><Target size={18}/><span>Limites variáveis</span><strong>{result.income?brl.format(result.variableLimits):displayPct(result.variablePercent)}</strong><small>{result.income?`${displayPct(result.variablePercent)} da renda estimada`:"Percentual configurado"}</small></div>
+          <div data-summary="spent"><ArrowDownRight size={18}/><span>Já gasto</span><strong>{brl.format(total)}</strong><small>Fixos pagos + variáveis lançados</small></div>
         </div>
         <nav className={style.shortcuts} aria-label="Atalhos do planejamento">
-          <a href="#fixos">Gastos fixos</a><a href="#variaveis">Gastos variáveis</a><a href="#metas">Metas financeiras</a>
+          <a href="#fixos">Gastos fixos</a><a href="#variaveis">Gastos variáveis</a><a href="#aportes">Aportes</a><a href="#metas">Metas financeiras</a>
         </nav>
         {result.variablePercent>100.005 && <p className={style.warning}>Os limites dos gastos variáveis somam {displayPct(result.variablePercent)} da renda.</p>}
       </section>
@@ -176,6 +183,10 @@ export function FinancePlanning({ plan, transactions, onSave, example, demoGoals
           <div className={style.comparison}>
             <div><div><span>Fixos</span><strong>{brl.format(result.totalFixed)} de {brl.format(result.projected)} previstos</strong></div><Meter value={result.totalFixed} limit={result.projected}/></div>
             <div><div><span>Variáveis</span><strong>{brl.format(result.totalVariable)}{result.income?` de ${brl.format(result.variableLimits)} de limite`:" realizados"}</strong></div><Meter value={result.totalVariable} limit={result.income?result.variableLimits:null}/></div>
+            {result.allocations.map(({tone,item,spent,limit})=><div key={tone} data-allocation={tone}>
+              <div><span className={style.allocationLabel}>{item.name}</span><strong>{brl.format(spent)} aportados{limit!==null?` de ${brl.format(limit)} previstos`:""}</strong></div>
+              <Meter value={spent} limit={limit} tone={tone} reference={limit===null?Math.max(spent,...result.allocations.map(a=>a.spent)):undefined}/>
+            </div>)}
           </div>
           <p className={style.help}>{result.income?`Fixos previstos + limites variáveis: ${brl.format(planTotal)}.`:"Sem histórico suficiente para converter os percentuais em reais."}</p>
           {(result.unassignedFixed>0||result.unassignedVariable>0) && <p className={style.help}>Gastos sem item ou limite correspondente: {brl.format(result.unassignedFixed+result.unassignedVariable)}. Já entram no realizado.</p>}
@@ -234,10 +245,20 @@ export function FinancePlanning({ plan, transactions, onSave, example, demoGoals
             </div>
             <Meter value={spent} limit={limit}/>
             {over&&<span className={style.exceeded}>{brl.format(spent-limit!)} acima do limite</span>}
-            <AnimatePresence initial={false}>{editor?.kind==="variable"&&editor.item?.id===item.id &&
+            <AnimatePresence initial={false}>{editor?.kind==="variable"&&!editor.allocation&&editor.item?.id===item.id &&
               <Form key="edit-variable" {...{editor,today,plan,categories,onSave}} onClose={()=>setEditor(null)}/>}</AnimatePresence>
           </motion.li>;
         })}</ul>
+      </section>
+      <section id="aportes" className={style.panel}>
+        <div className={style.sectionHead}><div><h3>Aportes: reserva e investimentos</h3><p className={style.help}>São destinações do seu dinheiro, não gastos. Registre os aportes em Transações ou Investimentos.</p></div></div>
+        <ul className={style.entries}>{result.allocations.map(({tone,item,spent,limit,configured})=><li key={tone} data-allocation={tone} className={style.entry}>
+          <div className={style.entryMain}><div><strong className={style.allocationLabel}>{item.name}</strong><small>{configured?`${displayPct(item.percent)} da renda estimada`:"Percentual ainda não configurado"}</small></div><div className={style.amount}><strong>{brl.format(spent)} aportados</strong><small>{limit===null?"Sem projeção em reais":`${brl.format(limit)} previstos`}</small></div>
+            <button type="button" className={style.icon} aria-label={`Configurar ${item.name}`} onClick={()=>setEditor({kind:"variable",item,allocation:tone})}><Pencil size={16}/></button>
+          </div>
+          <Meter value={spent} limit={limit} tone={tone}/>
+          <AnimatePresence initial={false}>{editor?.kind==="variable"&&editor.allocation===tone&&<Form key={tone} {...{editor,today,plan,categories,onSave}} onClose={()=>setEditor(null)}/>}</AnimatePresence>
+        </li>)}</ul>
       </section>
       <div id="metas"><FinanceGoals example={example} income={estimateMonthlyIncome(transactions,today)?.value??null} demoGoals={demoGoals} onDemoChange={onDemoChange} onSuccess={onGoalSuccess}/></div>
     </div>

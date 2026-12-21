@@ -24,7 +24,8 @@ const expenses = [
   ["Livros", "Estudos", 112.30, 22, "Gasto variável"],
   ["Presentes", "Outros", 289.40, 24, "Gasto variável"],
   ["Restaurante", "Lazer", 198.90, 26, "Gasto variável"],
-  ["Transferência para reserva", "Reserva", 1450, 27, "Reserva"],
+  ["Aporte para a reserva", "Reserva", 420, 9, "Reserva"],
+  ["Aporte em investimentos", "Investimentos", 360, 11, "Investimento"],
 ] as const;
 
 export function exampleTransactions(): Transaction[] {
@@ -41,7 +42,7 @@ export function exampleTransactions(): Transaction[] {
     add(2, "Pagamento mensal", EXAMPLE_INCOME + (offset % 4) * 120, "Receita");
     add(15, "Projeto freelance", 600 + (offset % 5) * 135, "Receita");
     expenses.forEach(([name, category, value, when, type], i) => {
-      add(when, name, value * (0.9 + ((offset + i * 2) % 5) * 0.07), type, category, category === "Reserva" ? "demo-reserve" : "demo-main");
+      add(when, name, value * (0.9 + ((offset + i * 2) % 5) * 0.07), type, category, (category === "Reserva" || category === "Investimentos") ? "demo-reserve" : "demo-main");
     });
   }
   // Keep the recent activity populated even at the start of a new month.
@@ -94,7 +95,7 @@ export function exampleBudget(transactions: Transaction[]): BudgetCategory[] {
   const today = todayLocalISO();
   const groups = new Map<string, number>();
   for (const transaction of transactions) {
-    if (transaction.pending || transaction.type === "Receita" || transaction.type === "Empréstimo(Entrada)") continue;
+    if (transaction.pending || transaction.type === "Receita" || transaction.type === "Empréstimo(Entrada)" || transaction.type === "Investimento") continue;
     if (!transaction.date.startsWith(today.slice(0, 7)) || transaction.date.slice(0, 10) > today) continue;
     const category = transaction.type === "Reserva" ? "Reserva" : transaction.category;
     const group = exampleLimits.find(([name]) => name === category)?.[0] ?? "Outros";

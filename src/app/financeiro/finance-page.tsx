@@ -19,12 +19,13 @@ import { FinanceDashboard } from "./finance-dashboard";
 import { useFinanceSound } from "./finance-sound";
 import { FinancePlanning } from "./finance-planning";
 import { FinanceTransactions } from "./finance-transactions";
+import { FinanceInvestments } from "./finance-investments";
 import { DEMO_GOALS, type Goal } from "./finance-goals";
 import { PLAN_KEY, VARIABLE_CATEGORIES, starterPlan, validPlan, type FinancePlan } from "./finance-plan-model";
 import css from "./finance-dashboard.module.css";
 import { EXAMPLE_ACCOUNTS, exampleTransactions } from "./finance-example";
 
-const TABS = ["Visão Geral", "Contas", "Planejamento", "Transações"] as const;
+const TABS = ["Visão Geral", "Investimentos", "Contas", "Planejamento", "Transações"] as const;
 type Tab = typeof TABS[number];
 
 function formatBRL(v: number) {
@@ -41,11 +42,12 @@ interface TransactionFormProps {
   onClose: () => void;
   accounts: BankAccount[];
   categories: string[];
+  initialType: Transaction["type"];
 }
-function TransactionForm({ onAdd, onClose, accounts, categories }: TransactionFormProps) {
+function TransactionForm({ onAdd, onClose, accounts, categories, initialType }: TransactionFormProps) {
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
-  const [type, setType] = useState<Transaction["type"]>("Gasto variável");
+  const [type, setType] = useState<Transaction["type"]>(initialType);
   const [category, setCategory] = useState(categories[0]);
   const [date, setDate] = useState(todayISO());
   const [account, setAccount] = useState(accounts[0]?.id ?? "");
@@ -58,11 +60,11 @@ function TransactionForm({ onAdd, onClose, accounts, categories }: TransactionFo
     e.preventDefault();
     if (!name.trim() || !value) return;
     const newT: Transaction = {
-      id: `t-${Date.now()}`,
+      id: `t-${crypto.randomUUID()}`,
       name: name.trim(),
       value: parseFloat(value),
       type,
-      category: type === "Receita" ? undefined : category,
+      category: type === "Receita" ? undefined : type === "Reserva" ? "Reserva" : type === "Investimento" ? "Investimentos" : category,
       date,
       account: account || undefined,
     };
@@ -72,7 +74,7 @@ function TransactionForm({ onAdd, onClose, accounts, categories }: TransactionFo
   return (
     <div className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-md)]">
       <div className="mb-4 flex items-center justify-between">
-        <p className="font-bold text-sm">Nova transação</p>
+        <p className="font-bold text-sm">{initialType === "Investimento" ? "Registrar investimento" : initialType === "Reserva" ? "Registrar reserva" : "Nova transação"}</p>
         <button aria-label="Fechar nova transação" data-fin-sound="close" onClick={onClose} className="text-text-muted hover:text-text transition-colors">
           <X size={16} />
         </button>
@@ -94,13 +96,15 @@ function TransactionForm({ onAdd, onClose, accounts, categories }: TransactionFo
         </div>
         <div>
           <label className={labelClass}>Tipo</label>
-          <select className={inputClass} value={type} onChange={e => setType(e.target.value as Transaction["type"])}>
+          <select aria-label="Tipo da transação" className={inputClass} value={type} onChange={e => setType(e.target.value as Transaction["type"])}>
             <option>Receita</option>
             <option>Gasto fixo</option>
             <option>Gasto variável</option>
+            <option value="Reserva">Aporte para reserva</option>
+            <option value="Investimento">Aporte para investimentos</option>
           </select>
         </div>
-        {type !== "Receita" && (
+        {type !== "Receita" && type !== "Reserva" && type !== "Investimento" && (
           <div>
             <label className={labelClass}>Categoria</label>
             <select className={inputClass} value={category} onChange={e => setCategory(e.target.value)}>
@@ -253,7 +257,7 @@ function Contas({ accounts, onAddAccount, onUpdateBalance, transactions }: Conta
 export function FinancePage({ example }: { example: boolean }) {
   const { enabled, toggle, play } = useFinanceSound(example);
   const [tab, setTab] = useState<Tab>("Visão Geral");
-  const [showForm, setShowForm] = useState(false);
+  const [composerType, setComposerType] = useState<Transaction["type"] | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [plan, setPlan] = useState<FinancePlan | null>(null);
@@ -294,10 +298,10 @@ export function FinancePage({ example }: { example: boolean }) {
   }, [example]);
 
   useEffect(() => {
-    if (!showForm) return;
+    if (!composerType) return;
     formRef.current?.scrollIntoView({ block: "nearest" });
     formRef.current?.querySelector("input")?.focus({ preventScroll: true });
-  }, [showForm]);
+  }, [composerType]);
 
   const handleSavePlan = (next: FinancePlan) => {
     if (!validPlan(next) || planError) return false;
@@ -317,7 +321,7 @@ export function FinancePage({ example }: { example: boolean }) {
 
   const handleAddTransaction = (t: Transaction) => {
     void play("done");
-    setShowForm(false);
+    setComposerType(null);
     setTransactions((prev) => {
       const next = [t, ...prev];
       saveTransactions(next);
@@ -387,14 +391,14 @@ export function FinancePage({ example }: { example: boolean }) {
         </Link>
       </div>
 
-      <div className="flex gap-1 rounded-2xl border border-border bg-surface-2/40 p-1">
+      <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-surface-2/40 p-1">
         {TABS.map((t) => (
           <button
             key={t}
             data-fin-sound="switch"
             onClick={() => setTab(t)}
             aria-pressed={tab === t}
-            className="relative min-w-0 flex-1 rounded-xl px-0.5 py-2 text-xs font-semibold transition-all sm:text-sm"
+            className="relative flex-1 shrink-0 whitespace-nowrap rounded-xl px-2 py-2 text-[11px] font-semibold transition-all sm:text-sm"
             style={{ color: tab === t ? "var(--primary-fg)" : "var(--text-muted)" }}
           >
             {tab === t && (
@@ -410,9 +414,9 @@ export function FinancePage({ example }: { example: boolean }) {
       </div>
 
       <AnimatePresence>
-        {showForm && (
+        {composerType && (
           <motion.div ref={formRef} initial={{ opacity: 0, y: -6, scale: .99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: .99 }} transition={{ duration: .19 }}>
-            <TransactionForm onAdd={handleAddTransaction} onClose={() => setShowForm(false)} accounts={accounts}
+            <TransactionForm key={composerType} initialType={composerType} onAdd={handleAddTransaction} onClose={() => setComposerType(null)} accounts={accounts}
               categories={[...new Set([...VARIABLE_CATEGORIES,...(plan?.variable.map(v=>v.name)??[]),...(plan?.fixed.map(f=>f.category)??[])])]} />
           </motion.div>
         )}
@@ -423,9 +427,10 @@ export function FinancePage({ example }: { example: boolean }) {
           {tab === "Visão Geral" && (
             <FinanceDashboard transactions={transactions} accounts={accounts} plan={plan}
               onViewAccounts={() => setTab("Contas")} onViewPlanning={() => setTab("Planejamento")}
-              onWalletSwipe={() => { void play("switch"); }} onNew={() => setShowForm(true)} />
+              onWalletSwipe={() => { void play("switch"); }} onNew={() => setComposerType("Gasto variável")} />
           )}
-          {tab === "Transações" && <FinanceTransactions transactions={transactions} onAdd={() => setShowForm(true)} onExplainPending={handleExplainPending} />}
+          {tab === "Transações" && <FinanceTransactions transactions={transactions} onAdd={() => setComposerType("Gasto variável")} onExplainPending={handleExplainPending} />}
+          {tab === "Investimentos" && <FinanceInvestments transactions={transactions} onAdd={setComposerType} />}
           {tab === "Contas" && (
             <Contas
               accounts={accounts}

@@ -129,7 +129,7 @@ export type Transaction = {
   id: string;
   name: string;
   value: number;
-  type: "Receita" | "Gasto fixo" | "Gasto variável" | "Reserva" | "Empréstimo(Entrada)" | "Empréstimo(Retirada)";
+  type: "Receita" | "Gasto fixo" | "Gasto variável" | "Reserva" | "Investimento" | "Empréstimo(Entrada)" | "Empréstimo(Retirada)";
   category?: string;
   date: string;
   account?: string;

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { ArrowUpRight, CircleAlert, Clock3, Compass, Gauge, PieChart, Wallet } from "lucide-react";
 import type { Transaction } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
-import { aboveLimit, forecast, sameExpenseName, type FinancePlan } from "./finance-plan-model";
+import { aboveLimit, allocationKind, forecast, sameExpenseName, type FinancePlan } from "./finance-plan-model";
 import css from "./finance-priorities.module.css";
 
 const brl = new Intl.NumberFormat("pt-BR", { style:"currency", currency:"BRL" });
@@ -51,7 +51,7 @@ function derivePriorities(plan: FinancePlan, transactions: Transaction[], today:
   }
   if(income){
     const heavy=transactions.filter(tx => !tx.pending && tx.date.startsWith(month+"-") && tx.date.slice(0,10)<=today &&
-      (tx.type==="Gasto fixo"||tx.type==="Gasto variável") && Number.isFinite(tx.value) && tx.value/income>=.10)
+      (tx.type==="Gasto fixo"||tx.type==="Gasto variável") && !allocationKind(tx) && Number.isFinite(tx.value) && tx.value/income>=.10)
       .sort((a,b)=>b.value-a.value);
     for(const tx of heavy){
       if(insights.some(x=>sameExpenseName(x.title,tx.name)||(tx.category&&sameExpenseName(x.title,tx.category))))continue;

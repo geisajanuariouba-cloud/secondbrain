@@ -55,3 +55,21 @@
 .shortcuts a {padding:5px 8px;font-size:.72rem;font-weight:700;border:1px solid var(--fin-border);border-radius:8px;color:var(--fin-accent);background:var(--fin-panel);}
 .shortcuts a:hover {background:var(--fin-active);}
 .planning :global(#fixos),.planning :global(#variaveis),.planning :global(#metas) {scroll-margin-top:85px;}
+.planning :global(#aportes) {scroll-margin-top:85px;}
+.planning [data-allocation=reserve] {--alloc-ink:#2473c2;}
+.planning [data-allocation=investment] {--alloc-ink:#22746d;}
+:global(.dark) .planning [data-allocation=reserve] {--alloc-ink:#82bfff;}
+:global(.dark) .planning [data-allocation=investment] {--alloc-ink:#87d6c7;}
+.allocationLabel {color:var(--alloc-ink);}
+.meter[data-allocation] i {background:var(--alloc-ink);}
+.overview>[data-summary] {background:var(--summary-bg);border-color:color-mix(in srgb,var(--summary-ink) 25%,var(--fin-border));}
+.overview>[data-summary]>svg,.overview>[data-summary]>span {color:var(--summary-ink);}
+.overview>[data-summary]>span {font-weight:700;}
+.overview>[data-summary=income] {--summary-bg:#eaf6ed;--summary-ink:#176446;}
+.overview>[data-summary=fixed] {--summary-bg:#fff0dd;--summary-ink:#8e4c12;}
+.overview>[data-summary=variable] {--summary-bg:#f2ebff;--summary-ink:#654297;}
+.overview>[data-summary=spent] {--summary-bg:#feedf1;--summary-ink:#9b3655;}
+:global(.dark) .overview>[data-summary=income] {--summary-bg:#1e332b;--summary-ink:#9fe2b8;}
+:global(.dark) .overview>[data-summary=fixed] {--summary-bg:#3b291a;--summary-ink:#ffca8b;}
+:global(.dark) .overview>[data-summary=variable] {--summary-bg:#332743;--summary-ink:#d9b7fd;}
+:global(.dark) .overview>[data-summary=spent] {--summary-bg:#3e2630;--summary-ink:#ffb0c6;}
