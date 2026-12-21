@@ -12,13 +12,13 @@ import { Card, SectionTitle, Badge } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import {
   TRANSACTIONS, BUDGET_CATEGORIES, RECURRING_EXPENSES, DEFAULT_ACCOUNTS,
-  type RecurringExpense, type Transaction, type BankAccount,
+  type RecurringExpense, type Transaction, type BankAccount, type BudgetCategory,
 } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
 import { FinanceDashboard } from "./finance-dashboard";
 import { useFinanceSound } from "./finance-sound";
 import css from "./finance-dashboard.module.css";
-import { EXAMPLE_ACCOUNTS, EXAMPLE_INCOME, exampleTransactions } from "./finance-example";
+import { EXAMPLE_ACCOUNTS, EXAMPLE_INCOME, exampleTransactions, exampleRecurringExpenses, exampleBudget } from "./finance-example";
 
 const TABS = ["Visão Geral", "Contas", "Recorrentes", "Orçamento"] as const;
 type Tab = typeof TABS[number];
@@ -400,7 +400,7 @@ function loadRecurringExpenses(): RecurringExpense[] {
   }
 }
 
-function Recorrentes() {
+function RecorrentesReais() {
   const [items, setItems] = useState(RECURRING_EXPENSES);
   const [hydrated, setHydrated] = useState(false);
 
@@ -419,6 +419,10 @@ function Recorrentes() {
   const togglePaid = (id: string) =>
     setItems((prev) => prev.map((e) => e.id === id ? { ...e, paid: !e.paid } : e));
 
+  return <Recorrentes items={items} onToggle={togglePaid} />;
+}
+
+function Recorrentes({ items, onToggle }: { items: RecurringExpense[]; onToggle: (id: string) => void }) {
   const totalPending = items.filter((e) => !e.paid).reduce((s, e) => s + e.value, 0);
   const totalPaid = items.filter((e) => e.paid).reduce((s, e) => s + e.value, 0);
 
@@ -469,7 +473,9 @@ function Recorrentes() {
                   style={{ background: e.paid ? "color-mix(in srgb, var(--success) 5%, transparent)" : "transparent" }}
                 >
                   <button
-                    onClick={() => togglePaid(e.id)}
+                    type="button"
+                    aria-label={e.paid ? `Marcar ${e.name} como pendente` : `Marcar ${e.name} como pago`}
+                    onClick={() => onToggle(e.id)}
                     className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2 transition-all"
                     style={{
                       borderColor: e.paid ? "var(--success)" : "var(--border-strong)",
@@ -482,7 +488,7 @@ function Recorrentes() {
                   <span className="text-xl leading-none">{e.emoji}</span>
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm font-semibold ${e.paid ? "line-through text-text-muted" : ""}`}>{e.name}</p>
-                    <p className="text-xs text-text-muted">{e.category} · vence {new Date(e.nextDue).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</p>
+                    <p className="text-xs text-text-muted">{e.category} · vence {new Date(e.nextDue).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" })}</p>
                   </div>
                   <span className="shrink-0 text-sm font-bold tabular-nums" style={{ color: e.paid ? "var(--text-muted)" : e.color }}>
                     {formatBRL(e.value)}
@@ -498,10 +504,10 @@ function Recorrentes() {
 }
 
 // ── Orçamento ──
-interface OrcamentoProps { monthlyIncome: number }
-function Orcamento({ monthlyIncome }: OrcamentoProps) {
+interface OrcamentoProps { monthlyIncome: number; categories?: BudgetCategory[]; example?: boolean }
+function Orcamento({ monthlyIncome, categories = BUDGET_CATEGORIES, example = false }: OrcamentoProps) {
   const income = monthlyIncome;
-  const totalSpent = BUDGET_CATEGORIES.reduce((s, c) => s + c.spent, 0);
+  const totalSpent = categories.reduce((s, c) => s + c.spent, 0);
 
   return (
     <div className="space-y-5">
@@ -522,6 +528,7 @@ function Orcamento({ monthlyIncome }: OrcamentoProps) {
         <div className="mt-4">
           <ProgressBar value={pct(totalSpent, income)} color="var(--danger)" />
           <p className="mt-1 text-right text-xs text-text-muted">{Math.round((totalSpent / income) * 100)}% da renda utilizado</p>
+          {example && <p className="mt-2 text-xs text-text-muted">Gastos do mês calculados pelos lançamentos do exemplo.</p>}
         </div>
       </Card>
 
@@ -533,7 +540,7 @@ function Orcamento({ monthlyIncome }: OrcamentoProps) {
           </span>
         </SectionTitle>
         <div className="mt-3 space-y-4">
-          {BUDGET_CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const allocated = income * (cat.percentage / 100);
             const overBudget = cat.spent > allocated;
             return (
@@ -566,12 +573,14 @@ export function FinancePage({ example }: { example: boolean }) {
   const { enabled, toggle, play } = useFinanceSound(example);
   const [tab, setTab] = useState<Tab>("Visão Geral");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [demoRecurring, setDemoRecurring] = useState<RecurringExpense[]>([]);
   const [monthlyIncome, setMonthlyIncome] = useState(example ? EXAMPLE_INCOME : DEFAULT_INCOME);
   const [accounts, setAccounts] = useState<BankAccount[]>(example ? EXAMPLE_ACCOUNTS : DEFAULT_ACCOUNTS);
 
   useEffect(() => {
     if (example) {
       setTransactions(exampleTransactions());
+      setDemoRecurring(exampleRecurringExpenses());
       return;
     }
     const savedIncome = localStorage.getItem("financeiro-income");
@@ -658,7 +667,7 @@ export function FinancePage({ example }: { example: boolean }) {
       </div>
 
       <div className="flex gap-1 rounded-2xl border border-border bg-surface-2/40 p-1">
-        {(example ? TABS.slice(0, 2) : TABS).map((t) => (
+        {TABS.map((t) => (
           <button
             key={t}
             data-fin-sound="switch"
@@ -699,8 +708,15 @@ export function FinancePage({ example }: { example: boolean }) {
               transactions={transactions}
             />
           )}
-          {!example && tab === "Recorrentes" && <Recorrentes />}
-          {!example && tab === "Orçamento" && <Orcamento monthlyIncome={monthlyIncome} />}
+          {tab === "Recorrentes" && (example ? (
+            <Recorrentes
+              items={demoRecurring}
+              onToggle={(id) => setDemoRecurring((prev) => prev.map((item) => item.id === id ? { ...item, paid: !item.paid } : item))}
+            />
+          ) : <RecorrentesReais />)}
+          {tab === "Orçamento" && (
+            <Orcamento monthlyIncome={monthlyIncome} categories={example ? exampleBudget(transactions) : undefined} example={example} />
+          )}
         </motion.div>
       </AnimatePresence>
     </div>

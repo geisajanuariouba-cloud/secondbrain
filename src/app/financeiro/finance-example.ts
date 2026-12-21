@@ -1,5 +1,5 @@
 import { todayLocalISO } from "@/lib/date-utils";
-import type { BankAccount, Transaction } from "@/lib/data";
+import type { BankAccount, BudgetCategory, RecurringExpense, Transaction } from "@/lib/data";
 
 export const EXAMPLE_INCOME = 8250;
 
@@ -57,4 +57,50 @@ export function exampleTransactions(): Transaction[] {
     { id: "example-recent-4", name: "Livraria", category: "Estudos", value: 95.80, type: "Gasto variável", date: dateBack(3), account: "demo-main" },
   );
   return out;
+}
+
+const recurringFixtures = [
+  ["Aluguel do apartamento", 1780, "Mensal", "Moradia", -10, true, "var(--c-blue)", "🏠"],
+  ["Internet residencial", 119.90, "Mensal", "Assinaturas", -4, true, "var(--c-cyan)", "📶"],
+  ["Aula de inglês", 325, "Mensal", "Estudos", 2, false, "var(--secondary)", "📚"],
+  ["Academia", 129.90, "Mensal", "Saúde & Beleza", 6, false, "var(--c-green)", "🏋️"],
+  ["Curso de fotografia", 220, "Trimestral", "Estudos", 12, false, "var(--c-amber)", "📷"],
+  ["Revisão da bicicleta", 180, "Semestral", "Transporte", -7, true, "var(--accent)", "🚲"],
+  ["Seguro residencial", 420, "Anual", "Moradia", 23, false, "var(--c-rose)", "🛡️"],
+] as const;
+
+export function exampleRecurringExpenses(): RecurringExpense[] {
+  const [year, month, day] = todayLocalISO().split("-").map(Number);
+  return recurringFixtures.map(([name, value, frequency, category, offset, paid, color, emoji], index) => {
+    const date = new Date(year, month - 1, day + offset, 12);
+    const nextDue = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    return { id: `example-recurring-${index}`, name, value, frequency, category, nextDue, paid, color, emoji };
+  });
+}
+
+const exampleLimits = [
+  ["Moradia", 30, "🏠", "var(--c-blue)"],
+  ["Alimentação", 15, "🍽️", "var(--c-green)"],
+  ["Estudos", 10, "📚", "var(--secondary)"],
+  ["Saúde & Beleza", 8, "🏋️", "var(--c-rose)"],
+  ["Transporte", 3, "🚌", "var(--c-cyan)"],
+  ["Lazer", 8, "🎬", "var(--c-lilac)"],
+  ["Assinaturas", 6, "📱", "var(--accent)"],
+  ["Reserva", 16, "🛟", "var(--c-emerald)"],
+  ["Outros", 4, "🧾", "var(--c-amber)"],
+] as const;
+
+export function exampleBudget(transactions: Transaction[]): BudgetCategory[] {
+  const today = todayLocalISO();
+  const groups = new Map<string, number>();
+  for (const transaction of transactions) {
+    if (transaction.pending || transaction.type === "Receita" || transaction.type === "Empréstimo(Entrada)") continue;
+    if (!transaction.date.startsWith(today.slice(0, 7)) || transaction.date.slice(0, 10) > today) continue;
+    const category = transaction.type === "Reserva" ? "Reserva" : transaction.category;
+    const group = exampleLimits.find(([name]) => name === category)?.[0] ?? "Outros";
+    groups.set(group, (groups.get(group) ?? 0) + transaction.value);
+  }
+  return exampleLimits.map(([name, percentage, emoji, color], index) => ({
+    id: `example-budget-${index}`, name, percentage, emoji, color, spent: groups.get(name) ?? 0,
+  }));
 }
