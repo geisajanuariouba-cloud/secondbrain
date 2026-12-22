@@ -87,7 +87,7 @@ for(const id of modalPanels){
 if(window.parent!==window){
  try{
   const outer=window.parent.document;
-  const dismissOutside=()=>["detail",...modalPanels].forEach(id=>closePanel($(id)));
+  const dismissOutside=()=>{closeTaskMenu();["detail",...modalPanels].forEach(id=>closePanel($(id)));};
   outer.addEventListener("pointerdown",dismissOutside,{capture:true,passive:true});
   window.addEventListener("pagehide",()=>outer.removeEventListener("pointerdown",dismissOutside,true),{once:true});
  }catch{/* Only the same-origin app shell can dismiss a card from outside the frame. */}
@@ -123,7 +123,15 @@ const box=(msg,canUndo=false)=>{
  const el=$("notice");el.innerHTML=safe(msg)+(canUndo?' <button type="button" class="quiet" id="undoBtn">Desfazer</button>':"");el.classList.remove("hidden");
  if(canUndo)$("undoBtn").onclick=()=>{
   if(!undo||!ready||errored)return;
-  const u=undo, target=u.target??u.date, origin=u.origin??u.date, found=task(u.id,target);if(!found)return;
+  const u=undo;
+  if(u.kind==="delete"){
+   if(task(u.item.id,u.origin))return;
+   const list=u.origin==="inbox"?inbox():day(u.origin).items;
+   if(u.origin==="inbox"&&list.length>=200){toast("A lateral está cheia");return;}
+   list.splice(Math.min(u.index,list.length),0,u.item);
+   undo=null;save();render();box("Exclusão desfeita.");cue("capture");return;
+  }
+  const target=u.target??u.date, origin=u.origin??u.date, found=task(u.id,target);if(!found)return;
   if(origin!==target){detach(u.id,target);if(origin==="inbox"){found.intent=u.intent;inbox().push(found);}else day(origin).items.push(found);}
   found.start=u.before;if(typeof u.beforeFixed==="boolean")found.fixed=u.beforeFixed;
   if(u.beforeManual)found.manualSlot=true;else delete found.manualSlot;
@@ -337,6 +345,7 @@ function dayHtml(listed){
  return html;
 }
 function render(){
+ closeTaskMenu(false);
  activePalette=palette();
  $("voiceBtn").disabled=!ready; $("addBtn").disabled=!ready;
  miniRender();
@@ -670,6 +679,74 @@ function detailQuestion(id){
   else box(out.pending?"O conflito continua; veja a nova pergunta.":"Resposta aplicada.");
  };
 }
+// A single contextual menu works for day, week, month and the unscheduled tray.
+const taskMenu=document.createElement("div");
+taskMenu.className="routine-context-menu";taskMenu.hidden=true;
+taskMenu.setAttribute("role","menu");taskMenu.setAttribute("aria-label","Ações da tarefa");
+taskMenu.innerHTML='<button type="button" role="menuitem" data-task-action="duplicate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Duplicar</button><button type="button" role="menuitem" data-task-action="delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg>Excluir</button>';
+document.body.append(taskMenu);
+let taskMenuTarget=null;
+function closeTaskMenu(audible=true,restore=false){
+ if(!taskMenuTarget)return;
+ const {anchor}=taskMenuTarget;taskMenuTarget=null;taskMenu.hidden=true;
+ if(audible)cue("close");
+ if(restore&&anchor.isConnected)anchor.focus({preventScroll:true});
+}
+function taskMenuAnchor(el){
+ const base=el.closest("[data-task],[data-grab],.task");
+ if(!base||!base.closest("#timeline,#loose"))return null;
+ return base.matches("[data-task]")?base:base.querySelector("[data-task]");
+}
+function openTaskMenu(anchor,x,y){
+ const id=anchor.dataset.task,origin=anchor.dataset.taskDate||date;
+ if(!task(id,origin)||!ready||errored)return;
+ closeTaskMenu(false);closePanel($("detail"),{audible:false});
+ taskMenuTarget={id,origin,anchor};taskMenu.hidden=false;
+ taskMenu.style.left=Math.max(8,Math.min(innerWidth-taskMenu.offsetWidth-8,x))+"px";
+ taskMenu.style.top=Math.max(8,Math.min(innerHeight-taskMenu.offsetHeight-8,y))+"px";
+ taskMenu.querySelector("button").focus({preventScroll:true});
+ pulse(taskMenu,[{opacity:0,transform:"translateY(-3px) scale(.97)"},{opacity:1,transform:"none"}],{duration:145});
+ cue("click");
+}
+document.addEventListener("contextmenu",e=>{
+ const anchor=taskMenuAnchor(e.target);if(!anchor)return;
+ e.preventDefault();if(!drag?.moved)openTaskMenu(anchor,e.clientX,e.clientY);
+});
+document.addEventListener("pointerdown",e=>{if(!taskMenu.contains(e.target))closeTaskMenu();},{capture:true});
+document.addEventListener("scroll",e=>{if(!taskMenu.contains(e.target))closeTaskMenu(false);},{capture:true,passive:true});
+window.addEventListener("resize",()=>closeTaskMenu(false));
+document.addEventListener("keydown",e=>{
+ if(taskMenuTarget){
+  if(e.key==="Escape"||e.key==="Tab"){if(e.key==="Escape")e.preventDefault();closeTaskMenu(true,true);return;}
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"||e.key==="Home"||e.key==="End"){
+   e.preventDefault();const options=[...taskMenu.querySelectorAll("button")],index=options.indexOf(document.activeElement);
+   options[e.key==="Home"?0:e.key==="End"?options.length-1:(index+(e.key==="ArrowDown"?1:-1)+options.length)%options.length].focus();return;
+  }
+ }
+ if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){
+  const anchor=taskMenuAnchor(e.target);if(!anchor)return;
+  const r=anchor.getBoundingClientRect();e.preventDefault();openTaskMenu(anchor,r.left,r.bottom);
+ }
+});
+taskMenu.addEventListener("click",e=>{
+ const action=e.target.closest("[data-task-action]")?.dataset.taskAction;
+ if(!action||!taskMenuTarget||!ready||errored)return;
+ const {id,origin}=taskMenuTarget,t=task(id,origin);
+ closeTaskMenu(false);if(!t)return;
+ const list=origin==="inbox"?inbox():day(origin).items,index=list.findIndex(x=>x.id===id);
+ const frame=document.querySelector(".week-wrap"),scroll=frame?[frame.scrollLeft,frame.scrollTop]:null;
+ if(action==="duplicate"){
+  if(origin==="inbox"&&list.length>=200){toast("A lateral está cheia");cue("error");return;}
+  const copy=JSON.parse(JSON.stringify(t));copy.id=uid();copy.done=false;
+  if(copy.start!=null)copy.manualSlot=true;
+  list.splice(index+1,0,copy);save();render();cue("capture");toast("Tarefa duplicada");
+  // The duplicate remains in the same slot or tray and can be dragged or edited normally.
+ }else if(action==="delete"){
+  undo={kind:"delete",item:t,origin,index};detach(id,origin);save();render();
+  box("Tarefa excluída.",true);cue("close");toast("Tarefa excluída");
+ }
+ if(scroll){const current=document.querySelector(".week-wrap");if(current){current.scrollLeft=scroll[0];current.scrollTop=scroll[1];}}
+});
 let didDrag=false, scrollFrame=0;
 function startDrag(e,b){
  if(e.button!==0||!ready||errored)return;
