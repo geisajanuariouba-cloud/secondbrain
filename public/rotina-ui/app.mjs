@@ -5,6 +5,7 @@ const $=x=>document.getElementById(x), today=iso(new Date());
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let date=today, question=null, undo=null, rec=null, killed=false, liveSpeech="", drag=null, view="day", mini=date.slice(0,7);
 const uid=()=>globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2);
+const DAY_END=24*60;
 const empty=()=>({end:1320,dur:30,days:{}});
 let db=empty(), revision=null, ready=false, pending=null, saving=false, errored=false;
 const status=(message)=>{const n=$("syncState");n.textContent=message;n.classList.toggle("sr-local",!/^Não|^Sem conexão|^O plano mudou/.test(message));};
@@ -299,8 +300,7 @@ function weekHtml(){
  const first=selectedRange?.from??weekStart(date), dates=Array.from({length:selectedRange?.length??7},(_,i)=>shift(first,i));
  const all=dates.flatMap(d=>entries(d)).filter(x=>x.start!=null);
  const start=Math.min(480,...all.map(x=>Math.floor(x.start/60)*60));
- const end=Math.min(1440,Math.max(Math.ceil(db.end/60)*60,...all.map(x=>Math.ceil((x.start+x.duration)/60)*60)));
- const slots=Array.from({length:(end-start)/30},(_,i)=>start+i*30);
+ const slots=Array.from({length:(DAY_END-start)/30},(_,i)=>start+i*30);
  const days=dates.map(d=>{
   const events=weekLanes(entries(d).filter(x=>x.start!=null));
   const width=Math.max(79,...events.map(({count})=>count>1?count*70:79));
@@ -333,7 +333,7 @@ function dayHtml(listed){
   html+=parallel?'<section class="parallel-block" aria-label="Tarefas em paralelo, '+fmt(start)+' a '+fmt(end)+'"><span class="gap-time">'+fmt(start)+'</span><div class="parallel-content"><span class="parallel-label">Em paralelo</span><div class="parallel-grid">'+cards+'</div></div></section>':cards;
   cur=Math.max(cur,end);i=j;
  }
- if(db.end-cur>=10)html+=gaps(cur,db.end);
+ if(cur<DAY_END)html+=gaps(cur,DAY_END);
  return html;
 }
 function render(){
@@ -386,7 +386,7 @@ function applyParsed(x,opt={}){
  const items=d.items.filter(y=>y.id!==n.id);items.push(n);
  let moves=[];
  if(n.start!=null&&opt.exact)n.manualSlot=true;
- else if(n.start!=null&&n.fixed){const res=resolve(items,n,db.end);if(res.error){addQuestion(d,x,res.error);return {pending:true}}moves=res.moves}
+ else if(n.start!=null&&n.fixed){const res=resolve(items,n,Math.max(db.end,n.start+n.duration));if(res.error){addQuestion(d,x,res.error);return {pending:true}}moves=res.moves}
  else if(n.start!=null&&items.some(y=>y.id!==n.id&&overlaps(y,n))){addQuestion(d,x,"O horário está ocupado. Qual horário você prefere?");return {pending:true}}
  d.items=items;return {moves,id:n.id};
 }
@@ -414,6 +414,12 @@ function applyText(){
  pulse(result?.placed?$("timeline"):$("taskTray"),[{opacity:.65,transform:"translateX(7px)"},{opacity:1,transform:"none"}]);
  if(result)notifyArrangement(result);
 }
+function agendaEnd(target, preferred, duration, windows, now){
+ const lateRequest=Number.isInteger(preferred)&&preferred+duration>db.end ||
+  Number.isInteger(windows?.from)&&windows.from+duration>db.end;
+ const alreadyLate=target===iso(now)&&now.getHours()*60+now.getMinutes()+duration>db.end;
+ return lateRequest||alreadyLate?DAY_END:db.end;
+}
 function scheduleQueue(only=null, now=new Date()){
  const jobs=allLoose().filter(({x})=>!only||only.has(x.id)).sort((a,b)=>Number(!!b.x.intent?.fixed)-Number(!!a.x.intent?.fixed)||Number(b.x.intent?.start!=null)-Number(a.x.intent?.start!=null)||rankOf(b.x,date)-rankOf(a.x,date)||Number(!!b.x.due)-Number(!!a.x.due));
  let placed=0;
@@ -424,7 +430,8 @@ function scheduleQueue(only=null, now=new Date()){
   const requested=validDate(intent?.date)?intent.date:d==="inbox"?date:d;
   const target=requested<current&&!intent?.explicitDate&&!intent?.fixed?current:requested;
   const windows=intent?.windows??x.scheduleWindow??null;
-  const bounds=planningBounds(target,{windows},db.end,now);
+  const preferred=Number.isInteger(intent?.start)?intent.start:null, fixed=!!intent?.fixed&&preferred!=null;
+  const bounds=planningBounds(target,{windows},agendaEnd(target,preferred,x.duration,windows,now),now);
   if(intent?.invalidAvailability){issue(x,"a faixa de horário está invertida");continue;}
   if(target<current){issue(x,"a data ou o compromisso informado já passou");continue;}
   if(!bounds){issue(x,"não sobrou horário nessa faixa");continue;}
@@ -437,7 +444,6 @@ function scheduleQueue(only=null, now=new Date()){
    if(/\bantes\s+d[aeo]/i.test(intent.raw??""))bounds.until=Math.min(bounds.until,anchor.start);
    else bounds.from=Math.max(bounds.from,anchor.start+anchor.duration);
   }
-  const preferred=Number.isInteger(intent?.start)?intent.start:null, fixed=!!intent?.fixed&&preferred!=null;
   const occupied=[...existing,...bounds.blocked];
   const fits=(n,items)=>Number.isInteger(n)&&n>=bounds.from&&n+x.duration<=bounds.until&&!items.some(y=>overlaps(y,{start:n,duration:x.duration}));
   let start=preferred;
@@ -453,11 +459,11 @@ function scheduleQueue(only=null, now=new Date()){
   if(fixed){
    const parallelConflict=existing.some(t=>overlaps(t,scheduled)&&existing.some(other=>other.id!==t.id&&(t.manualSlot||other.manualSlot)&&overlaps(t,other)));
    if(parallelConflict){issue(x,"esse horário já tem tarefas em paralelo");continue;}
-   const candidate=[...existing,scheduled];const res=resolve(candidate,scheduled,db.end);
+   const candidate=[...existing,scheduled];const res=resolve(candidate,scheduled,bounds.until);
    if(res.error){issue(x,"já existe outro compromisso fixo nesse horário");continue;}
    for(const m of res.moves){
     const t=existing.find(a=>a.id===m.id);if(!t)continue;
-    const limits=planningBounds(target,{windows:t.scheduleWindow},db.end,now);
+    const limits=planningBounds(target,{windows:t.scheduleWindow},agendaEnd(target,t.start,t.duration,t.scheduleWindow,now),now);
     t.start=limits?space([...candidate.filter(a=>a.id!==m.id),...limits.blocked],t.duration,Math.max(limits.from,start+scheduled.duration),limits.until):null;
     moves.push({...m,after:t.start,date:target});
    }
