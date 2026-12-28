@@ -50,3 +50,9 @@
 @media(max-width:700px){.bs-open-scene{width:84%}.bs-spread-track{min-height:370px;perspective:900px}.bs-spread-track>.bs-spread{min-height:370px}.bs-studio[data-mode=edit] .bs-open-scene{width:91%}.bs-studio[data-mode=edit] .bs-spread-track{min-height:380px}.bs-spread-track>.bs-spread-preview{box-shadow:0 5px 9px #10172845}}
 .bs-spread-track>.bs-spread-preview .bs-book-board{opacity:0}
 .bs-spread-track>.bs-spread-preview{background:#f9f4e7}
+.bs-spread-track[data-crumpling=true] .bs-book-base{z-index:19}
+.bs-crumple-mesh,.bs-crumple-ball{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform-origin:center}
+.bs-crumple-mesh{animation:bs-fold-paper .49s cubic-bezier(.25,.72,.24,1) both}
+.bs-crumple-ball{animation:bs-discard-ball .98s cubic-bezier(.25,.72,.24,1) both}
+@keyframes bs-fold-paper{0%{opacity:1;transform:scale(1) rotate(0)}55%{opacity:1;transform:scale(.93,.80) rotate(-4deg)}78%{opacity:1;transform:scale(.9,.86) rotate(-6deg)}100%{opacity:0;transform:scale(.85,.70) rotate(-7deg)}}
+@keyframes bs-discard-ball{0%,32%{opacity:0;transform:scale(1.25) rotate(-7deg)}43%{opacity:1;transform:scale(1.16) rotate(-7deg)}65%{opacity:1;transform:scale(.92) rotate(10deg)}82%{opacity:1;transform:scale(.65) rotate(20deg) translateY(7px)}100%{opacity:0;transform:scale(.08) rotate(35deg) translateY(35px)}}
