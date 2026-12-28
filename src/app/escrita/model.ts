@@ -1,7 +1,7 @@
 import type {ImageAppearance,ResponsivePlacement} from './image-model';
 export type GratitudeDay = { date: string; items: string[] };
 export type WritingEntry = { id: string; date: string; text: string };
-export type WritingBook = { id: string; name: string; subtitle: string; tone: string; entries: WritingEntry[] };
+export type WritingBook = { id: string; name: string; subtitle: string; tone: string; entries: WritingEntry[]; dated?:boolean };
 export type VisionCard = { id: string; image: string; title: string; meaning: string; source?: string; appearance?:ImageAppearance; placement?:ResponsivePlacement };
 export type Energy = Record<string, number>;
 export type ResetSession = { date: string; minutes: number; kind: 'breathing' | 'walk' };
