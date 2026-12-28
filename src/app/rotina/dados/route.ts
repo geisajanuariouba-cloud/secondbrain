@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { wakeTemplateFor } from "@/lib/wake-routine-template";
 
 export const dynamic = "force-dynamic";
 const KEY = "rotina-pessoal-plano-v1";
@@ -15,13 +16,22 @@ function validInboxItem(x: unknown) {
   return dateKey(a.date) && (a.start === null || Number.isInteger(a.start) && Number(a.start) >= 0 && Number(a.start) < 1440) &&
     typeof a.fixed === "boolean" && typeof a.ambiguous === "boolean";
 }
+function validWakeRoutine(v: unknown) {
+  if (v === undefined) return true;
+  if (!record(v) || v.version !== 1 || typeof v.appliedAt !== "string" ||
+    v.appliedAt.length > 35 || !Number.isFinite(Date.parse(v.appliedAt))) return false;
+  const counts = [v.createdCount,v.scheduledCount,v.unscheduledCount,v.existingCount];
+  return counts.every(n=>Number.isInteger(n)&&Number(n)>=0&&Number(n)<=10) &&
+    Number(v.scheduledCount)+Number(v.unscheduledCount)===Number(v.createdCount) &&
+    Number(v.createdCount)+Number(v.existingCount)===10;
+}
 function validState(s: unknown) {
   if (!record(s) || !Number.isInteger(s.end) || Number(s.end)<540 || Number(s.end)>1439 ||
     !Number.isInteger(s.dur) || Number(s.dur)<5 || Number(s.dur)>180 || !record(s.days)) return false;
   if (s.inbox !== undefined && (!Array.isArray(s.inbox) || s.inbox.length > 200 || !s.inbox.every(validInboxItem))) return false;
   if (s.sound !== undefined && typeof s.sound !== "boolean") return false;
   return Object.entries(s.days).every(([key,value]) => /^\d{4}-\d{2}-\d{2}$/.test(key) &&
-    record(value) && Array.isArray(value.items) && Array.isArray(value.questions) &&
+    record(value) && Array.isArray(value.items) && Array.isArray(value.questions) && validWakeRoutine(value.wakeRoutine) &&
     value.items.every(x=>record(x) && typeof x.id==="string" && typeof x.title==="string" &&
       typeof x.area==="string" && Number.isInteger(x.duration) && Number(x.duration)>0 &&
       (x.start===null || Number.isInteger(x.start) && Number(x.start)>=0 && Number(x.start)+Number(x.duration)<=1440)) &&
@@ -34,7 +44,7 @@ export async function GET() {
   if(!user) return reply({error:"Sessão necessária"},401);
   const {data,error}=await supabase.from("user_data").select("value,updated_at").eq("user_id",user.id).eq("key",KEY).maybeSingle();
   if(error) return reply({error:"Não consegui abrir o plano"},503);
-  return reply({state:data?.value??null,revision:data?.updated_at??null});
+  return reply({state:data?.value??null,revision:data?.updated_at??null,wakeRoutineTemplate:wakeTemplateFor(user.id,process.env.SECOND_BRAIN_WAKE_ROUTINE)});
 }
 
 export async function POST(req: NextRequest) {
