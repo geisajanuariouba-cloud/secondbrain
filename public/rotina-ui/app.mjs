@@ -1,20 +1,22 @@
 import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=17";
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds} from "./model.mjs?v=14";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
-const $=x=>document.getElementById(x), today=iso(new Date());
+import {applyWakeRoutine,validateWakeTemplate} from "./wake-routine.mjs?v=1";
+const $=x=>document.getElementById(x);
+let today=iso(new Date());
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let date=today, question=null, undo=null, rec=null, killed=false, liveSpeech="", drag=null, view="day", mini=date.slice(0,7);
 const uid=()=>globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2);
 const DAY_END=24*60;
 const empty=()=>({end:1320,dur:30,days:{}});
-let db=empty(), revision=null, ready=false, pending=null, saving=false, errored=false;
+let db=empty(), revision=null, ready=false, pending=null, saving=false, errored=false, wakePending=null, wakeTemplate=null;
 const status=(message)=>{const n=$("syncState");n.textContent=message;n.classList.toggle("sr-local",!/^Não|^Sem conexão|^O plano mudou/.test(message));};
 async function loadState(){
  try{
   const response=await fetch("/rotina/dados",{cache:"no-store",credentials:"same-origin"});
   if(!response.ok)throw Error("read");
   const data=await response.json();
-  db=data.state??empty(); revision=data.revision??null; ready=true; render();
+  db=data.state??empty(); revision=data.revision??null; wakeTemplate=validateWakeTemplate(data.wakeRoutineTemplate)?data.wakeRoutineTemplate:null;ready=true; render();
   status("Plano pessoal · Second Brain");
  }catch{status("Não consegui abrir seu plano. Recarregue antes de fazer alterações.");}
 }
@@ -22,18 +24,25 @@ async function sync(){
  if(saving||!ready||errored||!pending)return;
  saving=true;
  const next=pending;pending=null;status("Salvando…");
+ const currentWake=wakePending&&next.days[wakePending.date]?.wakeRoutine?.appliedAt===wakePending.appliedAt?wakePending:null;
  try{
   const response=await fetch("/rotina/dados",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision,state:next})});
   if(!response.ok){
    if(response.status===409){errored=true;status("O plano mudou em outro dispositivo. Suas últimas mudanças nesta tela não foram salvas; recarregue para ver a versão atual.");}
    else {status("Não consegui salvar agora. Suas alterações continuam aqui. Use Tentar salvar de novo.");}
    pending??=next;
+   if(currentWake)toast(response.status===409?"Rotina não salva. Recarregue para conferir.":"Rotina ainda não salva. Tente salvar de novo.");
   }else{
    const data=await response.json();revision=data.revision;status("Salvo no Second Brain");
+   if(currentWake&&wakePending?.appliedAt===currentWake.appliedAt){
+    wakePending=null;updateWakeButton();
+    toast(currentWake.created===0?"Sua rotina de hoje já estava na agenda.":currentWake.unscheduled?`Rotina salva: ${currentWake.scheduled} com horário e ${currentWake.unscheduled} sem horário.`:`Rotina salva: ${currentWake.created} tarefas adicionadas.`);
+    cue("drop");
+   }
    if(pending)queueMicrotask(sync);
   }
- }catch{pending??=next;status("Sem conexão para salvar. Use Tentar salvar de novo.");}
- finally{saving=false;retry.hidden=!pending||errored;}
+ }catch{pending??=next;status("Sem conexão para salvar. Use Tentar salvar de novo.");if(currentWake)toast("Rotina não salva. Confira a conexão e tente de novo.");}
+ finally{saving=false;retry.hidden=!pending||errored;updateWakeButton();}
 }
 const retry=document.createElement("button");
 retry.className="quiet retry-sync";retry.type="button";retry.textContent="Tentar salvar de novo";retry.hidden=true;retry.onclick=()=>sync();
@@ -365,6 +374,7 @@ function render(){
  $("timeline").innerHTML=view==="week"?weekHtml():view==="month"?monthHtml():dayHtml(listed)||'<p class="hint">Nenhum bloco com horário.</p>';
  const backlog=allLoose(true), pendingCount=backlog.filter(({x})=>!x.done).length;
  $("organizeBtn").disabled=!ready;
+ updateWakeButton();
  $("queueCount").textContent=pendingCount||"";
  $("backlogCount").textContent=backlog.length;
  $("loose").innerHTML=backlog.map(({x,d})=>row(x,true,d)).join("")||'<p class="hint">Nenhuma tarefa sem horário.</p>';
@@ -881,7 +891,29 @@ $("railToggle").onclick=()=>{
  if(!trayExit){finish();return;}
  const own=trayExit;own.finished.then(()=>{if(trayExit!==own)return;trayExit=null;finish();own.cancel();}).catch(()=>{});
 };
+
+function updateWakeButton(){
+ const btn=$("wakeBtn");if(!btn)return;
+ btn.disabled=!ready||errored||!!wakePending||!wakeTemplate;
+ btn.setAttribute("aria-busy",String(!!wakePending));
+ btn.title=!wakeTemplate?"Rotina padrão indisponível":db.days?.[iso(new Date())]?.wakeRoutine?"Rotina de hoje já criada":"Adicionar a rotina de hoje";
+}
+function wakeUp(){
+ if(!ready||errored||wakePending||!wakeTemplate)return;
+ const now=new Date(),result=applyWakeRoutine(db,wakeTemplate,now);
+ today=result.date;view="day";
+ if(result.alreadyApplied){changeDay(today);toast("A rotina de hoje já foi criada.");cue("click");return;}
+ db=result.state;wakePending=result;
+ changeDay(today);
+ if(result.unscheduled){
+  $("taskTray").classList.remove("minimized");$("taskTray").parentElement.classList.remove("tray-folded");
+  $("trayContent").hidden=false;setRailLabel(false);
+ }
+ updateWakeButton();toast("Organizando e salvando sua rotina…");cue("click");save();
+}
+
 $("organizeBtn").onclick=organizeDay;
+$("wakeBtn").onclick=wakeUp;
 const openCapture=()=>{if(!ready||errored)return;$("recStatus").textContent="";$("capture").showModal();cue("click");};
 $("voiceBtn").onclick=openCapture;
 $("addBtn").onclick=()=>{
