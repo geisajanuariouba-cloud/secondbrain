@@ -533,3 +533,10 @@ dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
 .routine-context-menu button[data-task-action="delete"]:hover,.routine-context-menu button[data-task-action="delete"]:focus-visible{background:#fff0f1}
 .routine-context-menu button:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){.routine-context-menu button:active{transform:none}}
+
+/* Acordei sits directly beneath Organizar meu dia, also on narrow screens. */
+.calendar-rail .organize-day,.calendar-rail .wake-routine{grid-column:1/-1}
+.wake-routine{width:100%;min-height:44px;margin:0 0 8px;border-radius:10px;color:var(--blue);gap:8px}
+.wake-routine svg{flex:none;color:#a85d1b}
+.wake-routine:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wake-routine[aria-busy=true]{cursor:wait;opacity:.7}
