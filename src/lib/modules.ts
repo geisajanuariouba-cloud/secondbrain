@@ -4,6 +4,7 @@ import {
   GraduationCap,
   Wallet,
   BookOpen,
+  NotebookPen,
   Dumbbell,
   Palette,
   ShoppingBag,
@@ -43,6 +44,7 @@ export const MODULES: ModuleDef[] = [
   { key: "alimentacao", label: "Alimentação", href: "/alimentacao", icon: Utensils, available: true, accent: "var(--c-green)" },
   { key: "agua", label: "Água", href: "/agua", icon: Droplets, available: true, accent: "var(--c-blue)" },
   { key: "selfcare", label: "Self Care", href: "/self-care", icon: Sparkles, available: true, accent: "var(--c-lilac)" },
+  { key: "escrita", label: "Escrita", href: "/escrita", icon: NotebookPen, available: true, accent: "var(--c-pink)" },
   { key: "academia", label: "Academia", href: "/academia", icon: Dumbbell, available: true, accent: "var(--c-rose)" },
   // ── PESSOAL ──
   { key: "livros", label: "Livros", href: "/livros", icon: BookOpen, available: true, accent: "var(--c-amber)", groupLabel: "PESSOAL" },
