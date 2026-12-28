@@ -1,5 +1,6 @@
+import type {ImageAppearance} from './image-model';
 import { shiftDay } from './model';
-export type ScrapItem = { id:string; kind:'photo'|'text'|'sticker'|'paper'; value:string; x:number; y:number; width:number; rotation:number; color?:string; font?:string };
+export type ScrapItem = { id:string; kind:'photo'|'text'|'sticker'|'paper'; value:string; x:number; y:number; width:number; rotation:number; color?:string; font?:string; appearance?:ImageAppearance };
 export type Stroke = { id:string; points:string; color:string; width:number };
 export type ScrapDay = { note:string; paper:'plain'|'lined'|'grid'|'dots'; items:ScrapItem[]; strokes:Stroke[]; mood?:number; writingMs?:number };
 export type ScrapData = Record<string, ScrapDay>;

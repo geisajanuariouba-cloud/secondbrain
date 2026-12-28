@@ -1,0 +1,4 @@
+U²-NetP (U²-Net: Going Deeper with Nested U-Structure for Salient Object Detection), Xuebin Qin et al., Pattern Recognition 2020.
+Source and Apache License 2.0: https://github.com/xuebinqin/U-2-Net
+ONNX conversion distributed by rembg: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+The image itself is processed in the user's browser, not uploaded to a background-removal service.
