@@ -5,6 +5,8 @@ export type PhotoPlacement={x:number;y:number;width:number;height:number;rotatio
 export type ResponsivePlacement={desktop?:PhotoPlacement;mobile?:PhotoPlacement};
 export const defaultAppearance:ImageAppearance={shape:'rectangle',borderColor:'#ffffff',borderWidth:0,backgroundColor:'#ffffff',transparent:false};
 export const clamp=(v:number,min:number,max:number)=>Math.min(max,Math.max(min,v));
+export function normalizeRotation(angle:number){if(!Number.isFinite(angle))return 0;return Math.round((((angle+180)%360+360)%360-180)*10)/10;}
+export function rotationFromPointer(base:number,from:number,to:number){return normalizeRotation(base+to-from);}
 export function constrainPlacement(p:PhotoPlacement):PhotoPlacement{const width=clamp(p.width,8,100),height=clamp(p.height,8,100);return {...p,width,height,x:clamp(p.x,-width*.65,100-width*.35),y:clamp(p.y,-height*.65,100-height*.35),rotation:clamp(p.rotation,-180,180)};}
 export function cropBounds(a:{x:number;y:number},b:{x:number;y:number},w:number,h:number){const x=clamp(Math.floor(Math.min(a.x,b.x)),0,w-1),y=clamp(Math.floor(Math.min(a.y,b.y)),0,h-1);return {x,y,width:clamp(Math.ceil(Math.abs(b.x-a.x)),1,w-x),height:clamp(Math.ceil(Math.abs(b.y-a.y)),1,h-y)};}
 // Flood only connected pixels near a sampled background colour; preserves enclosed subjects.
