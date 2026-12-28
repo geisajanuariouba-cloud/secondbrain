@@ -3,7 +3,7 @@ import { shiftDay, weekDays, DEFAULT_BOOKS, type VisionCard, type GratitudeDay, 
 // Fictional examples only. No personal records or values are written into demo data.
 export const DEMO_DATE = '2027-01-22';
 export const DEMO_YEAR = 2027;
-const photo=(id:string,title:string,meaning:string,hash:string,pin:string):VisionCard=>({id,title,meaning,image:`https://i.pinimg.com/236x/${hash.slice(0,2)}/${hash.slice(2,4)}/${hash.slice(4,6)}/${hash}.jpg`,source:`https://br.pinterest.com/pin/${pin}/`});
+const photo=(id:string,title:string,meaning:string,hash:string,pin:string):VisionCard=>({id,title,meaning,image:`https://i.pinimg.com/736x/${hash.slice(0,2)}/${hash.slice(2,4)}/${hash.slice(4,6)}/${hash}.jpg`,source:`https://br.pinterest.com/pin/${pin}/`});
 export const DEMO_VISION:VisionCard[] = [
   photo('demo-study','Constância nos estudos','Quero construir uma rotina de estudos sólida, aprender de verdade e comemorar a evolução a cada semana. Minha ação concreta: estudar com atenção, revisar o que aprendi e respeitar minhas pausas.','42685e193612cc78c838b1e99ae605a6','636063147406972850'),
   photo('demo-business','Negócios em crescimento','Quero desenvolver projetos com consistência e qualidade, tomar decisões orientadas por dados e construir resultados sustentáveis. Minha ação concreta: priorizar o que traz valor e revisar o progresso semanalmente.','6a4f9583b91526828de74c042a41a4a3','1022739396646643302'),
