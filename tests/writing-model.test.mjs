@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writingStats, datesFrom, appendGratitude, moveCard, shiftDay, weekDays } from '../src/app/escrita/model.ts';
+test('streak counts distinct days and preserves previous day until today is written',()=>{const s=writingStats(['2026-12-26','2026-12-27','2026-12-27'],'2026-12-28');assert.equal(s.streak,2);assert.equal(s.best,2);assert.equal(s.total,3);assert.equal(s.month,3)});
+test('gaps and future dates do not inflate streak',()=>{const s=writingStats(['2026-12-01','2026-12-02','2026-12-28','2027-01-01'],'2026-12-28');assert.equal(s.streak,1);assert.equal(s.best,2);assert.equal(s.total,3)});
+test('old gratitude retained precisely; append same-date entry without mutation',()=>{const old=[{date:'2026-12-28',items:['original']},{date:'2026-12-27',items:['older']}];const result=appendGratitude(old,'2026-12-28',' new ');assert.deepEqual(result,[{date:'2026-12-28',items:['original','new']},{date:'2026-12-27',items:['older']}]);assert.equal(old[0].items.length,1)});
+test('gratitude new date does not overwrite prior history',()=>{const old=[{date:'2026-12-27',items:['old']}];assert.deepEqual(appendGratitude(old,'2026-12-28','today'),[{date:'2026-12-28',items:['today']},...old]);assert.equal(appendGratitude(old,'2026-12-28','  '),old)});
+test('actual nonblank entries, not created books, count for writing',()=>{assert.deepEqual(datesFrom([{date:'2026-12-27',items:['','a']}],[{id:'b',name:'b',subtitle:'',tone:'lilac',entries:[{id:'1',date:'2026-12-28',text:'writing'}]}]),['2026-12-27','2026-12-28'])});
+test('year boundary and Monday to Sunday',()=>{assert.equal(shiftDay('2026-12-31',1),'2027-01-01');assert.deepEqual(weekDays('2026-12-30'),['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'])});
+test('collage ordering is non-destructive and accepts boundaries',()=>{const a=['x','y','z'];assert.deepEqual(moveCard(a,0,2),['y','z','x']);assert.deepEqual(a,['x','y','z']);assert.equal(moveCard(a,0,-1),a)});
