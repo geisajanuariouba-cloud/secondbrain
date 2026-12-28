@@ -1,0 +1,20 @@
+import { shiftDay, weekDays, DEFAULT_BOOKS, type VisionCard, type GratitudeDay, type WritingBook, type Energy, type ResetSession } from './model';
+
+// Fictional examples only. No personal records or values are written into demo data.
+export const DEMO_DATE = '2027-01-22';
+export const DEMO_YEAR = 2027;
+const photo=(id:string,title:string,meaning:string,hash:string,pin:string):VisionCard=>({id,title,meaning,image:`https://i.pinimg.com/236x/${hash.slice(0,2)}/${hash.slice(2,4)}/${hash.slice(4,6)}/${hash}.jpg`,source:`https://br.pinterest.com/pin/${pin}/`});
+export const DEMO_VISION:VisionCard[] = [
+  photo('demo-study','Constância nos estudos','Quero construir uma rotina de estudos sólida, aprender de verdade e comemorar a evolução a cada semana. Minha ação concreta: estudar com atenção, revisar o que aprendi e respeitar minhas pausas.','42685e193612cc78c838b1e99ae605a6','636063147406972850'),
+  photo('demo-business','Negócios em crescimento','Quero desenvolver projetos com consistência e qualidade, tomar decisões orientadas por dados e construir resultados sustentáveis. Minha ação concreta: priorizar o que traz valor e revisar o progresso semanalmente.','6a4f9583b91526828de74c042a41a4a3','1022739396646643302'),
+  photo('demo-travel','Liberdade e novas experiências','Quero conhecer novos lugares, sair da rotina e aproveitar as experiências sem pressa. Minha ação concreta: planejar destinos, pesquisar custos e guardar dinheiro com antecedência.','89f66ce72f943776a00bbfd1c10422f3','1109152214503963166'),
+  photo('demo-health','Força e disposição','Quero ter mais energia, cuidar da saúde e praticar atividade física com prazer, respeitando meu ritmo. Minha ação concreta: manter uma rotina equilibrada de movimento, descanso e alimentação.','a864c5e3f930399068a76e6a4b3c6f80','67694800644846639'),
+  photo('demo-faith','Fé e equilíbrio','Quero reservar momentos de silêncio, oração e reflexão para lembrar o que realmente importa. Minha ação concreta: começar ou terminar o dia com alguns minutos de gratidão.','8871e3c7ffa1ef3c8a905d6da301c8d8','907264287482528718'),
+  photo('demo-space','Meu cantinho de paz','Quero um espaço organizado e acolhedor para ler, escrever, estudar e criar. Minha ação concreta: organizar o ambiente por etapas e manter apenas o que faz sentido para mim.','870cde8ded701654f7d19434903496ee','1108659633317298865'),
+];
+const examples=[['Pelo tempo que consegui reservar para mim.','Por ter aprendido algo novo hoje.'],['Por uma conversa que me fez bem.'],['Por conseguir recomeçar com calma.','Pelo descanso que respeitei.'],['Pela oportunidade de fazer mais um pequeno progresso.'],['Por estar construindo uma rotina com mais intenção.','Pelo café da manhã tranquilo.']];
+export function createDemoData(){const gratitude:GratitudeDay[]=Array.from({length:23},(_,i)=>({date:shiftDay(DEMO_DATE,-i),items:[...examples[i%examples.length]]}));const books:WritingBook[]=DEFAULT_BOOKS.map((book,i)=>({...book,entries:Array.from({length:[6,4,5][i]},(_,j)=>({id:`demo-${book.id}-${j}`,date:shiftDay(DEMO_DATE,-(j*2+i)),text:[
+'Aos poucos, estou percebendo que os pequenos passos são o que transformam um dia. Reservei um momento para refletir sobre as coisas que fiz bem e sobre o que posso fazer diferente amanhã.\n\nQuero aprender a valorizar a constância, não apenas o resultado.',
+'Imagino um ano cheio de aprendizados e experiências significativas. Quero escolher passos que me aproximem, pouco a pouco, do futuro que estou construindo.\n\nO próximo passo é anotar uma meta concreta e planejar como começar.',
+'Ideia: separar um momento da semana para revisar projetos, registrar aprendizados e escolher a prioridade seguinte.\n\nExperimentar por alguns dias antes de decidir se funciona.'
+][i]}))}));const energy:Energy={};weekDays(DEMO_DATE).forEach((d,i)=>{if(d<=DEMO_DATE)energy[d]=[2,3,2,5,4,2,3][i]});const sessions:ResetSession[]=[{date:shiftDay(DEMO_DATE,-4),kind:'walk',minutes:10},{date:shiftDay(DEMO_DATE,-3),kind:'breathing',minutes:5},{date:shiftDay(DEMO_DATE,-1),kind:'walk',minutes:10},{date:DEMO_DATE,kind:'breathing',minutes:5}];return {gratitude,books,energy,sessions};}
