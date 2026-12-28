@@ -56,3 +56,59 @@
 .bs-crumple-ball{animation:bs-discard-ball .98s cubic-bezier(.25,.72,.24,1) both}
 @keyframes bs-fold-paper{0%{opacity:1;transform:scale(1) rotate(0)}55%{opacity:1;transform:scale(.93,.80) rotate(-4deg)}78%{opacity:1;transform:scale(.9,.86) rotate(-6deg)}100%{opacity:0;transform:scale(.85,.70) rotate(-7deg)}}
 @keyframes bs-discard-ball{0%,32%{opacity:0;transform:scale(1.25) rotate(-7deg)}43%{opacity:1;transform:scale(1.16) rotate(-7deg)}65%{opacity:1;transform:scale(.92) rotate(10deg)}82%{opacity:1;transform:scale(.65) rotate(20deg) translateY(7px)}100%{opacity:0;transform:scale(.08) rotate(35deg) translateY(35px)}}
+
+/* Persistent volume: exactly one rotating world, two sides of the same object.
+   All siblings hold the same centre. The stage perspective never changes. */
+.bs-scene{perspective:1150px;perspective-origin:50% 43%;position:relative;isolation:auto;overflow:visible;min-height:490px}
+.bs-book-world{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.bs-book-face{position:absolute;inset:0;display:grid;place-items:center;backface-visibility:hidden;transform-style:preserve-3d}
+.bs-book-front-face{transform:translateZ(5px)}
+.bs-book-open-face{transform:rotateY(180deg) translateZ(5px)!important;touch-action:pan-y}
+.bs-book-front-face .bs-studio-cover{position:relative;left:auto;top:auto;margin:0;width:min(370px,41%);height:435px;transform-origin:center;filter:none;box-shadow:15px 20px 24px #10192e72;transform-style:preserve-3d}
+.bs-book-front-face .bs-cover-pages{height:100%;transform:translateZ(-8px)}
+.bs-book-front-face .bs-cover-front{transform:translateZ(5px)}
+.bs-book-front-face .bs-cover-inside{display:none}
+.bs-book-front-face .bs-studio-cover:before{content:'';position:absolute;top:1%;left:1%;width:12px;height:98%;background:var(--book-dark);transform:rotateY(90deg) translateZ(-5px);transform-origin:left center;border-radius:4px}
+.bs-open-scene{width:min(740px,55%);max-width:100%;perspective:none;transform-style:preserve-3d;isolation:auto;position:relative}
+.bs-spread-track{perspective:none;transform-style:preserve-3d;isolation:auto;min-height:365px;z-index:auto}
+.bs-spread-track>.bs-spread{min-height:365px;transform-style:flat;isolation:auto;will-change:transform;backface-visibility:hidden;border-radius:5px}
+.bs-spread-track>.bs-spread-current{box-shadow:0 20px 28px #10192d6e,0 2px 0 4px var(--book-dark)}
+.bs-spread-track>.bs-spread-preview{box-shadow:0 8px 12px #171d333f}
+.bs-spread-track[data-crumpling=true]>.bs-spread-current{animation:none;visibility:hidden}
+.bs-spread-track[data-crumpling=true] .bs-book-base{opacity:1;z-index:auto;transform:translateZ(5px);background:linear-gradient(90deg,var(--book) 49%,var(--book-dark) 50%,var(--book) 51%);border-radius:8px;box-shadow:0 18px 24px #121a2f77}
+.bs-crumple-overlay{position:absolute;left:50%;top:50%;width:min(740px,55%);height:365px;transform:translate(-50%,-50%) translateZ(120px);z-index:100;pointer-events:none}
+.bs-crumple-physical{display:block;width:100%;height:100%;pointer-events:none}
+.bs-studio[data-mode=edit] .bs-scene{min-height:490px}
+.bs-studio[data-mode=edit] .bs-open-scene{width:min(980px,89%)}
+.bs-studio[data-mode=edit] .bs-spread-track{min-height:450px}
+.bs-studio[data-mode=edit] .bs-spread-track>.bs-spread{min-height:450px}
+.bs-studio{background:#263449;transition:background .76s ease}
+.bs-studio[data-mode=cover]{background:#3d516d}
+@media(max-width:700px){
+ .bs-scene{min-height:370px;perspective:850px}
+ .bs-book-front-face .bs-studio-cover{width:58%;height:315px}
+ .bs-open-scene,.bs-crumple-overlay{width:74%}
+ .bs-spread-track,.bs-spread-track>.bs-spread{min-height:222px}
+ .bs-crumple-overlay{height:222px}
+ .bs-studio[data-mode=edit] .bs-scene{min-height:430px}
+ .bs-studio[data-mode=edit] .bs-open-scene{width:91%}
+ .bs-studio[data-mode=edit] .bs-spread-track,.bs-studio[data-mode=edit] .bs-spread-track>.bs-spread{min-height:400px}
+}
+@media(prefers-reduced-motion:reduce){.bs-studio{transition:none}}
+.bs-book-world[data-face=front] .bs-book-open-face,.bs-book-world[data-face=open] .bs-book-front-face{visibility:hidden}
+.bs-book-front-face .bs-studio-cover{transform-style:flat}
+.bs-book-open-face .bs-open-scene{touch-action:pan-y}
+.bs-spread-track[data-crumpling=true]>.bs-spread-preview{visibility:hidden}
+.bs-studio:not([data-mode=edit]) .bs-spread-track>.bs-spread{height:365px;min-height:365px}
+.bs-studio:not([data-mode=edit]) .bs-spread-track .bs-paper{min-height:365px}
+@media(max-width:700px){
+ .bs-studio:not([data-mode=edit]) .bs-spread-track>.bs-spread{height:222px;min-height:222px}
+ .bs-studio:not([data-mode=edit]) .bs-spread-track .bs-paper{min-height:222px;height:222px;padding:7px 5px;font-size:7px;overflow:hidden}
+ .bs-studio:not([data-mode=edit]) .bs-spread-track .bs-note,.bs-studio:not([data-mode=edit]) .bs-spread-track .bs-legacy{font-size:8px;line-height:1.22}
+ .bs-studio:not([data-mode=edit]) .bs-spread-track .bs-day-title{font-size:12px;margin:7px 0 4px}
+ .bs-studio:not([data-mode=edit]) .bs-spread-track .bs-day-title strong{font-size:25px}
+ .bs-studio:not([data-mode=edit]) .bs-spread-track .bs-day-title h2{font-size:12px}
+ .bs-studio:not([data-mode=edit]) .bs-spread-track .bs-day-title p{font-size:7px}
+ .bs-studio:not([data-mode=edit]) .bs-spread-track .bs-item{font-size:7px}
+ .bs-studio:not([data-mode=edit]) .bs-spread-track .bs-item-sticker{font-size:15px}
+}
