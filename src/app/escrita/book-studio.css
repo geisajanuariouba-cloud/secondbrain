@@ -28,3 +28,25 @@
 @media(prefers-reduced-motion:reduce){.bs-spread-track>.bs-spread,.bs-studio-cover{transition-duration:.01ms!important}}
 .bs-studio-head>.bs-head-actions{display:flex;flex-direction:row;align-items:center;gap:8px}.bs-studio-head>.bs-head-actions .bs-round{flex:0 0 auto}.bs-studio-head>button{flex:0 0 auto}.bs-studio-head>div:not(.bs-head-actions){position:absolute;left:50%;transform:translateX(-50%);max-width:56%;pointer-events:none}.bs-studio-head{min-height:44px;position:relative}.bs-studio-head>div:not(.bs-head-actions)>strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bs-trash-list>div{box-shadow:0 3px 9px #253d5610}
 @media(max-width:700px){.bs-studio-head>.bs-head-actions{gap:4px}.bs-studio-head>div:not(.bs-head-actions){max-width:47%}.bs-studio-head{min-height:38px}}
+
+/* One coherent object rotates to its edge, then opens; actual successive paper
+   spreads retain identity while moving through the same three-dimensional fan. */
+.bs-studio-cover{transform-origin:center center;filter:drop-shadow(20px 25px 14px #111a2b70)}
+.bs-open-scene{width:min(900px,76%);perspective:1500px;transform-origin:center center}
+.bs-spread-track{position:relative;display:grid;width:100%;min-height:435px;perspective:1500px;transform-style:preserve-3d;isolation:isolate}
+.bs-spread-track>.bs-spread{grid-area:1/1;position:relative;inset:auto;transform-origin:center;will-change:transform;width:100%;isolation:isolate;backface-visibility:hidden}
+.bs-spread-track>.bs-spread-preview{pointer-events:none;user-select:none;box-shadow:0 12px 24px #12192d45,0 0 0 1px #dbceb760}
+.bs-spread-track>.bs-spread-current{pointer-events:auto;box-shadow:0 20px 30px #10172866,0 2px 0 4px var(--book-dark)}
+.bs-book-base{position:absolute;inset:0;z-index:0;background:var(--book);border-radius:12px;box-shadow:0 18px 30px #131b31a0;opacity:0}
+.bs-spread-track[data-crumpling=true] .bs-book-base{opacity:1}
+.bs-spread-track[data-crumpling=true]>.bs-spread-current{animation:bs-paper-lift .13s ease-in forwards;pointer-events:none!important}
+@keyframes bs-paper-lift{0%{opacity:1;filter:none}70%{opacity:1;filter:brightness(1.08)}100%{opacity:0;filter:brightness(1.12)}}
+.bs-crumple-motion{position:absolute;inset:0;z-index:45;pointer-events:none;filter:drop-shadow(6px 14px 10px #10152878);transform-origin:center}
+.bs-crumple-mesh{display:block;width:100%;height:100%;overflow:visible}
+.bs-studio[data-crumpling=true] .bs-datebar,.bs-studio[data-crumpling=true] .bs-undated-nav,.bs-studio[data-crumpling=true] .bs-bottom,.bs-studio[data-crumpling=true] .bs-studio-head,.bs-studio[data-crumpling=true] .bs-toolbox{pointer-events:none}
+.bs-studio[data-mode=edit] .bs-open-scene{width:min(980px,89%)}
+.bs-studio[data-mode=edit] .bs-spread-preview{visibility:hidden}
+.bs-spread-track>.bs-spread .bs-left,.bs-spread-track>.bs-spread .bs-right{backface-visibility:hidden}
+@media(max-width:700px){.bs-open-scene{width:84%}.bs-spread-track{min-height:370px;perspective:900px}.bs-spread-track>.bs-spread{min-height:370px}.bs-studio[data-mode=edit] .bs-open-scene{width:91%}.bs-studio[data-mode=edit] .bs-spread-track{min-height:380px}.bs-spread-track>.bs-spread-preview{box-shadow:0 5px 9px #10172845}}
+.bs-spread-track>.bs-spread-preview .bs-book-board{opacity:0}
+.bs-spread-track>.bs-spread-preview{background:#f9f4e7}
