@@ -1,5 +1,5 @@
 import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=17";
-import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds} from "./model.mjs?v=14";
+import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds,relocateOverdue,relocationMatches,relocationToast} from "./model.mjs?v=15";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
 import {applyWakeRoutine,validateWakeTemplate} from "./wake-routine.mjs?v=1";
 const $=x=>document.getElementById(x);
@@ -9,7 +9,7 @@ let date=today, question=null, undo=null, rec=null, killed=false, liveSpeech="",
 const uid=()=>globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2);
 const DAY_END=24*60;
 const empty=()=>({end:1320,dur:30,days:{}});
-let db=empty(), revision=null, ready=false, pending=null, saving=false, errored=false, wakePending=null, wakeTemplate=null;
+let db=empty(), revision=null, ready=false, pending=null, saving=false, errored=false, wakePending=null, wakeTemplate=null, relocationPending=null;
 const status=(message)=>{const n=$("syncState");n.textContent=message;n.classList.toggle("sr-local",!/^Não|^Sem conexão|^O plano mudou/.test(message));};
 async function loadState(){
  try{
@@ -22,9 +22,10 @@ async function loadState(){
 }
 async function sync(){
  if(saving||!ready||errored||!pending)return;
- saving=true;
+ saving=true;updateRelocationButton();
  const next=pending;pending=null;status("Salvando…");
  const currentWake=wakePending&&next.days[wakePending.date]?.wakeRoutine?.appliedAt===wakePending.appliedAt?wakePending:null;
+ const currentRelocation=relocationPending;
  try{
   const response=await fetch("/rotina/dados",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision,state:next})});
   if(!response.ok){
@@ -32,17 +33,24 @@ async function sync(){
    else {status("Não consegui salvar agora. Suas alterações continuam aqui. Use Tentar salvar de novo.");}
    pending??=next;
    if(currentWake)toast(response.status===409?"Rotina não salva. Recarregue para conferir.":"Rotina ainda não salva. Tente salvar de novo.");
+   if(currentRelocation)toast(response.status===409?"Realocação não salva. Recarregue para conferir.":"Realocação ainda não salva. Tente salvar de novo.");
   }else{
-   const data=await response.json();revision=data.revision;status("Salvo no Second Brain");
+   const data=await response.json();if(typeof data.revision!=="string"||!Number.isFinite(Date.parse(data.revision)))throw Error("invalid revision");
+   revision=data.revision;status("Salvo no Second Brain");
    if(currentWake&&wakePending?.appliedAt===currentWake.appliedAt){
     wakePending=null;updateWakeButton();
     toast(currentWake.created===0?"Sua rotina de hoje já estava na agenda.":currentWake.unscheduled?`Rotina salva: ${currentWake.scheduled} com horário e ${currentWake.unscheduled} sem horário.`:`Rotina salva: ${currentWake.created} tarefas adicionadas.`);
     cue("drop");
    }
+   if(currentRelocation&&relocationPending===currentRelocation){
+    relocationPending=null;
+    if(relocationMatches(next,currentRelocation)){toast(relocationToast(currentRelocation.count));cue("drop");}
+    else toast("Plano salvo, mas não foi possível confirmar a realocação original.");
+   }
    if(pending)queueMicrotask(sync);
   }
- }catch{pending??=next;status("Sem conexão para salvar. Use Tentar salvar de novo.");if(currentWake)toast("Rotina não salva. Confira a conexão e tente de novo.");}
- finally{saving=false;retry.hidden=!pending||errored;updateWakeButton();}
+ }catch{pending??=next;status("Sem conexão para salvar. Use Tentar salvar de novo.");if(currentWake)toast("Rotina não salva. Confira a conexão e tente de novo.");if(currentRelocation)toast("Realocação não salva. Confira a conexão e tente de novo.");}
+ finally{saving=false;retry.hidden=!pending||errored;updateWakeButton();updateRelocationButton();}
 }
 const retry=document.createElement("button");
 retry.className="quiet retry-sync";retry.type="button";retry.textContent="Tentar salvar de novo";retry.hidden=true;retry.onclick=()=>sync();
@@ -374,7 +382,7 @@ function render(){
  $("timeline").innerHTML=view==="week"?weekHtml():view==="month"?monthHtml():dayHtml(listed)||'<p class="hint">Nenhum bloco com horário.</p>';
  const backlog=allLoose(true), pendingCount=backlog.filter(({x})=>!x.done).length;
  $("organizeBtn").disabled=!ready;
- updateWakeButton();
+ updateWakeButton();updateRelocationButton();
  $("queueCount").textContent=pendingCount||"";
  $("backlogCount").textContent=backlog.length;
  $("loose").innerHTML=backlog.map(({x,d})=>row(x,true,d)).join("")||'<p class="hint">Nenhuma tarefa sem horário.</p>';
@@ -912,7 +920,26 @@ function wakeUp(){
  updateWakeButton();toast("Organizando e salvando sua rotina…");cue("click");save();
 }
 
+function updateRelocationButton(){
+ const btn=$("relocateOverdueBtn");if(!btn)return;
+ btn.disabled=!ready||errored||saving||!!pending||!!relocationPending;
+ btn.setAttribute("aria-busy",String(!!relocationPending));
+ btn.title="Antes de "+date.split("-").reverse().join("/")+"; não inclui o dia selecionado";
+}
+function relocatePastTasks(){
+ if(!ready||errored||saving||pending||relocationPending)return;
+ const result=relocateOverdue(db,date);
+ if(!result.count){toast(relocationToast(0));cue("click");return;}
+ db=result.state;relocationPending=result;undo=null;
+ render();
+ $("taskTray").classList.remove("minimized");$("taskTray").parentElement.classList.remove("tray-folded");
+ $("trayContent").hidden=false;setRailLabel(false);
+ $("notice").classList.add("hidden");
+ updateRelocationButton();cue("click");save();
+}
+
 $("organizeBtn").onclick=organizeDay;
+$("relocateOverdueBtn").onclick=relocatePastTasks;
 $("wakeBtn").onclick=wakeUp;
 const openCapture=()=>{if(!ready||errored)return;$("recStatus").textContent="";$("capture").showModal();cue("click");};
 $("voiceBtn").onclick=openCapture;

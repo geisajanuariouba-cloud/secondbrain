@@ -112,3 +112,29 @@ export function planningBounds(target,intent,end,now=new Date()){
  const blocked=Array.isArray(intent?.windows?.unavailable)?intent.windows.unavailable.filter(a=>Number.isInteger(a?.start)&&Number.isInteger(a?.duration)&&a.duration>0):[];
  return from<until?{from,until,blocked}:null;
 }
+
+// Bulk unplacement follows the same semantics as returning one task to the tray.
+// Keep the original day and last scheduled slot instead of creating inbox copies.
+const validRoutineDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T12:00Z"))&&new Date(d+"T12:00Z").toISOString().slice(0,10)===d;
+export function relocateOverdue(state,selectedDate){
+ if(!validRoutineDate(selectedDate))throw new TypeError("Data selecionada inválida");
+ const days={...state.days},moved=[];
+ for(const [date,day] of Object.entries(state.days??{})){
+  if(!validRoutineDate(date)||date>=selectedDate||!Array.isArray(day?.items))continue;
+  let changed=false;
+  const items=day.items.map(item=>{
+   if(!item||item.done||!Number.isInteger(item.start)||item.start<0||item.start>=1440)return item;
+   const next={...item,start:null,fixed:false,lastSlot:{date,start:item.start}};
+   delete next.intent;delete next.manualSlot;
+   moved.push({id:item.id,date,start:item.start});changed=true;
+   return next;
+  });
+  if(changed)days[date]={...day,items};
+ }
+ return {state:moved.length?{...state,days}:state,moved,count:moved.length};
+}
+export function relocationMatches(state,result){
+ return result.moved.every(({id,date,start})=>(state.days?.[date]?.items??[]).some(item=>
+  item.id===id&&!item.done&&item.start===null&&item.fixed===false&&item.lastSlot?.date===date&&item.lastSlot.start===start));
+}
+export const relocationToast=count=>count===1?"1 tarefa foi realocada":count+" tarefas foram realocadas";
