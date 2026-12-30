@@ -540,3 +540,5 @@ dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
 .wake-routine svg{flex:none;color:#a85d1b}
 .wake-routine:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .wake-routine[aria-busy=true]{cursor:wait;opacity:.7}
+
+.relocate-overdue svg{color:var(--blue)}
