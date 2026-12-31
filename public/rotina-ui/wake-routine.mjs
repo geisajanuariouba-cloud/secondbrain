@@ -1,4 +1,4 @@
-import {iso,norm,space} from "./model.mjs?v=15";
+import {iso,norm} from "./model.mjs?v=15";
 
 // Only the authenticated server response supplies the owner's private template.
 export function validateWakeTemplate(value){
@@ -12,7 +12,7 @@ export function validateWakeTemplate(value){
  const all=[...value.morning,value.fixed,...value.evening];
  return all.every(valid)&&new Set(all.map(s=>s.key)).size===13;
 }
-const minuteNow=(now)=>Math.min(1440,now.getHours()*60+now.getMinutes()+Number(now.getSeconds()>0||now.getMilliseconds()>0));
+const minuteNow=(now)=>Math.min(1440,now.getHours()*60+now.getMinutes());
 const knownSlot=x=>Number.isInteger(x?.start)&&Number.isInteger(x?.duration)&&x.duration>0&&x.start>=0&&x.start+x.duration<=1440;
 const normalizedTitle=s=>norm(String(s??"")).replace(/[.!?]+$/,"").replace(/\s+/g," ");
 const scheduledId=(date,key)=>"wake-v1:"+date+":"+key; // Preserve previous generated IDs.
@@ -43,51 +43,22 @@ function matchExisting(items,otherItems,template,date){
  return matches;
 }
 
-// Latest available interval, never beyond the local calendar day.
-function latestSpace(items,duration,from,until){
- let cursor=until;
- for(const t of items.filter(knownSlot).sort((a,b)=>(b.start+b.duration)-(a.start+a.duration))){
-  if(t.start>=cursor)continue;
-  const end=t.start+t.duration;
-  if(cursor-duration>=end)return cursor-duration>=from?cursor-duration:null;
-  cursor=Math.min(cursor,t.start);
-  if(cursor<from+duration)return null;
- }
- return cursor-duration>=from?cursor-duration:null;
+// Deliberately overlap existing commitments, constrained only by calendar day.
+function morningPlan(specs,matches,from){
+ let cursor=from;
+ return specs.flatMap(spec=>{
+  const start=cursor+spec.duration<=1440?cursor:null;
+  cursor+=spec.duration;
+  return matches.has(spec.key)?[]:[{spec,start,fixed:false}];
+ });
 }
-// Work backwards from midnight. If a late click or existing commitment makes
-// a step impossible, keep it unscheduled, without altering existing tasks.
-function eveningPlan(items,specs,matches,from){
- const busy=items.filter(knownSlot).slice(),slots=[];
- const earliest=Math.max(from,18*60);
- let cursor=1440;
- for(const spec of specs.slice().reverse()){
-  if(matches.has(spec.key)){
-   const prior=matches.get(spec.key);if(knownSlot(prior))cursor=Math.min(cursor,prior.start);
-   continue;
-  }
-  const start=latestSpace(busy,spec.duration,earliest,cursor);
-  slots.unshift({spec,start,fixed:false});
-  if(start!==null){busy.push({start,duration:spec.duration});cursor=start;}
- }
- return slots;
-}
-function morningPlan(items,specs,matches,from,until){
- const busy=items.filter(knownSlot).slice(),slots=[];
- let cursor=from,blocked=false;
- for(let i=0;i<specs.length;i++){
-  const spec=specs[i];
-  if(matches.has(spec.key)){
-   const prior=matches.get(spec.key);if(knownSlot(prior))cursor=Math.max(cursor,prior.start+prior.duration);
-   continue;
-  }
-  const nextAnchor=specs.slice(i+1).map(s=>matches.get(s.key)).find(knownSlot);
-  const end=nextAnchor?Math.min(until,nextAnchor.start):until;
-  const start=blocked?null:space(busy,spec.duration,cursor,end);
-  slots.push({spec,start,fixed:false});
-  if(start!==null){busy.push({start,duration:spec.duration});cursor=start+spec.duration;}else blocked=true;
- }
- return slots;
+function eveningPlan(specs,matches){
+ let cursor=1440-specs.reduce((total,spec)=>total+spec.duration,0);
+ return specs.flatMap(spec=>{
+  const start=cursor;
+  cursor+=spec.duration;
+  return matches.has(spec.key)?[]:[{spec,start,fixed:false}];
+ });
 }
 export function applyWakeRoutine(state,template,now=new Date()){
  if(!validateWakeTemplate(template))throw Error("Rotina padrão indisponível");
@@ -101,25 +72,38 @@ export function applyWakeRoutine(state,template,now=new Date()){
  const otherItems=Object.entries(state.days??{}).filter(([d])=>d!==date).flatMap(([,v])=>v.items??[]).concat(state.inbox??[]);
  const matches=matchExisting(items,otherItems,template,date);
  const fixedSpec=template.fixed;
- const fixed=matches.has(fixedSpec.key)?[]:[{
-  spec:fixedSpec,start:from<=fixedSpec.start?space(items,fixedSpec.duration,fixedSpec.start,fixedSpec.start+fixedSpec.duration):null,fixed:true
- }];
- const fixedUnavailable=fixed.length>0&&fixed[0].start===null;
- const fixedReserved=fixed.filter(x=>x.start!==null).map(x=>({start:x.start,duration:x.spec.duration}));
- const night=eveningPlan([...items,...fixedReserved],template.evening,matches,from);
- const nightStarts=night.filter(x=>x.start!==null).map(x=>x.start).concat(template.evening.map(s=>matches.get(s.key)).filter(knownSlot).map(x=>x.start));
- const firstNight=nightStarts.length?Math.min(...nightStarts):Math.max(from,18*60);
- const reserved=[...items,...fixedReserved,...night.filter(x=>x.start!==null).map(x=>({start:x.start,duration:x.spec.duration}))];
- const morning=morningPlan(reserved,template.morning,matches,from,Math.min(1440,firstNight));
+ const fixed=matches.has(fixedSpec.key)?[]:[{spec:fixedSpec,start:fixedSpec.start,fixed:true}];
+ const night=eveningPlan(template.evening,matches);
+ const morning=morningPlan(template.morning,matches,from);
  const plans=[...morning,...fixed,...night];
  const newItems=plans.map(({spec,start,fixed})=>({
   id:scheduledId(date,spec.key),title:spec.title,area:areaFor(state,spec.area),start,duration:spec.duration,
   fixed:fixed&&start!==null,done:false,priority:"medium",type:"task",origin:"wake-routine-v1",
-  detail:start!==null?"":fixed?"O horário fixo já passou ou está ocupado. Esta etapa ficou sem horário.":"Sem horário livre para esta etapa da rotina de hoje."
+  detail:start!==null?"":"Esta etapa ultrapassaria a meia-noite. Ficou sem horário."
  }));
  const scheduled=placed(plans),unscheduled=plans.length-scheduled,appliedAt=now.toISOString(),existing=matches.size;
  const wakeRoutine={version:2,appliedAt,createdCount:newItems.length,scheduledCount:scheduled,unscheduledCount:unscheduled,existingCount:existing};
  return {state:{...state,days:{...state.days,[date]:{...original,items:[...items,...newItems],wakeRoutine}}},date,
   alreadyApplied:false,created:newItems.length,scheduled,unscheduled,existing,appliedAt,
-  fixedUnavailable,fixedTitle:fixedUnavailable?fixedSpec.title:null};
+  fixedUnavailable:false,fixedTitle:null};
+}
+
+
+// Remove unfinished tasks generated for this exact date, including moved tasks.
+// Preserve completed history and all manual tasks.
+export function cancelWakeRoutine(state,date){
+ const original=state.days?.[date];
+ if(!original?.wakeRoutine)return {state,date,removed:0,preservedCompleted:0,cancelled:false};
+ const prefix="wake-v1:"+date+":";
+ const generated=x=>x?.origin==="wake-routine-v1"&&String(x.id).startsWith(prefix);
+ let removed=0,preservedCompleted=0;
+ const keep=x=>{
+  if(!generated(x))return true;
+  if(x.done){preservedCompleted++;return true;}
+  removed++;return false;
+ };
+ const days=Object.fromEntries(Object.entries(state.days).map(([d,value])=>[d,{...value,items:(value.items??[]).filter(keep)}]));
+ delete days[date].wakeRoutine;
+ const inbox=state.inbox?.filter(keep);
+ return {state:{...state,days,...(inbox?{inbox}:{})},date,removed,preservedCompleted,cancelled:true};
 }

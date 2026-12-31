@@ -1,7 +1,7 @@
 import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=17";
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds,relocateOverdue,relocationMatches,relocationToast} from "./model.mjs?v=15";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
-import {applyWakeRoutine,validateWakeTemplate} from "./wake-routine.mjs?v=2";
+import {applyWakeRoutine,cancelWakeRoutine,validateWakeTemplate} from "./wake-routine.mjs?v=3";
 const $=x=>document.getElementById(x);
 let today=iso(new Date());
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -9,7 +9,7 @@ let date=today, question=null, undo=null, rec=null, killed=false, liveSpeech="",
 const uid=()=>globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2);
 const DAY_END=24*60;
 const empty=()=>({end:1320,dur:30,days:{}});
-let db=empty(), revision=null, ready=false, pending=null, saving=false, errored=false, wakePending=null, wakeTemplate=null, relocationPending=null;
+let db=empty(), revision=null, ready=false, pending=null, saving=false, errored=false, wakePending=null, cancelWakePending=null, wakeTemplate=null, relocationPending=null;
 const status=(message)=>{const n=$("syncState");n.textContent=message;n.classList.toggle("sr-local",!/^Não|^Sem conexão|^O plano mudou/.test(message));};
 async function loadState(){
  try{
@@ -22,9 +22,10 @@ async function loadState(){
 }
 async function sync(){
  if(saving||!ready||errored||!pending)return;
- saving=true;updateRelocationButton();
+ saving=true;updateRelocationButton();updateWakeButton();
  const next=pending;pending=null;status("Salvando…");
  const currentWake=wakePending&&next.days[wakePending.date]?.wakeRoutine?.appliedAt===wakePending.appliedAt?wakePending:null;
+ const currentCancel=cancelWakePending&&!next.days[cancelWakePending.date]?.wakeRoutine?cancelWakePending:null;
  const currentRelocation=relocationPending;
  try{
   const response=await fetch("/rotina/dados",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision,state:next})});
@@ -33,6 +34,7 @@ async function sync(){
    else {status("Não consegui salvar agora. Suas alterações continuam aqui. Use Tentar salvar de novo.");}
    pending??=next;
    if(currentWake)toast(response.status===409?"Rotina não salva. Recarregue para conferir.":"Rotina ainda não salva. Tente salvar de novo.");
+   if(currentCancel)toast(response.status===409?"Cancelamento não salvo. Recarregue para conferir.":"Cancelamento ainda não salvo. Tente salvar de novo.");
    if(currentRelocation)toast(response.status===409?"Realocação não salva. Recarregue para conferir.":"Realocação ainda não salva. Tente salvar de novo.");
   }else{
    const data=await response.json();if(typeof data.revision!=="string"||!Number.isFinite(Date.parse(data.revision)))throw Error("invalid revision");
@@ -42,6 +44,10 @@ async function sync(){
     toast(currentWake.created===0?"Sua rotina de hoje já estava na agenda.":currentWake.unscheduled?`Rotina salva: ${currentWake.scheduled} com horário e ${currentWake.unscheduled} sem horário.${currentWake.fixedUnavailable?" "+currentWake.fixedTitle+": horário fixo indisponível.":""}`:`Rotina salva: ${currentWake.created} tarefas adicionadas.`);
     cue("drop");
    }
+   if(currentCancel&&cancelWakePending===currentCancel){
+    cancelWakePending=null;updateWakeButton();
+    toast(`Rotina cancelada: ${currentCancel.removed} tarefas removidas.${currentCancel.preservedCompleted?" Concluídas preservadas.":""}`);cue("drop");
+   }
    if(currentRelocation&&relocationPending===currentRelocation){
     relocationPending=null;
     if(relocationMatches(next,currentRelocation)){toast(relocationToast(currentRelocation.count));cue("drop");}
@@ -49,7 +55,7 @@ async function sync(){
    }
    if(pending)queueMicrotask(sync);
   }
- }catch{pending??=next;status("Sem conexão para salvar. Use Tentar salvar de novo.");if(currentWake)toast("Rotina não salva. Confira a conexão e tente de novo.");if(currentRelocation)toast("Realocação não salva. Confira a conexão e tente de novo.");}
+ }catch{pending??=next;status("Sem conexão para salvar. Use Tentar salvar de novo.");if(currentWake)toast("Rotina não salva. Confira a conexão e tente de novo.");if(currentCancel)toast("Cancelamento não salvo. Confira a conexão e tente de novo.");if(currentRelocation)toast("Realocação não salva. Confira a conexão e tente de novo.");}
  finally{saving=false;retry.hidden=!pending||errored;updateWakeButton();updateRelocationButton();}
 }
 const retry=document.createElement("button");
@@ -902,15 +908,18 @@ $("railToggle").onclick=()=>{
 
 function updateWakeButton(){
  const btn=$("wakeBtn");if(!btn)return;
- btn.disabled=!ready||errored||!!wakePending||!wakeTemplate;
+ const cancelling=$("cancelWakeBtn"),applied=!!db.days?.[iso(new Date())]?.wakeRoutine;
+ const busy=!!wakePending||!!cancelWakePending||saving||!!pending;
+ btn.disabled=!ready||errored||busy||!wakeTemplate;
+ if(cancelling){cancelling.hidden=!applied;cancelling.disabled=!ready||errored||busy;cancelling.setAttribute("aria-busy",String(!!cancelWakePending));}
  btn.setAttribute("aria-busy",String(!!wakePending));
  btn.title=!wakeTemplate?"Rotina padrão indisponível":db.days?.[iso(new Date())]?.wakeRoutine?"Rotina de hoje já criada":"Adicionar a rotina de hoje";
 }
 function wakeUp(){
- if(!ready||errored||wakePending||!wakeTemplate)return;
+ if(!ready||errored||wakePending||cancelWakePending||saving||pending||!wakeTemplate)return;
  const now=new Date(),result=applyWakeRoutine(db,wakeTemplate,now);
  today=result.date;view="day";
- if(result.alreadyApplied){changeDay(today);toast("A rotina de hoje já foi criada.");cue("click");return;}
+ if(result.alreadyApplied){changeDay(today);toast("A rotina de hoje já foi criada. Para refazer, use Cancelar Acordei.");cue("click");return;}
  db=result.state;wakePending=result;
  changeDay(today);
  if(result.unscheduled){
@@ -920,6 +929,14 @@ function wakeUp(){
  updateWakeButton();toast("Organizando e salvando sua rotina…");cue("click");save();
 }
 
+function cancelWakeUp(){
+ if(!ready||errored||saving||pending||wakePending||cancelWakePending)return;
+ const result=cancelWakeRoutine(db,iso(new Date()));
+ if(!result.cancelled)return;
+ if(!window.confirm(`Cancelar o Acordei de hoje? Serão removidas ${result.removed} tarefas não concluídas geradas por esse botão. Tarefas concluídas e tarefas manuais serão mantidas.`))return;
+ db=result.state;cancelWakePending=result;undo=null;
+ render();toast("Cancelando e salvando sua rotina…");cue("click");save();
+}
 function updateRelocationButton(){
  const btn=$("relocateOverdueBtn");if(!btn)return;
  btn.disabled=!ready||errored||saving||!!pending||!!relocationPending;
@@ -941,6 +958,7 @@ function relocatePastTasks(){
 $("organizeBtn").onclick=organizeDay;
 $("relocateOverdueBtn").onclick=relocatePastTasks;
 $("wakeBtn").onclick=wakeUp;
+$("cancelWakeBtn").onclick=cancelWakeUp;
 const openCapture=()=>{if(!ready||errored)return;$("recStatus").textContent="";$("capture").showModal();cue("click");};
 $("voiceBtn").onclick=openCapture;
 $("addBtn").onclick=()=>{

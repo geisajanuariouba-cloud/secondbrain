@@ -542,3 +542,5 @@ dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
 .wake-routine[aria-busy=true]{cursor:wait;opacity:.7}
 
 .relocate-overdue svg{color:var(--blue)}
+
+.cancel-wake{color:#b42318;margin-top:-4px}.cancel-wake[hidden]{display:none!important}
