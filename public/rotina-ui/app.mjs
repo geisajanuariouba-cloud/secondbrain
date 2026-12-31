@@ -1,7 +1,7 @@
 import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=17";
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds,relocateOverdue,relocationMatches,relocationToast} from "./model.mjs?v=15";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
-import {applyWakeRoutine,validateWakeTemplate} from "./wake-routine.mjs?v=1";
+import {applyWakeRoutine,validateWakeTemplate} from "./wake-routine.mjs?v=2";
 const $=x=>document.getElementById(x);
 let today=iso(new Date());
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -39,7 +39,7 @@ async function sync(){
    revision=data.revision;status("Salvo no Second Brain");
    if(currentWake&&wakePending?.appliedAt===currentWake.appliedAt){
     wakePending=null;updateWakeButton();
-    toast(currentWake.created===0?"Sua rotina de hoje já estava na agenda.":currentWake.unscheduled?`Rotina salva: ${currentWake.scheduled} com horário e ${currentWake.unscheduled} sem horário.`:`Rotina salva: ${currentWake.created} tarefas adicionadas.`);
+    toast(currentWake.created===0?"Sua rotina de hoje já estava na agenda.":currentWake.unscheduled?`Rotina salva: ${currentWake.scheduled} com horário e ${currentWake.unscheduled} sem horário.${currentWake.fixedUnavailable?" "+currentWake.fixedTitle+": horário fixo indisponível.":""}`:`Rotina salva: ${currentWake.created} tarefas adicionadas.`);
     cue("drop");
    }
    if(currentRelocation&&relocationPending===currentRelocation){
