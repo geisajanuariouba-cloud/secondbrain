@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {applyWakeRoutine as apply,validateWakeTemplate} from "../public/rotina-ui/wake-routine.mjs";
+import {applyWakeRoutine as apply,cancelWakeRoutine,validateWakeTemplate} from "../public/rotina-ui/wake-routine.mjs";
 import {iso,overlaps} from "../public/rotina-ui/model.mjs";
 // Entirely synthetic configuration; titles and timing illustrate generic slots.
 const morningRoutine=[10,10,25,20,5,30,30].map((duration,i)=>({key:"m"+(i+1),title:i===4?"Example repeated":"Example A"+i,area:i===2?"Generic B":"Generic A",duration}));
@@ -26,26 +26,23 @@ test("creates thirteen distinct steps, generic insert after fourth, fixed midday
  assert.equal(key(r,"e5").start+key(r,"e5").duration,1440);
  assert.ok(fresh(r).every(t=>!t.done));assertNoOverlap(fresh(r));assert.equal(day(r).wakeRoutine.version,2);
 });
-test("rounded-up minutes never schedule retroactively",()=>{const r=applyWakeRoutine(base(),now(6,15,37));assert.equal(fresh(r)[0].start,376);});
-test("fixed block at exact boundary; after boundary leave it unscheduled with clear reason",()=>{
- const at=applyWakeRoutine(base(),now(12,0));assert.equal(key(at,"fixed").start,720);
- const after=applyWakeRoutine(base(),now(12,0,1));assert.equal(key(after,"fixed").start,null);assert.equal(key(after,"fixed").fixed,false);assert.equal(after.fixedUnavailable,true);assert.ok(key(after,"fixed").detail.includes("já passou"));
- assert.ok(fresh(after).every(t=>t.start===null||t.start>=721));
+test("click minute remains exact even with seconds",()=>{const r=applyWakeRoutine(base(),now(6,15,37));assert.equal(fresh(r)[0].start,375);});
+test("fixed midday remains noon regardless of click and overlap",()=>{
+ const after=applyWakeRoutine(base(),now(12,1));assert.equal(key(after,"fixed").start,720);assert.equal(key(after,"fixed").fixed,true);
+ const d=iso(now(6)),old=[item("a","Existing X",710,45),item("b","Existing Y",1430,10,true),item("c","Morning",360,60)];
+ const r=applyWakeRoutine(withItems(d,old),now(6));
+ assert.deepEqual(day(r).items.slice(0,3),old);
+ assert.equal(key(r,"fixed").start,720);assert.equal(key(r,"m1").start,360);assert.equal(key(r,"e5").start+20,1440);
+ assert.equal(r.scheduled,13);
 });
-test("fixed conflict preserves appointments; no moving or implicit rescheduling",()=>{
- const d=iso(now(6)),old=[item("a","Existing X",710,45),item("b","Existing Y",1430,10,true)],state=withItems(d,old);
- const snapshot=structuredClone(state),r=applyWakeRoutine(state,now(6));assert.deepEqual(state,snapshot);assert.deepEqual(day(r).items.slice(0,2),old);
- assert.equal(key(r,"fixed").start,null);assert.equal(r.fixedUnavailable,true);assert.equal(key(r,"e5").start+20,1430);assertNoOverlap(day(r).items);
-});
-test("night uses latest distinct gaps rather than shifting the whole sequence earlier unnecessarily",()=>{
+test("night overlaps commitments without moving either one",()=>{
  const d=iso(now(6)),old=[item("busy","Existing gap",1410,5)],r=applyWakeRoutine(withItems(d,old),now(6));
- assert.equal(key(r,"e5").start+20,1440);assert.ok(fresh(r).slice(8).every((t,i,a)=>i===0||a[i-1].start+a[i-1].duration<=t.start));assertNoOverlap(day(r).items);
- assert.deepEqual(day(r).items[0],old[0]);
+ assert.deepEqual(fresh(r).slice(8).map(t=>t.start),[1390,1395,1405,1415,1420]);assert.deepEqual(day(r).items[0],old[0]);
 });
 test("manual single matching duplicate title does not suppress both morning and evening steps",()=>{
  const d=iso(now(6)),old=item("manual","Example repeated",1400,5,true),r=applyWakeRoutine(withItems(d,[old]),now(6));
  assert.equal(r.existing,1);assert.equal(r.created,12);assert.deepEqual(day(r).items[0],old);
- assert.ok(key(r,"m5"));assert.equal(key(r,"e4"),undefined);assert.ok(key(r,"e5").start>=1405);assertNoOverlap(day(r).items);
+ assert.ok(key(r,"m5"));assert.equal(key(r,"e4"),undefined);assert.equal(key(r,"e5").start,1420);
 });
 test("manual existing task date/time and completion remain unchanged and earlier sequence respects anchor",()=>{
  const d=iso(now(6)),old=item("manual","Example A1",370,10,true),r=applyWakeRoutine(withItems(d,[old]),now(6));
@@ -59,25 +56,35 @@ test("v2 idempotent after reload, movement and deletion; historic v1 same day al
  assert.equal(applyWakeRoutine(copy,now(9)).state,copy);
  const next=applyWakeRoutine(copy,now(8,0,0,2));assert.equal(next.created,12);assert.equal(next.state.days["2031-01-02"].items.length,13);
 });
-test("late click cannot cross midnight or create slots in past; retains useful remaining steps",()=>{
+test("late click retains fixed lunch and night schedule while morning cannot cross midnight",()=>{
  for(const n of [now(21,50),now(23,10),now(23,50),now(23,59,59)]){
-  const r=applyWakeRoutine(base(),n);assert.equal(r.created,13);
-  const from=n.getHours()*60+n.getMinutes()+Number(n.getSeconds()>0);
-  assert.ok(fresh(r).every(t=>t.start===null||t.start>=from&&t.start+t.duration<=1440));assertNoOverlap(fresh(r));assert.equal(key(r,"fixed").start,null);
+  const r=applyWakeRoutine(base(),n);assert.equal(r.created,13);assert.equal(key(r,"fixed").start,720);
+  assert.ok(fresh(r).every(t=>t.start===null||t.start>=0&&t.start+t.duration<=1440));
+  assert.equal(key(r,"e5").start+20,1440);
  }
- const r=applyWakeRoutine(base(),now(23,59,59));assert.equal(r.scheduled,0);assert.equal(r.unscheduled,13);
+ const r=applyWakeRoutine(base(),now(23,59,59));assert.equal(r.scheduled,6);assert.equal(r.unscheduled,7);
 });
 test("new local day generates a fresh batch; custom configured earlier end no longer shortens nighttime",()=>{
  const a=applyWakeRoutine({...base(),end:1380,categories:[{name:"Generic B",alias:"Alias",hidden:true}]},now(7)),b=applyWakeRoutine(a.state,now(7,0,0,2));
  assert.equal(a.date,"2031-01-01");assert.equal(b.date,"2031-01-02");assert.equal(b.created,13);
  assert.equal(key(a,"e5").start+20,1440);assert.equal(key(a,"m3").area,"Alias");
 });
-test("fully occupied day keeps every new task without time, never moves existing appointment",()=>{
- const d=iso(now(7)),old=item("busy","Existing",420,1020),r=applyWakeRoutine(withItems(d,[old]),now(7));assert.equal(r.scheduled,0);assert.equal(r.unscheduled,13);assert.deepEqual(day(r).items[0],old);
+test("fully occupied day generates all exact slots",()=>{
+ const d=iso(now(7)),old=item("busy","Existing",420,1020),r=applyWakeRoutine(withItems(d,[old]),now(7));
+ assert.equal(r.scheduled,13);assert.equal(r.unscheduled,0);assert.deepEqual(day(r).items[0],old);assert.equal(key(r,"m1").start,420);
 });
-test("earlier morning step with no sufficient gap prevents leapfrogging",()=>{
- const d=iso(now(6)),r=applyWakeRoutine(withItems(d,[item("a","Existing",365,1020)]),now(6));
- const morning=morningRoutine.map(s=>key(r,s.key)),i=morning.findIndex(t=>t.start===null);assert.ok(i>=0);assert.ok(morning.slice(i).every(t=>t.start===null));
+test("cancel removes only unfinished generated tasks, including moved tasks; reapply retains completed and manual",()=>{
+ const d=iso(now(7)),manual=item("manual","Distinct manual",420,10),r=applyWakeRoutine(withItems(d,[manual]),now(7));
+ const state=structuredClone(r.state),old=state.days[d].items;
+ const completed=old[1];completed.done=true;
+ const moved=old.pop();state.days["2031-01-02"]={items:[moved,item("elsewhere","Distinct unrelated",7,10)],questions:[]};
+ const inboxTask=old.pop();state.inbox=[{...inboxTask,start:null},item("manual-inbox","manual inbox",null,10)];
+ const c=cancelWakeRoutine(state,d);assert.equal(c.removed,12);assert.equal(c.preservedCompleted,1);assert.equal(c.cancelled,true);
+ assert.equal(c.state.days[d].wakeRoutine,undefined);assert.deepEqual(c.state.days[d].items,[manual,completed]);
+ assert.equal(c.state.days["2031-01-02"].items.length,1);assert.equal(c.state.inbox.length,1);
+ assert.equal(cancelWakeRoutine(c.state,d).cancelled,false);
+ const again=applyWakeRoutine(c.state,now(8));assert.equal(again.created,12);assert.equal(again.existing,1);assert.equal(again.state.days[d].items.filter(t=>t.done).length,1);assert.equal(key(again,"m2").start,490);
+ assert.ok(again.state.days[d].items.every(t=>t.id));
 });
 test("private configuration malformed or absent fails closed",()=>{
  assert.equal(validateWakeTemplate(null),false);assert.throws(()=>apply(base(),null,now(6)),/indisponível/);assert.equal(validateWakeTemplate({...template,morning:template.morning.slice(1)}),false);
