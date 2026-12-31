@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { wakeTemplateFor } from "@/lib/wake-routine-template";
+import { wakeTemplateFor, validWakeRoutine } from "@/lib/wake-routine-template";
 
 export const dynamic = "force-dynamic";
 const KEY = "rotina-pessoal-plano-v1";
@@ -15,15 +15,6 @@ function validInboxItem(x: unknown) {
   const a = x.intent;
   return dateKey(a.date) && (a.start === null || Number.isInteger(a.start) && Number(a.start) >= 0 && Number(a.start) < 1440) &&
     typeof a.fixed === "boolean" && typeof a.ambiguous === "boolean";
-}
-function validWakeRoutine(v: unknown) {
-  if (v === undefined) return true;
-  if (!record(v) || v.version !== 1 || typeof v.appliedAt !== "string" ||
-    v.appliedAt.length > 35 || !Number.isFinite(Date.parse(v.appliedAt))) return false;
-  const counts = [v.createdCount,v.scheduledCount,v.unscheduledCount,v.existingCount];
-  return counts.every(n=>Number.isInteger(n)&&Number(n)>=0&&Number(n)<=10) &&
-    Number(v.scheduledCount)+Number(v.unscheduledCount)===Number(v.createdCount) &&
-    Number(v.createdCount)+Number(v.existingCount)===10;
 }
 function validState(s: unknown) {
   if (!record(s) || !Number.isInteger(s.end) || Number(s.end)<540 || Number(s.end)>1439 ||
@@ -44,7 +35,7 @@ export async function GET() {
   if(!user) return reply({error:"Sessão necessária"},401);
   const {data,error}=await supabase.from("user_data").select("value,updated_at").eq("user_id",user.id).eq("key",KEY).maybeSingle();
   if(error) return reply({error:"Não consegui abrir o plano"},503);
-  return reply({state:data?.value??null,revision:data?.updated_at??null,wakeRoutineTemplate:wakeTemplateFor(user.id,process.env.SECOND_BRAIN_WAKE_ROUTINE)});
+  return reply({state:data?.value??null,revision:data?.updated_at??null,wakeRoutineTemplate:wakeTemplateFor(user.id,process.env.SECOND_BRAIN_WAKE_ROUTINE,process.env.SECOND_BRAIN_WAKE_ROUTINE_ADDONS)});
 }
 
 export async function POST(req: NextRequest) {
