@@ -1019,7 +1019,7 @@ export default function VestibularesPage() {
                     const difficulty = meta?.difficulty ?? t.difficulty;
                     return (
                       <div key={t.id}
-                        className="flex items-start gap-3 rounded-xl border px-3 py-2.5 transition-colors"
+                        className="flex flex-wrap items-start gap-3 rounded-xl border px-3 py-2.5 transition-colors sm:flex-nowrap"
                         style={{
                           borderColor: studied ? "color-mix(in srgb, var(--success) 30%, transparent)" : "var(--border)",
                           background: studied ? "color-mix(in srgb, var(--success) 5%, transparent)" : "color-mix(in srgb, var(--surface-2) 30%, transparent)",
@@ -1037,7 +1037,7 @@ export default function VestibularesPage() {
                           <p className="text-[11px] text-text-muted mt-0.5">{t.subtopics.join(" · ")}</p>
 
                           {/* Urgência + Dificuldade */}
-                          <div className="mt-1.5 flex items-center gap-3">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-3">
                             <div className="flex items-center gap-1">
                               <Zap size={11} className="text-text-muted" />
                               <span className="text-[10px] text-text-muted">Urgência:</span>
@@ -1069,7 +1069,7 @@ export default function VestibularesPage() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap gap-1 shrink-0">
+                        <div className="flex min-w-0 basis-full flex-wrap gap-1 sm:max-w-[58%] sm:basis-auto">
                           {t.vestibulares
                             .filter((vid) => showOnlySelected ? selectedIds.includes(vid) : true)
                             .map((vid) => {
