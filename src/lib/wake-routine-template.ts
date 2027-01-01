@@ -15,7 +15,7 @@ function insert(items:RoutineSpec[],addon:unknown):RoutineSpec[]|null{
 }
 // Owner's original private template is kept intact. The versioned private
 // addon adds slots without copying either configuration into public assets.
-export function wakeTemplateFor(userId: string, raw: string | undefined, addonRaw: string | undefined) {
+export function wakeTemplateFor(userId: string, raw: string | undefined, addonRaw: string | undefined, titleOverridesRaw?: string) {
   try {
     const config: unknown = JSON.parse(raw ?? "null");
     const addon:unknown=JSON.parse(addonRaw??"null");
@@ -27,6 +27,17 @@ export function wakeTemplateFor(userId: string, raw: string | undefined, addonRa
     const morningV2=insert(morning,addon.morning),eveningV2=insert(evening,addon.evening);
     const {start,task}=addon.fixed;
     if(!morningV2||!eveningV2||!valid(task)||!Number.isInteger(start)||Number(start)<0||Number(start)+task.duration>1440)return null;
+    // The optional private title override never changes keys, slots or durations.
+    // Ignore malformed optional configuration, preserving the base routine.
+    if (titleOverridesRaw) {
+      try {
+        const override: unknown = JSON.parse(titleOverridesRaw);
+        if (record(override) && typeof override.morningFirstTitle === "string") {
+          const candidate = {...morningV2[0], title:override.morningFirstTitle.trim()};
+          if (valid(candidate)) morningV2[0] = clean(candidate);
+        }
+      } catch { /* preserve the configured title */ }
+    }
     const all=[...morningV2,task,...eveningV2];
     if(new Set(all.map(s=>s.key)).size!==13)return null;
     return {version:2,morning:morningV2,fixed:{...clean(task),start:Number(start)},evening:eveningV2};

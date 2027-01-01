@@ -25,3 +25,16 @@ test("server accepts stored historic v1 marker and the v2 marker, never mixed co
  assert.equal(validWakeRoutine(undefined),true);assert.equal(validWakeRoutine(v1),true);assert.equal(validWakeRoutine(v2),true);
  assert.equal(validWakeRoutine({...v1,version:2}),false);assert.equal(validWakeRoutine({...v2,version:1}),false);assert.equal(validWakeRoutine({...v2,scheduledCount:10}),false);
 });
+
+test("optional first morning title changes only the title and only for the owner",()=>{
+ const override=JSON.stringify({morningFirstTitle:"Example reminder + extra detail"});
+ const result=structuredClone(expected);result.morning[0].title="Example reminder + extra detail";
+ assert.deepEqual(wakeTemplateFor(ownerId,raw,addRaw,override),result);
+ assert.equal(wakeTemplateFor(other,raw,addRaw,override),null);
+ assert.equal(wakeTemplateFor(ownerId,"null",addRaw,override),null);
+});
+test("missing or invalid optional first title preserves the original routine",()=>{
+ for(const override of [undefined,"","{","null","[]","{}",JSON.stringify({morningFirstTitle:" "}),JSON.stringify({morningFirstTitle:"x".repeat(181)}),JSON.stringify({morningFirstTitle:123})]){
+   assert.deepEqual(wakeTemplateFor(ownerId,raw,addRaw,override),expected);
+ }
+});
