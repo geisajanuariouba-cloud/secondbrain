@@ -35,7 +35,7 @@ export async function GET() {
   if(!user) return reply({error:"Sessão necessária"},401);
   const {data,error}=await supabase.from("user_data").select("value,updated_at").eq("user_id",user.id).eq("key",KEY).maybeSingle();
   if(error) return reply({error:"Não consegui abrir o plano"},503);
-  return reply({state:data?.value??null,revision:data?.updated_at??null,wakeRoutineTemplate:wakeTemplateFor(user.id,process.env.SECOND_BRAIN_WAKE_ROUTINE,process.env.SECOND_BRAIN_WAKE_ROUTINE_ADDONS,process.env.SECOND_BRAIN_WAKE_ROUTINE_TITLE_OVERRIDES)});
+  return reply({state:data?.value??null,revision:data?.updated_at??null,wakeRoutineTemplate:wakeTemplateFor(user.id,process.env.SECOND_BRAIN_WAKE_ROUTINE,process.env.SECOND_BRAIN_WAKE_ROUTINE_ADDONS,process.env.SECOND_BRAIN_WAKE_ROUTINE_TITLE_OVERRIDES,process.env.SECOND_BRAIN_WAKE_ROUTINE_ADAPTIVE)});
 }
 
 export async function POST(req: NextRequest) {

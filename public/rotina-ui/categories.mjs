@@ -1,5 +1,5 @@
 import {norm} from "./model.mjs?v=14";
-export const defaultColors={Trabalho:"#377CCA",Estudos:"#413CA3",Leitura:"#3BBE72","Inglês":"#16A393",Treino:"#EAB30A",Pessoal:"#9262EB",Hobbies:"#FA3F6E","Alimentação":"#81BE28","Filmes e séries":"#7664C9",Compras:"#CF574D",Viagens:"#3382CA",Financeiro:"#1A8E73",Metas:"#F1AA14","Self care":"#E14E85"};
+export const defaultColors={Trabalho:"#377CCA",Estudos:"#413CA3",Leitura:"#3BBE72","Inglês":"#16A393",Treino:"#EAB30A",Pessoal:"#9262EB",Hobbies:"#FA3F6E","Alimentação":"#81BE28","Água":"#39A9DB","Filmes e séries":"#7664C9",Compras:"#CF574D",Viagens:"#3382CA",Financeiro:"#1A8E73",Metas:"#F1AA14","Self care":"#E14E85"};
 const oldColors={Trabalho:"#BE9CFF",Estudos:"#74BEFF",Leitura:"#8DF19A","Inglês":"#61E6EB",Treino:"#FFC263",Pessoal:"#FF8EBE",Hobbies:"#F7A7FF","Alimentação":"#E5F56C","Filmes e séries":"#B4A9FF",Compras:"#FFB18D",Viagens:"#72DBFF",Financeiro:"#55EAB9",Metas:"#FAE365","Self care":"#FF9DAA"};
 export const validColor=c=>typeof c==="string"&&/^#[\da-f]{6}$/i.test(c);
 export function paletteFor(db){
