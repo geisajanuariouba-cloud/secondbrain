@@ -237,3 +237,23 @@ body {
 .sb-sidebar:not([data-expanded=true]) .sb-sidebar-section{height:0;margin:0;overflow:hidden}
 .sb-sidebar:not([data-expanded=true]) .sb-sidebar-footer{visibility:hidden;height:0;margin:0;padding:0;border:0}
 @media(prefers-reduced-motion:reduce){.sb-sidebar,.sb-sidebar[data-expanded=true] .sb-sidebar-detail,.sb-sidebar .sb-sidebar-detail{transition:none}}
+
+/* The application shell uses the available viewport, not an outer boxed canvas.
+   Content cards, dialogs, login and the dedicated routine layout are unchanged. */
+.sb-main-wide {
+  padding-inline: clamp(12px, 1.15vw, 20px);
+}
+/* Only page-level containers and full sections of a consolidated sector expand.
+   Small security prompts and compact conversation panels keep their own widths. */
+.sb-main-wide > :is(div, section, article):not(.max-w-sm),
+.sb-main-wide > .sb-sector-stack > :first-child,
+.sb-main-wide > .sb-sector-stack > .sb-sector-section > :is(div, section, article):not(.max-w-3xl) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin-inline: 0;
+}
+.sb-main-wide > :is(div, section, article):not(.max-w-sm) {
+  /* Outer layout is unframed; nested cards and their borders remain untouched. */
+  border: 0;
+}

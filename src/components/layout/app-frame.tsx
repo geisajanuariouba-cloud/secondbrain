@@ -18,7 +18,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
-          <main className={fullRoutine ? "sb-main min-h-0 flex-1 overflow-hidden" : "sb-main flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-9 lg:pb-12 lg:pt-7"}>
+          <main className={fullRoutine ? "sb-main min-h-0 flex-1 overflow-hidden" : "sb-main sb-main-wide flex-1 pb-28 pt-4 lg:pb-12 lg:pt-5"}>
             {children}
           </main>
         </div>
