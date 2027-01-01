@@ -12,6 +12,10 @@ export function validateWakeTemplate(value){
  const all=[...value.morning,value.fixed,...value.evening];
  return all.every(valid)&&new Set(all.map(s=>s.key)).size===13;
 }
+export function parseWakeTime(value){
+ const match=typeof value==="string"?/^([01]\d|2[0-3]):([0-5]\d)$/.exec(value):null;
+ return match?Number(match[1])*60+Number(match[2]):null;
+}
 const minuteNow=(now)=>Math.min(1440,now.getHours()*60+now.getMinutes());
 const knownSlot=x=>Number.isInteger(x?.start)&&Number.isInteger(x?.duration)&&x.duration>0&&x.start>=0&&x.start+x.duration<=1440;
 const normalizedTitle=s=>norm(String(s??"")).replace(/[.!?]+$/,"").replace(/\s+/g," ");
@@ -60,10 +64,11 @@ function eveningPlan(specs,matches){
   return matches.has(spec.key)?[]:[{spec,start,fixed:false}];
  });
 }
-export function applyWakeRoutine(state,template,now=new Date()){
+export function applyWakeRoutine(state,template,now=new Date(),wakeTime){
  if(!validateWakeTemplate(template))throw Error("Rotina padrão indisponível");
  if(!(now instanceof Date)||!Number.isFinite(now.valueOf()))throw Error("Horário do dia inválido");
- const date=iso(now),from=minuteNow(now);
+ const date=iso(now),from=wakeTime===undefined?minuteNow(now):parseWakeTime(wakeTime);
+ if(from===null)throw Error("Horário de despertar inválido");
  const original=state.days?.[date]??{items:[],questions:[]};
  // A v1 or v2 marker means the day has already been generated. Never recreate
  // moved, deleted or completed steps on a second click or during deployment.

@@ -1,7 +1,7 @@
 import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=17";
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds,relocateOverdue,relocationMatches,relocationToast} from "./model.mjs?v=15";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
-import {applyWakeRoutine,cancelWakeRoutine,validateWakeTemplate} from "./wake-routine.mjs?v=3";
+import {applyWakeRoutine,cancelWakeRoutine,validateWakeTemplate,parseWakeTime} from "./wake-routine.mjs?v=4";
 const $=x=>document.getElementById(x);
 let today=iso(new Date());
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -97,7 +97,7 @@ function closePanel(panel,{restore=null,audible=true}={}){
   closingPanels.delete(panel);finish();animation.cancel();
  }).catch(()=>{});
 }
-const modalPanels=["capture","resolve"];
+const modalPanels=["capture","resolve","wakeDialog"];
 for(const id of modalPanels){
  const panel=$(id);
  panel.addEventListener("cancel",e=>{e.preventDefault();closePanel(panel);});
@@ -915,9 +915,27 @@ function updateWakeButton(){
  btn.setAttribute("aria-busy",String(!!wakePending));
  btn.title=!wakeTemplate?"Rotina padrão indisponível":db.days?.[iso(new Date())]?.wakeRoutine?"Rotina de hoje já criada":"Adicionar a rotina de hoje";
 }
-function wakeUp(){
+let wakeDialogDate=null;
+function openWakeDialog(){
  if(!ready||errored||wakePending||cancelWakePending||saving||pending||!wakeTemplate)return;
- const now=new Date(),result=applyWakeRoutine(db,wakeTemplate,now);
+ const now=new Date();today=iso(now);
+ if(db.days?.[today]?.wakeRoutine){view="day";changeDay(today);toast("A rotina de hoje já foi criada. Para refazer, use Cancelar Acordei.");cue("click");return;}
+ const panel=$("wakeDialog");
+ if(panel.open)return;
+ cancelExit(panel);wakeDialogDate=today;
+ $("wakeTime").value="";$("wakeTime").setCustomValidity("");
+ panel.showModal();cue("click");
+}
+function wakeUp(event){
+ event.preventDefault();
+ const panel=$("wakeDialog");
+ if(!panel.open||closingPanels.has(panel)||!ready||errored||wakePending||cancelWakePending||saving||pending||!wakeTemplate)return;
+ const now=new Date();
+ if(wakeDialogDate!==iso(now)){closePanel(panel,{restore:$("wakeBtn")});toast("O dia mudou. Abra Acordei novamente.");return;}
+ const wakeTime=$("wakeTime");
+ if(parseWakeTime(wakeTime.value)===null){wakeTime.setCustomValidity("Informe um horário válido.");wakeTime.reportValidity();return;}
+ const result=applyWakeRoutine(db,wakeTemplate,now,wakeTime.value);
+ closePanel(panel,{restore:$("wakeBtn"),audible:false});
  today=result.date;view="day";
  if(result.alreadyApplied){changeDay(today);toast("A rotina de hoje já foi criada. Para refazer, use Cancelar Acordei.");cue("click");return;}
  db=result.state;wakePending=result;
@@ -957,7 +975,11 @@ function relocatePastTasks(){
 
 $("organizeBtn").onclick=organizeDay;
 $("relocateOverdueBtn").onclick=relocatePastTasks;
-$("wakeBtn").onclick=wakeUp;
+$("wakeBtn").onclick=openWakeDialog;
+$("wakeForm").addEventListener("submit",wakeUp);
+$("wakeTime").addEventListener("input",()=>$("wakeTime").setCustomValidity(""));
+$("wakeDialogCancel").onclick=$("wakeDialogClose").onclick=()=>closePanel($("wakeDialog"),{restore:$("wakeBtn")});
+$("wakeDialog").addEventListener("close",()=>{wakeDialogDate=null;});
 $("cancelWakeBtn").onclick=cancelWakeUp;
 const openCapture=()=>{if(!ready||errored)return;$("recStatus").textContent="";$("capture").showModal();cue("click");};
 $("voiceBtn").onclick=openCapture;

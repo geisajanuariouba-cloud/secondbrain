@@ -544,3 +544,13 @@ dialog[data-closing]::backdrop{animation:shade-out 138ms ease-out both}
 .relocate-overdue svg{color:var(--blue)}
 
 .cancel-wake{color:#b42318;margin-top:-4px}.cancel-wake[hidden]{display:none!important}
+
+/* Acordei: choose the actual wake time before changing any tasks. */
+.wake-dialog{max-width:380px}
+.wake-dialog .dialog-head h2{margin:4px 0 0;font-size:22px;letter-spacing:-.025em}
+.wake-dialog #wakeDialogClose{width:36px;height:36px;padding:0;font-size:24px;line-height:1;flex:none}
+.wake-dialog p{font-size:14px;line-height:1.5;margin:14px 0 18px}
+.wake-dialog label{font-size:13px;font-weight:650}
+.wake-dialog input[type=time]{width:100%;font:inherit;font-size:24px;font-weight:650;min-height:56px;margin:7px 0 20px;padding:10px 14px;color:var(--ink);border-radius:12px}
+.wake-dialog-actions{display:flex;justify-content:flex-end;gap:8px}
+.wake-dialog-actions button{min-height:44px;flex:1}

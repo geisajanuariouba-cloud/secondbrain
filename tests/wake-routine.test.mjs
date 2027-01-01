@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {applyWakeRoutine as apply,cancelWakeRoutine,validateWakeTemplate} from "../public/rotina-ui/wake-routine.mjs";
+import {applyWakeRoutine as apply,cancelWakeRoutine,validateWakeTemplate,parseWakeTime} from "../public/rotina-ui/wake-routine.mjs";
 import {iso,overlaps} from "../public/rotina-ui/model.mjs";
 // Entirely synthetic configuration; titles and timing illustrate generic slots.
 const morningRoutine=[10,10,25,20,5,30,30].map((duration,i)=>({key:"m"+(i+1),title:i===4?"Example repeated":"Example A"+i,area:i===2?"Generic B":"Generic A",duration}));
@@ -89,4 +89,24 @@ test("cancel removes only unfinished generated tasks, including moved tasks; rea
 test("private configuration malformed or absent fails closed",()=>{
  assert.equal(validateWakeTemplate(null),false);assert.throws(()=>apply(base(),null,now(6)),/indisponível/);assert.equal(validateWakeTemplate({...template,morning:template.morning.slice(1)}),false);
  assert.equal(validateWakeTemplate({...template,fixed:{...fixed,start:1439}}),false);
+});
+
+test("manual wake time controls morning independently of the actual confirmation time",()=>{
+ const t=now(14,8),r=apply(base(),template,t,"06:37");
+ assert.equal(key(r,"m1").start,397);
+ assert.equal(key(r,"m2").start,407);
+ assert.equal(key(r,"fixed").start,720);
+ assert.equal(key(r,"e5").start+key(r,"e5").duration,1440);
+ assert.equal(r.date,iso(t));
+ assert.equal(r.appliedAt,t.toISOString());
+ assert.equal(apply(r.state,template,t,"08:30").alreadyApplied,true);
+});
+test("manual wake time is validated strictly, including midnight",()=>{
+ assert.equal(parseWakeTime("00:00"),0);
+ assert.equal(parseWakeTime("23:59"),1439);
+ for(const value of ["", "6:30", "24:00","07:60","07:00:00",null,123]){
+  assert.equal(parseWakeTime(value),null);
+  assert.throws(()=>apply(base(),template,now(13),value),/despertar inválido/);
+ }
+ assert.equal(key(apply(base(),template,now(13),"00:00"),"m1").start,0);
 });
