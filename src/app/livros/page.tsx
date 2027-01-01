@@ -1,342 +1,181 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, Plus, Star, X, Check, Send } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
-import { StatCard } from "@/components/ui/stat-card";
-import { Card, SectionTitle, Badge } from "@/components/ui/card";
-import { ProgressBar } from "@/components/ui/progress";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { BookOpen, Plus, Star, Search, Grid2X2, LibraryBig, Play, Pause, Settings2, ChevronLeft, ChevronRight, BarChart3, CalendarDays, Clock3, Flame, Lightbulb, Trophy, X, Check, ArrowUp, ArrowDown, RotateCcw, Mic, ImagePlus, Camera, Volume2, VolumeX, Maximize, FolderPlus, Download, Bookmark, Pencil, Gift, BookMarked, CircleHelp, Send, GraduationCap, List, AlignLeft, Archive } from "lucide-react";
 import { BOOKS } from "@/lib/data";
-import { pct } from "@/lib/utils";
+import { type Book, type BookStatus, type ReadingState, type ReadingSession, type Insight, type ActiveReading, type Word, BOOKS_KEY, STATE_KEY, STATUSES, STATUS_COLOR, DECORATIONS, achievements, bookStatus, current, progress, freshState, normalizeState, safeNum, dayKey, fromKey, shiftDay, mondayKey, elapsedSeconds, startReading, toggleActive, finishReading, updatedPage, periods, streak, sumSessions, rewards, timeLabel, makeId, moveItem } from "./reading-model";
+import "./reading.css";
 
-type Book = {
-  id: string;
-  title: string;
-  author: string;
-  genre: string[];
-  status: "Lendo" | "Finalizado" | "Próxima Leitura" | "Pausado" | "Para ler" | "Concluído" | "Abandonado";
-  currentPage: number;
-  totalPages: number;
-  rating?: number;
-  coverUrl?: string;
-};
+const THEMES=["#315b87","#517e77","#7a5c7b","#a26f47","#9c5661","#3d5166"];
+const WEEKDAYS=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+const TABS = [{id:"home",label:"Início",icon:BookOpen},{id:"library",label:"Estante",icon:LibraryBig},{id:"insights",label:"Insights",icon:Lightbulb},{id:"reports",label:"Relatórios",icon:BarChart3},{id:"profile",label:"Perfil",icon:Trophy}] as const;
+type Tab=typeof TABS[number]["id"];
+type ViewPeriod="Semana"|"Mês"|"Ano";
+type SearchBook={key:string;title:string;author_name?:string[];number_of_pages_median?:number;cover_i?:number;first_publish_year?:number;isbn?:string[];subject?:string[]};
+type FormBook={title:string;author:string;totalPages:string;currentPage:string;status:BookStatus;coverUrl:string;genre:string;synopsis:string;isbn:string;format:NonNullable<Book["format"]>;color:string;pose:NonNullable<Book["pose"]>};
+const EMPTY_BOOK: FormBook = {title:"",author:"",totalPages:"",currentPage:"0",status:"Para ler",coverUrl:"",genre:"",synopsis:"",isbn:"",format:"Físico",color:THEMES[0],pose:"cover"};
+const demoBooks:Book[]=[
+  {id:"demo-1",title:"Orgulho e Preconceito",author:"Jane Austen",genre:["Romance"],status:"Lendo",currentPage:132,totalPages:352,color:"#896a82",pose:"cover",format:"Físico"},
+  {id:"demo-2",title:"Meditações",author:"Marco Aurélio",genre:["Filosofia"],status:"Lendo",currentPage:45,totalPages:192,color:"#526e70",pose:"cover",format:"Físico"},
+  {id:"demo-3",title:"O Jardim Secreto",author:"Frances H. Burnett",genre:["Ficção"],status:"Para ler",currentPage:0,totalPages:288,color:"#617e55",pose:"spine"},
+  {id:"demo-4",title:"Frankenstein",author:"Mary Shelley",genre:["Ficção"],status:"Concluído",currentPage:208,totalPages:208,color:"#9b6950",pose:"left"},
+  {id:"demo-5",title:"A Volta ao Mundo em 80 Dias",author:"Júlio Verne",genre:["Aventura"],status:"Para ler",currentPage:0,totalPages:256,color:"#4e6987",pose:"right"}
+];
+const demoState=():ReadingState=>{const d=freshState(); const day=dayKey(); return {...d,sessions:[0,1,3,4].map((n,i)=>({id:"demo-session-"+i,bookId:"demo-1",date:fromKey(shiftDay(day,-n)).toISOString(),seconds:1200+i*180,pages:15+i*3,startPage:30+i*15,endPage:45+i*18,mode:"free",insightIds:[]})),insights:[{id:"demo-note",bookId:"demo-2",title:"O que depende de mim",body:"Separar o que controlo daquilo que não controlo me ajuda a escolher onde concentrar energia.",folder:"Filosofia",date:new Date().toISOString(),favorite:true}],folders:["Filosofia"]};};
+function photoUrl(value?:string):string|undefined{if(!value)return;const v=value.trim();return /^(https?:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,)/i.test(v)?v:undefined;}
+function displayDate(value:string){const d=new Date(value);return Number.isNaN(d.valueOf())?"Sem data":d.toLocaleDateString("pt-BR",{day:"numeric",month:"short",year:"numeric"});}
+function niceDuration(s:number){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+"h "+String(m).padStart(2,"0")+"min":m+" min";}
+function cssColor(v:unknown, fallback=THEMES[0]){return typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:fallback;}
+function readBookForm(b:Book):FormBook{return {title:b.title,author:b.author,totalPages:String(b.totalPages||""),currentPage:String(b.currentPage||0),status:bookStatus(b.status),coverUrl:b.coverUrl||"",genre:Array.isArray(b.genre)?b.genre.join(", "):"",synopsis:b.synopsis||"",isbn:b.isbn||"",format:b.format||"Físico",color:cssColor(b.color),pose:b.pose||"cover"};}
+function resizePhoto(file:File):Promise<string>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>{const img=new window.Image();img.onerror=reject;img.onload=()=>{const canvas=document.createElement("canvas"),scale=Math.min(1,720/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.floor(img.width*scale));canvas.height=Math.max(1,Math.floor(img.height*scale));const ctx=canvas.getContext("2d");if(!ctx){reject(new Error("Imagem indisponível"));return;}ctx.drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL("image/jpeg",.72));};img.src=String(reader.result);};reader.readAsDataURL(file);});}
+function BookCover({book,pose="cover",large=false}:{book:Book;pose?:Book["pose"];large?:boolean}){
+  const color=cssColor(book.color,THEMES[Math.abs(book.title.length)%THEMES.length]);return <span className={"rl-book-cover pose-"+pose+(large?" large":"")} style={{"--book-color":color} as React.CSSProperties}>
+    {photoUrl(book.coverUrl)&&pose!=="spine"?<img src={photoUrl(book.coverUrl)} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>:null}
+    <span className="rl-cover-type"><BookMarked size={pose==="spine"?10:18}/><strong>{book.title}</strong><span>{book.author}</span></span>
+  </span>;
+}
+function IconButton({children,label,onClick,disabled=false}:{children:ReactNode;label:string;onClick:()=>void;disabled?:boolean}){return <button type="button" className="rl-icon" aria-label={label} title={label} onClick={onClick} disabled={disabled}>{children}</button>;}
+function Modal({children,title,onClose,wide=false}:{children:ReactNode;title:string;onClose:()=>void;wide?:boolean}){
+  const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{const d=ref.current;d?.showModal();return()=>d?.close();},[]);
+  return <dialog ref={ref} className={"rl-modal"+(wide?" wide":"")} onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===e.currentTarget)onClose();}} aria-label={title}><section><header className="rl-modal-header"><div><span className="rl-kicker">Livros</span><h2>{title}</h2></div><IconButton label="Fechar" onClick={onClose}><X size={21}/></IconButton></header>{children}</section></dialog>;
+}
+function Empty({title,body,action}:{title:string;body:string;action?:ReactNode}){return <div className="rl-empty"><BookOpen size={38}/><h3>{title}</h3><p>{body}</p>{action}</div>;}
+function useNoise(){const node=useRef<{ctx:AudioContext;source:AudioBufferSourceNode;gain:GainNode}|null>(null);const [sound,setSound]=useState("off");function stop(){if(node.current){try{node.current.source.stop();}catch{}void node.current.ctx.close();node.current=null;}setSound("off");}
+  function play(kind:string){stop();if(kind==="off")return;try{const AC=window.AudioContext;if(!AC)return;const ctx=new AC(), buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);let last=0;for(let i=0;i<data.length;i++){const n=Math.random()*2-1;last=(last+.025*n)/1.025;data[i]=kind==="rain"?n*.25:last*3;}const source=ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();source.buffer=buffer;source.loop=true;filter.type="lowpass";filter.frequency.value=kind==="rain"?3800:700;gain.gain.value=.2;source.connect(filter).connect(gain).connect(ctx.destination);source.start();void ctx.resume();node.current={ctx,source,gain};setSound(kind);}catch{setSound("off");}}
+  useEffect(()=>()=>{if(node.current){try{node.current.source.stop();}catch{}void node.current.ctx.close();}},[]);return {sound,play,stop};}
+function VoiceInput({onText,onAudio}:{onText:(text:string)=>void;onAudio:(url:string)=>void}){
+  const [recording,setRecording]=useState(false),[message,setMessage]=useState("");const ref=useRef<{rec:MediaRecorder;stream:MediaStream;timeout:ReturnType<typeof setTimeout>}|null>(null);
+  useEffect(()=>()=>{if(ref.current){clearTimeout(ref.current.timeout);if(ref.current.rec.state!=="inactive")ref.current.rec.stop();ref.current.stream.getTracks().forEach(t=>t.stop());}},[]);
+  const record=async()=>{if(ref.current){if(ref.current.rec.state!=="inactive")ref.current.rec.stop();return;}try{if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setMessage("Seu navegador não oferece gravação.");return;}const stream=await navigator.mediaDevices.getUserMedia({audio:true}),rec=new MediaRecorder(stream,{audioBitsPerSecond:24000}),chunks:Blob[]=[];rec.ondataavailable=e=>{chunks.push(e.data);};rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"});const reader=new FileReader();reader.onload=()=>onAudio(String(reader.result));reader.readAsDataURL(blob);stream.getTracks().forEach(t=>t.stop());if(ref.current)clearTimeout(ref.current.timeout);ref.current=null;setRecording(false);};rec.start();ref.current={rec,stream,timeout:setTimeout(()=>{if(rec.state!=="inactive")rec.stop();},20000)};setRecording(true);setMessage("Gravação local por até 20 segundos.");}catch{setMessage("Não foi possível usar o microfone. Digite o insight.");}};
+  const dictate=()=>{type Rec={lang:string;interimResults:boolean;onresult:((e:{results:ArrayLike<ArrayLike<{transcript:string}>>})=>void)|null;onerror:(()=>void)|null;start:()=>void};const w=window as unknown as {SpeechRecognition?:new()=>Rec;webkitSpeechRecognition?:new()=>Rec};const C=w.SpeechRecognition||w.webkitSpeechRecognition;if(!C){setMessage("Ditado indisponível neste navegador; use gravação local.");return;}if(!window.confirm("O ditado pode usar o serviço de reconhecimento de voz do seu navegador. Deseja continuar?"))return;const rec=new C();rec.lang="pt-BR";rec.interimResults=false;rec.onresult=e=>onText(e.results[0][0].transcript);rec.onerror=()=>setMessage("Ditado não disponível.");try{rec.start();}catch{setMessage("Não foi possível iniciar o ditado.");}};
+  return <div><div className="rl-row"><button type="button" className={"rl-chip"+(recording?" active":"")} onClick={record}><Mic size={16}/>{recording?"Parar áudio":"Gravar áudio"}</button><button type="button" className="rl-chip" onClick={dictate}>Ditar texto</button></div>{message&&<p className="rl-muted rl-small" role="status">{message}</p>}</div>;
+}
 
-const STATUS_COLOR: Record<string, string> = {
-  Lendo: "var(--success)",
-  Finalizado: "var(--primary)",
-  Concluído: "var(--primary)",
-  "Próxima Leitura": "var(--secondary)",
-  "Para ler": "var(--secondary)",
-  Pausado: "var(--c-pink)",
-  Abandonado: "var(--danger)",
-};
-
-const STORAGE_KEY = "livros-data";
-
-export default function LivrosPage() {
-  const [books, setBooks] = useState<Book[]>(() => {
-    if (typeof window === "undefined") return BOOKS as Book[];
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : (BOOKS as Book[]);
-    } catch {
-      return BOOKS as Book[];
-    }
-  });
-
-  const [showForm, setShowForm] = useState(false);
-  const [pageInputs, setPageInputs] = useState<Record<string, string>>({});
-  const [ratingHover, setRatingHover] = useState<Record<string, number>>({});
-
-  const [form, setForm] = useState({
-    title: "",
-    author: "",
-    totalPages: "",
-    status: "Para ler" as Book["status"],
-    coverUrl: "",
-    genre: "",
-  });
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
-  }, [books]);
-
-  const reading = books.filter((b) => b.status === "Lendo").length;
-  const finished = books.filter((b) => b.status === "Finalizado" || b.status === "Concluído").length;
-  const pagesRead = books.reduce((a, b) => a + b.currentPage, 0);
-
-  function handleAddBook() {
-    if (!form.title.trim() || !form.author.trim()) return;
-    const newBook: Book = {
-      id: `bk-${Date.now()}`,
-      title: form.title.trim(),
-      author: form.author.trim(),
-      genre: form.genre ? [form.genre.trim()] : [],
-      status: form.status,
-      currentPage: 0,
-      totalPages: Number(form.totalPages) || 0,
-      coverUrl: form.coverUrl || undefined,
-    };
-    setBooks((prev) => [...prev, newBook]);
-    setForm({ title: "", author: "", totalPages: "", status: "Para ler", coverUrl: "", genre: "" });
-    setShowForm(false);
+export default function LivrosPage(){
+  const [books,setBooks]=useState<Book[]>([]),[data,setData]=useState<ReadingState>(freshState),[ready,setReady]=useState(false),[demo,setDemo]=useState(false),[error,setError]=useState(""),[toast,setToast]=useState("");
+  const live=useRef({books:[] as Book[],data:freshState()}),remember=useRef<typeof live.current|null>(null),invalid=useRef(false);
+  const [tab,setTab]=useState<Tab>("home"),[modal,setModal]=useState<"book"|"add"|"insight"|"word"|"goal"|"setup"|"finish"|"summary"|"decor"|null>(null),[selected,setSelected]=useState(""),[flip,setFlip]=useState(false);
+  const [form,setForm]=useState<FormBook>(EMPTY_BOOK),[editing,setEditing]=useState<string|null>(null),[query,setQuery]=useState(""),[filter,setFilter]=useState("Todos"),[sort,setSort]=useState("Ordem da estante"),[remoteQuery,setRemoteQuery]=useState(""),[remote,setRemote]=useState<SearchBook[]>([]),[remoteBusy,setRemoteBusy]=useState(false),[remoteMessage,setRemoteMessage]=useState("");
+  const [insightQuery,setInsightQuery]=useState(""),[insightFilter,setInsightFilter]=useState("Todos"),[insight,setInsight]=useState<Insight|null>(null),[word,setWord]=useState<Word|null>(null),[wordQuery,setWordQuery]=useState(""),[insightMode,setInsightMode]=useState<"notes"|"words">("notes"),[folderName,setFolderName]=useState(""),[newFolder,setNewFolder]=useState(false);
+  const [scope,setScope]=useState<ViewPeriod>("Semana"),[anchor,setAnchor]=useState(dayKey),[calendar,setCalendar]=useState(dayKey),[pickedDay,setPickedDay]=useState(""),[goalM,setGoalM]=useState("210"),[goalB,setGoalB]=useState("12"),[mode,setMode]=useState<ActiveReading["mode"]>("focus"),[minutes,setMinutes]=useState("25"),[endPage,setEndPage]=useState(""),[endUnit,setEndUnit]=useState<"page"|"percent">("page"),[manualMinutes,setManualMinutes]=useState(""),[manualDate,setManualDate]=useState(dayKey),[endingNote,setEndingNote]=useState(""),[isManual,setIsManual]=useState(false),[completeBook,setCompleteBook]=useState(false),[sessionView,setSessionView]=useState(false),[summary,setSummary]=useState<ReadingSession|null>(null),[clock,setClock]=useState(Date.now()),[hideFocus,setHideFocus]=useState(false),[arranging,setArranging]=useState(false);
+  const noise=useNoise();
+  const [compactShelf,setCompactShelf]=useState(false);
+  useEffect(()=>{const m=window.matchMedia("(max-width: 760px)"); const update=()=>setCompactShelf(m.matches); update();m.addEventListener("change",update);return()=>m.removeEventListener("change",update);},[]);
+  const shelfSize=compactShelf?3:6;
+  useEffect(()=>{try{
+    const raw=localStorage.getItem(BOOKS_KEY),stored=raw?JSON.parse(raw):BOOKS;
+    if(!Array.isArray(stored))throw new Error("Biblioteca inválida");const stateRaw=localStorage.getItem(STATE_KEY),st=stateRaw?normalizeState(JSON.parse(stateRaw)):freshState();
+    live.current={books:stored as Book[],data:st};setBooks(live.current.books);setData(st);
+    }catch{invalid.current=true;setError("Não foi possível abrir os registros existentes. Para protegê-los, as gravações foram bloqueadas nesta tela.");}finally{setReady(true);}
+  },[]);
+  function commit(nextBooks:Book[]|null,nextData:ReadingState|null){
+    const b=nextBooks??live.current.books,d=nextData??live.current.data;
+    if(invalid.current&&!demo){setError("Registros protegidos após falha de leitura.");return false;}
+    if(!demo){let beforeBooks:string|null=null,beforeState:string|null=null;try{beforeBooks=localStorage.getItem(BOOKS_KEY);beforeState=localStorage.getItem(STATE_KEY);if(nextBooks)localStorage.setItem(BOOKS_KEY,JSON.stringify(b));if(nextData)localStorage.setItem(STATE_KEY,JSON.stringify(d));}catch{try{if(nextBooks){if(beforeBooks===null)localStorage.removeItem(BOOKS_KEY);else localStorage.setItem(BOOKS_KEY,beforeBooks);}if(nextData){if(beforeState===null)localStorage.removeItem(STATE_KEY);else localStorage.setItem(STATE_KEY,beforeState);}}catch{}setError("Sem espaço para salvar. Seus registros anteriores foram mantidos quando possível.");return false;}}
+    live.current={books:b,data:d};setBooks(b);setData(d);return true;
   }
+  function setPart(p:Partial<ReadingState>){return commit(null,{...live.current.data,...p});}
+  function changeBook(id:string,p:Partial<Book>){return commit(live.current.books.map(b=>b.id===id?{...b,...p}:b),null);}
+  function flash(t:string){setToast(t);window.setTimeout(()=>setToast(x=>x===t?"":x),3200);}
+  function switchDemo(){if(data.active){flash("Conclua sua sessão antes de trocar o modo.");return;}if(!demo){remember.current=live.current;live.current={books:demoBooks.map(x=>({...x})),data:demoState()};setDemo(true);}else{live.current=remember.current??{books:[],data:freshState()};setDemo(false);}setBooks(live.current.books);setData(live.current.data);setTab("home");setModal(null);}
+  useEffect(()=>{if(!data.active)return;const t=window.setInterval(()=>setClock(Date.now()),400);return()=>clearInterval(t);},[data.active]);
+  const selectedBook=books.find(b=>b.id===selected),activeBook=data.active&&books.find(b=>b.id===data.active?.bookId);
+  const visibleBooks=books.filter(b=>!b.archived),reading=visibleBooks.filter(b=>bookStatus(b.status)==="Lendo"),total=sumSessions(data.sessions),week=periods(data.sessions,"Semana"),annual=periods(data.sessions,"Ano"),score=rewards(data,visibleBooks),badges=achievements(data.sessions,visibleBooks,data.insights);
+  const weeklyGoal=Math.max(1,data.weeklyGoal*60),goalPct=Math.min(100,Math.round(week.seconds/weeklyGoal*100)),yearDone=visibleBooks.filter(b=>bookStatus(b.status)==="Concluído"&&b.finishedAt&&dayKey(b.finishedAt).slice(0,4)===dayKey().slice(0,4)).length;
+  const filtered=useMemo(()=>{let arr=books.filter(b=>(filter==="Arquivados"?b.archived:!b.archived)&&(filter==="Todos"||filter==="Arquivados"||bookStatus(b.status)===filter)&&[b.title,b.author,...(Array.isArray(b.genre)?b.genre:[])].join(" ").toLowerCase().includes(query.toLowerCase()));if(sort!=="Ordem da estante"){arr=arr.slice().sort((a,b)=>sort==="Título"?a.title.localeCompare(b.title,"pt-BR"):sort==="Páginas"?b.totalPages-a.totalPages:sort==="Avaliação"?(b.rating||0)-(a.rating||0):data.insights.filter(x=>x.bookId===b.id).length-data.insights.filter(x=>x.bookId===a.id).length);}return arr;},[books,query,filter,sort,data.insights]);
+  const currentPeriod=periods(data.sessions,scope,anchor),monthDate=fromKey(calendar),first=dayKey(new Date(monthDate.getFullYear(),monthDate.getMonth(),1)),calendarStart=shiftDay(first,-fromKey(first).getDay()),days=Array.from({length:42},(_,i)=>shiftDay(calendarStart,i)),activeDays=new Set(data.sessions.filter(s=>s.seconds>0||s.pages>0).map(s=>dayKey(s.date)));
+  const activeElapsed=data.active?elapsedSeconds(data.active,clock):0,remaining=data.active?.mode==="focus"?Math.max(0,data.active.targetSeconds-activeElapsed):activeElapsed;
+  const screenSeconds=data.active?.mode==="focus"&&remaining===0?activeElapsed:remaining;
+  function openBook(id:string){setSelected(id);setFlip(false);setModal("book");}
+  function getBook(id:string){return books.find(b=>b.id===id);}
+  function openAdd(b?:Book){setEditing(b?.id??null);setForm(b?readBookForm(b):{...EMPTY_BOOK});setRemoteQuery("");setRemote([]);setRemoteMessage("");setModal("add");}
+  function saveBook(e:FormEvent){e.preventDefault();if(!form.title.trim()||!form.author.trim())return;const prev=editing?live.current.books.find(b=>b.id===editing):undefined;const page=safeNum(form.currentPage),max=safeNum(form.totalPages);const b:Book={...prev,id:prev?.id??makeId(),title:form.title.trim(),author:form.author.trim(),totalPages:max,currentPage:form.status==="Concluído"&&max?max:max?Math.min(page,max):page,status:form.status,coverUrl:photoUrl(form.coverUrl),genre:form.genre.split(",").map(x=>x.trim()).filter(Boolean),synopsis:form.synopsis,isbn:form.isbn,format:form.format,color:form.color,pose:form.pose,createdAt:prev?.createdAt??new Date().toISOString(),finishedAt:form.status==="Concluído"?(prev?.finishedAt??new Date().toISOString()):undefined};if(commit(editing?live.current.books.map(x=>x.id===editing?b:x):[...live.current.books,b],null)){setModal(null);flash(editing?"Livro atualizado":"Livro na estante!");}}
+  async function searchBooks(term=remoteQuery){if(!term.trim())return;setRemoteBusy(true);setRemoteMessage("");setRemote([]);try{const isISBN=/^[\d\-Xx]{10,17}$/.test(term.trim()),p=new URLSearchParams({[isISBN?"isbn":"q"]:term.trim(),limit:"12",fields:"key,title,author_name,cover_i,number_of_pages_median,first_publish_year,isbn,subject"});const response=await fetch("https://openlibrary.org/search.json?"+p.toString());if(!response.ok)throw new Error();const result=await response.json();setRemote(Array.isArray(result.docs)?result.docs:[]);if(!result.docs?.length)setRemoteMessage("Nenhum resultado. Você pode cadastrar manualmente.");}catch{setRemoteMessage("Catálogo indisponível. O cadastro manual está disponível.");}finally{setRemoteBusy(false);}}
+  function chooseRemote(b:SearchBook){setForm(f=>({...f,title:b.title,author:b.author_name?.join(", ")||"",totalPages:b.number_of_pages_median?String(b.number_of_pages_median):"",coverUrl:b.cover_i?"https://covers.openlibrary.org/b/id/"+b.cover_i+"-M.jpg":"",genre:b.subject?.slice(0,3).join(", ")||"",isbn:b.isbn?.[0]||""}));setRemote([]);setRemoteMessage("Confira a edição e o número de páginas antes de salvar.");}
+  async function scan(file:File){type Detector={detect:(img:ImageBitmap)=>Promise<{rawValue:string}[]>};const C=(window as unknown as {BarcodeDetector?:new(o:{formats:string[]})=>Detector}).BarcodeDetector;if(!C){setRemoteMessage("Leitor de código indisponível aqui. Digite o ISBN ou pesquise pelo título.");return;}try{const image=await createImageBitmap(file);const result=await new C({formats:["ean_13","ean_8","upc_a","upc_e"]}).detect(image);image.close();if(!result.length){setRemoteMessage("Não identifiquei um ISBN. Fotografe o código de barras ou digite o número.");return;}const code=result[0].rawValue;setRemoteQuery(code);setForm(f=>({...f,isbn:code}));await searchBooks(code);}catch{setRemoteMessage("Não foi possível ler a imagem. Use ISBN manual.");}}
+  function openInsight(bid?:string,existing?:Insight){setInsight(existing?{...existing}:{id:makeId(),bookId:bid??"",title:"",body:"",folder:"",date:new Date().toISOString(),favorite:false});setModal("insight");}
+  function saveInsight(e:FormEvent){e.preventDefault();if(!insight||(!insight.body.trim()&&!insight.audio&&!insight.photo))return;const d=live.current.data,old=d.insights.some(x=>x.id===insight.id),next={...insight,title:insight.title.trim()||insight.body.trim().slice(0,55)||"Registro de leitura"};const active=d.active&&d.active.bookId===next.bookId&&!d.active.insightIds.includes(next.id)?{...d.active,insightIds:[...d.active.insightIds,next.id]}:d.active;if(setPart({insights:old?d.insights.map(x=>x.id===next.id?next:x):[...d.insights,next],active})){setModal(null);flash("Insight salvo");}}
+  function openWord(bid?:string,existing?:Word){setWord(existing?{...existing}:{id:makeId(),word:"",meaning:"",translation:"",bookId:bid??"",date:new Date().toISOString(),favorite:false});setModal("word");}
+  function saveWord(e:FormEvent){e.preventDefault();if(!word?.word.trim())return;const old=data.words.some(w=>w.id===word.id);if(setPart({words:old?data.words.map(w=>w.id===word.id?word:w):[...data.words,word]})){setModal(null);flash("Palavra salva");}}
+  const notes=data.insights.filter(n=>(insightFilter==="Todos"||insightFilter==="Favoritos"&&n.favorite||insightFilter===n.folder)&&[n.title,n.body,n.folder,getBook(n.bookId)?.title].join(" ").toLowerCase().includes(insightQuery.toLowerCase())).slice().sort((a,b)=>b.date.localeCompare(a.date));
+  const words=data.words.filter(w=>[w.word,w.meaning,w.translation,getBook(w.bookId)?.title].join(" ").toLowerCase().includes(wordQuery.toLowerCase())).slice().reverse();
+  function beginSetup(b?:Book,manual=false){if(data.active){setSessionView(true);setModal(null);return;}setSelected(b?.id||reading[0]?.id||visibleBooks[0]?.id||"");setMode("focus");setMinutes("25");setIsManual(manual);setManualDate(dayKey());setManualMinutes("");setEndPage(b?String(current(b)):"");setEndingNote("");setCompleteBook(false);setModal("setup");}
+  function begin(e:FormEvent){e.preventDefault();const b=selectedBook;if(!b)return;if(isManual){setEndPage(String(current(b)));setEndUnit("page");setModal("finish");return;}const a=startReading(b,mode,Number(minutes),makeId());if(commit(live.current.books.map(x=>x.id===b.id?{...x,status:"Lendo"}:x),{...live.current.data,active:a})){setClock(Date.now());setModal(null);setSessionView(true);setHideFocus(false);}}
+  function openFinish(){if(!data.active||!activeBook)return;setSelected(activeBook.id);setEndPage(String(current(activeBook)));setEndUnit("page");setEndingNote("");setCompleteBook(false);setIsManual(false);setModal("finish");}
+  function saveSession(e:FormEvent){e.preventDefault();const b=selectedBook;const d=live.current.data;if(!b)return;const old=d.active;const a=isManual?{...startReading(b,"free",0,makeId(),fromKey(manualDate).getTime()),resumedAt:null,elapsed:safeNum(Number(manualMinutes)*60,86400)}:old;if(!a||a.bookId!==b.id||d.sessions.some(s=>s.id===a.id))return;let end=endUnit==="percent"&&b.totalPages>0?Math.round(Number(endPage)/100*b.totalPages):safeNum(endPage);if(completeBook&&b.totalPages)end=b.totalPages;const session=finishReading(a,b,end,Date.now());if(session.seconds<=0&&session.pages<=0){flash("Registre um tempo ou páginas para concluir.");return;}let nextInsights=d.insights;if(endingNote.trim()){const n:Insight={id:makeId(),bookId:b.id,title:endingNote.trim().slice(0,55),body:endingNote.trim(),folder:"",favorite:false,date:new Date().toISOString(),page:end};session.insightIds=[...session.insightIds,n.id];nextInsights=[...d.insights,n];}const nextBook=updatedPage(b,end,completeBook,new Date().toISOString());if(commit(live.current.books.map(x=>x.id===b.id?nextBook:x),{...d,sessions:[...d.sessions,session],insights:nextInsights,active:null})){noise.stop();setSessionView(false);setSummary(session);setModal("summary");flash("Sessão registrada");}}
+  function discardSession(){if(!window.confirm("Descartar somente este cronômetro? Insights já salvos permanecem."))return;if(setPart({active:null})){noise.stop();setSessionView(false);setModal(null);}}
+  function moveBook(id:string,direction:number){const list=live.current.books,index=list.findIndex(b=>b.id===id);commit(moveItem(list,index,index+direction),null);}
+  function poseBook(id:string,pose:NonNullable<Book["pose"]>){changeBook(id,{pose});}
+  function toggleFavorite(b:Book){if(!b.favorite&&visibleBooks.filter(x=>x.favorite).length>=3){flash("Escolha até três livros favoritos.");return;}changeBook(b.id,{favorite:!b.favorite});}
+  function markFinished(b:Book){const next=updatedPage(b,b.totalPages||current(b),true);if(commit(live.current.books.map(x=>x.id===b.id?next:x),null)){flash("Leitura concluída");setModal(null);}}
+  function changePeriod(dir:number){const date=fromKey(anchor);if(scope==="Semana")setAnchor(shiftDay(anchor,dir*7));else if(scope==="Mês")setAnchor(dayKey(new Date(date.getFullYear(),date.getMonth()+dir,1)));else setAnchor(dayKey(new Date(date.getFullYear()+dir,0,1)));}
+  function moveMonth(dir:number){setCalendar(dayKey(new Date(monthDate.getFullYear(),monthDate.getMonth()+dir,1)));setPickedDay("");}
+  function openGoals(){setGoalM(String(data.weeklyGoal));setGoalB(String(data.annualGoal));setModal("goal");}
+  function buyDecor(id:string){const item=DECORATIONS.find(x=>x.id===id);if(!item||data.ownedDecor.includes(id)||score.balance<item.price)return;if(setPart({ownedDecor:[...data.ownedDecor,id],shelfDecor:[...data.shelfDecor,id],spent:data.spent+item.price}))flash(item.name+" desbloqueado.");}
+  function toggleDecor(id:string){setPart({shelfDecor:data.shelfDecor.includes(id)?data.shelfDecor.filter(x=>x!==id):[...data.shelfDecor,id]});}
+  function claimWeek(){const key=mondayKey();if(week.seconds<900||data.claimedWeeks.includes(key))return;if(setPart({claimedWeeks:[...data.claimedWeeks,key]}))flash("Presente semanal: +15 pontos");}
+  function exportSummary(s:ReadingSession){const b=getBook(s.bookId),canvas=document.createElement("canvas");canvas.width=1080;canvas.height=1920;const c=canvas.getContext("2d");if(!c)return;const g=c.createLinearGradient(0,0,1080,1920);g.addColorStop(0,"#14273e");g.addColorStop(1,"#315b87");c.fillStyle=g;c.fillRect(0,0,1080,1920);c.textAlign="center";c.fillStyle="#d4e5f5";c.font="32px sans-serif";c.fillText("SECOND BRAIN • LEITURA",540,170);c.font="bold 58px Georgia";const title=(b?.title||"Sessão de leitura").split(" ");let line="",y=500;for(const part of title){const next=(line+" "+part).trim();if(c.measureText(next).width>900){c.fillText(line,540,y);y+=74;line=part;}else line=next;}c.fillText(line,540,y);c.font="32px sans-serif";c.fillText(b?.author||"",540,y+65);c.fillStyle="#fff";c.font="bold 116px Georgia";c.fillText(timeLabel(s.seconds),540,970);c.font="36px sans-serif";c.fillText("Tempo de leitura",540,1030);c.font="bold 90px Georgia";c.fillText(String(s.pages),540,1230);c.font="36px sans-serif";c.fillText("páginas",540,1280);c.fillText(displayDate(s.date),540,1720);const a=document.createElement("a");a.href=canvas.toDataURL("image/png");a.download="minha-leitura.png";a.click();}
 
-  function updatePages(id: string, delta?: number) {
-    setBooks((prev) =>
-      prev.map((b) => {
-        if (b.id !== id) return b;
-        const rawInput = pageInputs[id];
-        const newPage = delta !== undefined
-          ? Math.min(b.totalPages, b.currentPage + delta)
-          : rawInput !== undefined
-            ? Math.min(b.totalPages, Math.max(0, Number(rawInput)))
-            : b.currentPage;
-        return { ...b, currentPage: isNaN(newPage) ? b.currentPage : newPage };
-      })
-    );
-    setPageInputs((prev) => { const n = { ...prev }; delete n[id]; return n; });
-  }
-
-  function setRating(id: string, rating: number) {
-    setBooks((prev) => prev.map((b) => (b.id === id ? { ...b, rating } : b)));
-  }
-
-  async function sendToKindle(book: Book) {
-    try {
-      const res = await fetch("/api/automations/kindle/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: book.title, author: book.author }),
-      });
-      if (res.ok) {
-        alert(`"${book.title}" enviado para o Kindle!`);
-      } else {
-        alert(`Erro ao enviar "${book.title}" (status ${res.status})`);
-      }
-    } catch {
-      alert(`Erro de conexão ao enviar "${book.title}"`);
-    }
-  }
-
-  return (
-    <div className="mx-auto max-w-7xl space-y-7">
-      <PageHeader
-        title="Livros"
-        subtitle="Sua biblioteca pessoal"
-        icon={<BookOpen size={24} />}
-        accent="var(--c-amber)"
-        action={
-          <button
-            onClick={() => setShowForm((v) => !v)}
-            className="flex items-center gap-2 rounded-xl bg-c-amber px-4 py-2.5 text-sm font-bold text-white shadow-[var(--shadow-glow)] transition-transform hover:scale-[1.03]"
-          >
-            <Plus size={16} /> Novo livro
-          </button>
-        }
-      />
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard index={0} label="Lendo agora" value={reading} icon={<BookOpen size={18} />} accent="var(--success)" />
-        <StatCard index={1} label="Finalizados" value={finished} icon={<BookOpen size={18} />} accent="var(--primary)" hint="Meta: 12 no ano" />
-        <StatCard index={2} label="Páginas lidas" value={pagesRead.toLocaleString("pt-BR")} icon={<BookOpen size={18} />} accent="var(--secondary)" />
-        <StatCard index={3} label="Na estante" value={books.length} icon={<BookOpen size={18} />} accent="var(--c-amber)" />
-      </div>
-
-      {/* Form de novo livro */}
-      <AnimatePresence>
-        {showForm && (
-          <motion.div
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Card>
-              <div className="flex items-center justify-between mb-4">
-                <SectionTitle>Novo livro</SectionTitle>
-                <button onClick={() => setShowForm(false)} className="text-text-muted hover:text-text transition-colors">
-                  <X size={18} />
-                </button>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-text-muted">Título</label>
-                  <input
-                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-c-amber/40"
-                    placeholder="Ex: Hábitos Atômicos"
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-text-muted">Autor</label>
-                  <input
-                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-c-amber/40"
-                    placeholder="Ex: James Clear"
-                    value={form.author}
-                    onChange={(e) => setForm({ ...form, author: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-text-muted">Total de páginas</label>
-                  <input
-                    type="number"
-                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-c-amber/40"
-                    placeholder="320"
-                    value={form.totalPages}
-                    onChange={(e) => setForm({ ...form, totalPages: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-text-muted">Status</label>
-                  <select
-                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-c-amber/40"
-                    value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value as Book["status"] })}
-                  >
-                    {["Lendo", "Para ler", "Concluído", "Abandonado"].map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-text-muted">Gênero</label>
-                  <input
-                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-c-amber/40"
-                    placeholder="Ex: Ficção científica"
-                    value={form.genre}
-                    onChange={(e) => setForm({ ...form, genre: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-text-muted">Capa URL (opcional)</label>
-                  <input
-                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-c-amber/40"
-                    placeholder="https://..."
-                    value={form.coverUrl}
-                    onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="mt-4 flex justify-end gap-2">
-                <button
-                  onClick={() => setShowForm(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-sm text-text-muted hover:text-text transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleAddBook}
-                  className="flex items-center gap-2 rounded-xl bg-c-amber px-4 py-2 text-sm font-bold text-white transition-transform hover:scale-[1.02]"
-                >
-                  <Check size={15} /> Adicionar livro
-                </button>
-              </div>
-            </Card>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <Card>
-        <SectionTitle action={<Badge color="var(--c-amber)">{books.length} livros</Badge>}>Biblioteca</SectionTitle>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {books.map((b, i) => {
-            const progress = pct(b.currentPage, b.totalPages);
-            const statusColor = STATUS_COLOR[b.status] ?? "var(--text-muted)";
-            const hover = ratingHover[b.id] ?? 0;
-            return (
-              <motion.div
-                key={b.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.06 }}
-                className="group overflow-hidden rounded-2xl border border-border bg-surface-2/40 transition-all hover:-translate-y-1 hover:shadow-[var(--shadow-md)]"
-              >
-                <div className="relative flex h-40 items-end justify-center overflow-hidden bg-gradient-to-br from-primary/30 via-secondary/20 to-accent/20 p-4">
-                  {b.coverUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={b.coverUrl} alt={b.title} className="absolute inset-0 h-full w-full object-cover opacity-60" />
-                  ) : (
-                    <BookOpen className="absolute right-3 top-3 text-text/20" size={40} />
-                  )}
-                  <span className="z-10 text-center text-sm font-extrabold leading-tight">{b.title}</span>
-                </div>
-                <div className="p-3">
-                  <p className="truncate text-xs text-text-muted">{b.author}</p>
-                  <div className="mt-2 flex items-center justify-between">
-                    <Badge color={statusColor}>{b.status}</Badge>
-                    {/* Rating clicável */}
-                    <span className="flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          onMouseEnter={() => setRatingHover({ ...ratingHover, [b.id]: star })}
-                          onMouseLeave={() => setRatingHover({ ...ratingHover, [b.id]: 0 })}
-                          onClick={() => setRating(b.id, star)}
-                          className="transition-transform hover:scale-110"
-                          style={{ color: star <= (hover || b.rating || 0) ? "var(--c-amber)" : "var(--border)" }}
-                        >
-                          <Star size={12} fill="currentColor" />
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                  <div className="mt-2.5">
-                    <ProgressBar value={progress} color={statusColor} />
-                    <p className="mt-1 text-[11px] text-text-muted">{b.currentPage}/{b.totalPages} pág · {progress}%</p>
-                  </div>
-
-                  {/* Controles de páginas para livros "Lendo" */}
-                  {b.status === "Lendo" && (
-                    <div className="mt-2.5 space-y-1.5">
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => updatePages(b.id, 10)}
-                          className="rounded-lg border border-border px-2 py-0.5 text-[11px] font-semibold hover:bg-surface-2 transition-colors"
-                        >
-                          +10
-                        </button>
-                        <button
-                          onClick={() => updatePages(b.id, 25)}
-                          className="rounded-lg border border-border px-2 py-0.5 text-[11px] font-semibold hover:bg-surface-2 transition-colors"
-                        >
-                          +25
-                        </button>
-                        <input
-                          type="number"
-                          placeholder="Pág."
-                          className="w-14 rounded-lg border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] focus:outline-none focus:ring-1 focus:ring-c-amber/40"
-                          value={pageInputs[b.id] ?? ""}
-                          onChange={(e) => setPageInputs({ ...pageInputs, [b.id]: e.target.value })}
-                          onKeyDown={(e) => { if (e.key === "Enter") updatePages(b.id); }}
-                        />
-                        {pageInputs[b.id] !== undefined && (
-                          <button
-                            onClick={() => updatePages(b.id)}
-                            className="rounded-lg bg-c-amber px-1.5 py-0.5 text-[11px] font-bold text-white"
-                          >
-                            OK
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Botão Kindle */}
-                  <button
-                    onClick={() => sendToKindle(b)}
-                    className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-border py-1 text-[11px] font-semibold text-text-muted hover:text-text hover:bg-surface-2 transition-colors"
-                  >
-                    <Send size={11} /> Enviar para Kindle
-                  </button>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      </Card>
-    </div>
-  );
+  const nav=(t:Tab)=>{setTab(t);setModal(null);window.scrollTo({top:0,behavior:"smooth"});};
+  const shelfRow=(items:Book[],small=false)=> <div key={items.map(b=>b.id).join("|")} className={"rl-shelf"+(small?" compact":"")}>{items.map(b=><div className={"rl-shelf-item "+(arranging?"arranging":"")} key={b.id}><button type="button" className="rl-book-button" aria-label={"Abrir "+b.title} onClick={()=>openBook(b.id)}><BookCover book={b} pose={small?"cover":b.pose||"cover"}/>{!small&&<i className="rl-book-status-dot" style={{background:STATUS_COLOR[bookStatus(b.status)]}} title={bookStatus(b.status)}/>}</button>{arranging&&!small&&<div className="rl-position"><IconButton label="Mover para esquerda" onClick={()=>moveBook(b.id,-1)}><ChevronLeft size={14}/></IconButton><IconButton label="Mover para direita" onClick={()=>moveBook(b.id,1)}><ChevronRight size={14}/></IconButton></div>}</div>)}</div>;
+  const heading=(title:string,subtitle:string,action?:ReactNode)=><div className="rl-heading"><div><h2>{title}</h2><p>{subtitle}</p></div>{action}</div>;
+  const metric=(icon:ReactNode,label:string,value:ReactNode)=><div className="rl-metric"><span>{icon}</span><strong>{value}</strong><p>{label}</p></div>;
+  if(!ready)return <div className="rl-root"><p className="rl-muted">Abrindo a biblioteca...</p></div>;
+  return <div className="rl-root">
+    <header className="rl-top"><div><div className="rl-kicker"><BookOpen size={16}/> SUA BIBLIOTECA</div><h1>Livros<span>.</span></h1><p>Seu tempo, suas histórias, tudo em um lugar.</p></div><div className="rl-row"><button className="rl-chip" onClick={switchDemo}>{demo?"Voltar aos meus livros":"Ver exemplo"}</button><IconButton label="Metas e personalização" onClick={openGoals}><Settings2 size={21}/></IconButton><button className="rl-primary" onClick={()=>openAdd()}><Plus size={19}/> Novo livro</button></div></header>
+    {demo&&<div className="rl-alert">Modo exemplo • nenhuma alteração é gravada na sua conta.</div>}
+    {error&&<p className="rl-alert" role="alert">{error}</p>}{toast&&<div className="rl-toast" role="status"><Check size={18}/>{toast}</div>}
+    <nav className="rl-nav" aria-label="Seções de livros">{TABS.map(t=><button key={t.id} onClick={()=>nav(t.id)} aria-current={tab===t.id?"page":undefined} className={tab===t.id?"active":""}><t.icon size={19}/><span>{t.label}</span></button>)}</nav>
+    {data.active&&!sessionView&&<div className="rl-resume"><BookOpen size={21}/><div><b>Sessão em andamento</b><span>{activeBook?.title} · {timeLabel(activeElapsed)}</span></div><button className="rl-primary" onClick={()=>setSessionView(true)}>Continuar <Play size={15}/></button></div>}
+    {tab==="home"&&<div className="rl-home">
+      {data.show.includes("goals")&&<section className="rl-main-stat">
+        <div className="rl-section-head"><span className="rl-kicker">SEU RITMO</span><button className="rl-text-button" onClick={openGoals}><Settings2 size={15}/> Metas</button></div>
+        <div className="rl-weekdays">{WEEKDAYS.map((name,i)=>{const day=shiftDay(mondayKey(),i),active=activeDays.has(day);return <div key={day}><span>{name}</span><i className={(active?"done ":"")+(day===dayKey()?"today":"")} aria-label={day+(active?", leitura registrada":"")}>{fromKey(day).getDate()}</i><b className={active?"checked":""}/></div>;})}</div>
+        <div className="rl-gauge"><svg viewBox="0 0 300 176" aria-hidden="true"><path d="M 19 157 A 131 131 0 0 1 281 157" pathLength="100" className="track"/><path d="M 19 157 A 131 131 0 0 1 281 157" pathLength="100" className="meter" strokeDasharray={goalPct+" 100"}/></svg><div><p>Leitura da semana</p><strong>{timeLabel(week.seconds)}</strong><span>da meta de {data.weeklyGoal} minutos</span></div></div>
+        <div className="rl-gauge-footer"><span>{goalPct}% concluído</span><button className="rl-text-button" onClick={()=>nav("reports")}>Ver relatórios <ChevronRight size={15}/></button></div>
+      </section>}
+      {data.show.includes("continue")&&<section className="rl-continue">{heading("Continue lendo","Sua próxima página está esperando.",<span className="rl-streak"><Flame size={19}/>{streak(data.sessions)} dias</span>)}
+        {reading.length?shelfRow(reading.slice(0,5),true):<Empty title="Seu próximo livro começa aqui" body="Adicione um título ou escolha um livro da sua estante." action={<button className="rl-primary" onClick={()=>visibleBooks.length?beginSetup():openAdd()}><Plus size={17}/> {visibleBooks.length?"Começar leitura":"Adicionar livro"}</button>}/>}
+        {reading.length>0&&<div className="rl-current-list">{reading.slice(0,3).map(b=><div key={b.id}><button className="rl-title-link" onClick={()=>openBook(b.id)}>{b.title}</button><div className="rl-mini-progress"><i style={{width:progress(b)+"%"}}/></div><span>{progress(b)}%</span><button className="rl-round-play" aria-label={"Ler "+b.title} onClick={()=>beginSetup(b)}><Play size={17} fill="currentColor"/></button></div>)}</div>}
+        {visibleBooks.length>0&&<button className="rl-secondary full" onClick={()=>beginSetup()}><Play size={17}/> Nova sessão</button>}
+        <button className="rl-text-button rl-manual" onClick={()=>beginSetup(undefined,true)}>Registrar uma leitura já feita</button>
+      </section>}
+      {data.show.includes("stats")&&<section className="rl-panel rl-overview">{heading("Seu progresso","Cada página conta.",<button className="rl-text-button" onClick={()=>nav("reports")}>Detalhes <ChevronRight size={15}/></button>)}<div className="rl-metrics">{metric(<Clock3 size={21}/>,"Tempo registrado",niceDuration(total.seconds))}{metric(<BookOpen size={21}/>,"Páginas na estante",visibleBooks.reduce((n,b)=>n+current(b),0))}{metric(<Trophy size={21}/>,"Livros concluídos",visibleBooks.filter(b=>bookStatus(b.status)==="Concluído").length)}</div><div className="rl-goal-line"><span>Meta de livros do ano</span><b>{yearDone}/{data.annualGoal}</b></div><div className="rl-mini-progress"><i style={{width:Math.min(100,yearDone/data.annualGoal*100)+"%"}}/></div><p className="rl-small rl-muted">Livros antigos sem data de término permanecem na estante, mas não entram na meta anual.</p></section>}
+      {data.show.includes("recent")&&<section className="rl-panel">{heading("Últimas leituras","Seu histórico de sessões.")}{data.sessions.length?data.sessions.slice(-4).reverse().map(s=><button className="rl-session-row" key={s.id} onClick={()=>{setSummary(s);setModal("summary");}}><span className="rl-row-icon"><BookOpen size={20}/></span><span><b>{getBook(s.bookId)?.title||"Livro removido"}</b><small>{displayDate(s.date)}</small></span><span><b>{niceDuration(s.seconds)}</b><small>{s.pages} pág.</small></span><ChevronRight size={16}/></button>):<Empty title="Nenhuma sessão registrada" body="Use o cronômetro ou registre uma leitura manual."/>}</section>}
+    </div>}
+    {tab==="library"&&<section className="rl-library">{heading("Minha estante",visibleBooks.length+" livros • "+reading.length+" em leitura",<div className="rl-row"><IconButton label={data.view==="grid"?"Ver estante":"Ver grade"} onClick={()=>setPart({view:data.view==="grid"?"shelf":"grid"})}>{data.view==="grid"?<LibraryBig size={20}/>:<Grid2X2 size={20}/>}</IconButton><IconButton label="Organizar posição dos livros" onClick={()=>setArranging(x=>!x)}><Settings2 size={20}/></IconButton><button className="rl-chip" onClick={()=>setModal("decor")}><Gift size={17}/> Decorar</button></div>)}
+      <div className="rl-search-row"><div className="rl-search"><Search size={18}/><input type="search" placeholder="Buscar título, autor ou gênero" value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label="Ordenar livros" value={sort} onChange={e=>setSort(e.target.value)}>{["Ordem da estante","Título","Páginas","Avaliação","Insights"].map(s=><option key={s}>{s}</option>)}</select></div>
+      <div className="rl-pills">{["Todos",...STATUSES,"Arquivados"].map(s=><button key={s} className={filter===s?"active":""} onClick={()=>setFilter(s)}>{s==="Todos"?"Todos":s}{STATUSES.includes(s as BookStatus)&&<i style={{background:STATUS_COLOR[s as BookStatus]}}/>}</button>)}</div>
+      {arranging&&<p className="rl-muted">Use as setas da estante ou abra um livro para escolher sua posição.</p>}
+      {filtered.length?(data.view==="shelf"?<div className="rl-shelves">{Array.from({length:Math.ceil(filtered.length/shelfSize)},(_,i)=>shelfRow(filtered.slice(i*shelfSize,i*shelfSize+shelfSize)))}{!query&&filter==="Todos"&&data.shelfDecor.length>0&&<div className="rl-decor-shelf">{data.shelfDecor.map(id=>{const d=DECORATIONS.find(x=>x.id===id);return d?<span key={id} title={d.name}>{d.symbol}</span>:null;})}</div>}</div>:<div className="rl-grid-books">{filtered.map(b=><button key={b.id} className="rl-grid-book" onClick={()=>openBook(b.id)}><BookCover book={b}/><strong>{b.title}</strong><small>{b.author}</small><span className="rl-status"><i style={{background:STATUS_COLOR[bookStatus(b.status)]}}/>{bookStatus(b.status)}</span><div className="rl-mini-progress"><i style={{width:progress(b)+"%"}}/></div><small>{progress(b)}%</small></button>)}</div>):<Empty title={query||filter!=="Todos"?"Nenhum livro encontrado":"Sua estante está esperando"} body={query?"Tente outro título ou autor.":"Adicione seu primeiro livro, cadastre pela capa ou pesquise no catálogo."} action={<button className="rl-primary" onClick={()=>openAdd()}><Plus size={17}/> Novo livro</button>}/>}
+      <div className="rl-shelf-legend">{STATUSES.map(s=><span key={s}><i style={{background:STATUS_COLOR[s]}}/>{s}</span>)}</div>
+    </section>}
+    {tab==="insights"&&<section>{heading("Memórias de leitura","Guarde as ideias que você quer reencontrar.",<button className="rl-primary" onClick={()=>insightMode==="notes"?openInsight():openWord()}><Plus size={17}/>{insightMode==="notes"?"Novo insight":"Nova palavra"}</button>)}<div className="rl-pills"><button className={insightMode==="notes"?"active":""} onClick={()=>setInsightMode("notes")}><Lightbulb size={16}/> Insights</button><button className={insightMode==="words"?"active":""} onClick={()=>setInsightMode("words")}><BookMarked size={16}/> Palavras</button></div>
+      {insightMode==="notes"?<><div className="rl-search"><Search size={18}/><input type="search" placeholder="Buscar nos seus insights" value={insightQuery} onChange={e=>setInsightQuery(e.target.value)}/></div><div className="rl-pills">{["Todos","Favoritos",...data.folders].map(f=><button key={f} className={insightFilter===f?"active":""} onClick={()=>setInsightFilter(f)}>{f} {f==="Todos"?data.insights.length:f==="Favoritos"?data.insights.filter(n=>n.favorite).length:data.insights.filter(n=>n.folder===f).length}</button>)}<button onClick={()=>setNewFolder(x=>!x)}><FolderPlus size={16}/> Nova pasta</button></div>
+      {newFolder&&<form className="rl-row rl-folder-form" onSubmit={e=>{e.preventDefault();const name=folderName.trim();if(name&&!["Todos","Favoritos",...data.folders].includes(name)&&setPart({folders:[...data.folders,name]})){setFolderName("");setNewFolder(false);}}}><input value={folderName} onChange={e=>setFolderName(e.target.value)} required placeholder="Nome da pasta"/><button className="rl-primary">Criar</button><IconButton label="Cancelar pasta" onClick={()=>setNewFolder(false)}><X size={18}/></IconButton></form>}
+      {notes.length?<div className="rl-note-grid">{notes.map((n,i)=><article className={"rl-note tone-"+(i%5)} key={n.id}><button className="rl-note-main" onClick={()=>openInsight(n.bookId,n)}><strong>{n.title}</strong>{n.photo&&<img src={photoUrl(n.photo)} alt="Página anotada"/>}<p>{n.body||"Registro de áudio"}</p><footer><span>{getBook(n.bookId)?.title||"Sem livro"}</span><span>{displayDate(n.date)}</span></footer></button><IconButton label={n.favorite?"Remover favorito":"Favoritar insight"} onClick={()=>setPart({insights:data.insights.map(x=>x.id===n.id?{...x,favorite:!x.favorite}:x)})}><Star size={20} fill={n.favorite?"currentColor":"none"}/></IconButton></article>)}</div>:<Empty title="Uma ideia pode mudar tudo" body="Anote um pensamento, uma frase sua ou grave um áudio curto." action={<button className="rl-primary" onClick={()=>openInsight()}><Lightbulb size={17}/> Registrar insight</button>}/>}</>:<><div className="rl-search"><Search size={18}/><input type="search" placeholder="Procurar palavra, significado ou tradução" value={wordQuery} onChange={e=>setWordQuery(e.target.value)}/></div>{words.length?<div className="rl-word-grid">{words.map(w=><article className="rl-panel" key={w.id}><button className="rl-word-main" onClick={()=>openWord(w.bookId,w)}><h3>{w.word}</h3><p>{w.meaning||"Sem definição"}</p><small>{w.translation}</small></button><div className="rl-row"><IconButton label="Favoritar palavra" onClick={()=>setPart({words:data.words.map(x=>x.id===w.id?{...x,favorite:!x.favorite}:x)})}><Star size={18} fill={w.favorite?"currentColor":"none"}/></IconButton><a target="_blank" rel="noreferrer" href={"https://pt.wiktionary.org/wiki/"+encodeURIComponent(w.word)}>Consultar dicionário</a></div></article>)}</div>:<Empty title="Seu vocabulário cresce junto" body="Guarde palavras, significados e traduções durante ou depois da leitura." action={<button className="rl-primary" onClick={()=>openWord()}>Nova palavra</button>}/>}</>}
+    </section>}
+    {tab==="reports"&&<section>{heading("Relatórios","Acompanhe seu hábito em cada período.",<button className="rl-chip" onClick={openGoals}><Settings2 size={17}/> Metas</button>)}<div className="rl-pills">{(["Semana","Mês","Ano"] as ViewPeriod[]).map(s=><button className={scope===s?"active":""} key={s} onClick={()=>{setScope(s);setAnchor(dayKey());}}>{s}</button>)}</div>
+      <div className="rl-report-grid"><section className="rl-panel"><div className="rl-date-nav"><IconButton label="Período anterior" onClick={()=>changePeriod(-1)}><ChevronLeft size={20}/></IconButton><b>{scope==="Ano"?fromKey(anchor).getFullYear():scope==="Mês"?fromKey(anchor).toLocaleDateString("pt-BR",{month:"long",year:"numeric"}):fromKey(currentPeriod.start).toLocaleDateString("pt-BR",{day:"numeric",month:"short"})+" – "+fromKey(shiftDay(currentPeriod.end,-1)).toLocaleDateString("pt-BR",{day:"numeric",month:"short"})}</b><IconButton label="Próximo período" onClick={()=>changePeriod(1)}><ChevronRight size={20}/></IconButton></div><div className="rl-metrics">{metric(<CalendarDays size={21}/>,"Dias ativos",currentPeriod.days)}{metric(<Clock3 size={21}/>,"Tempo de leitura",niceDuration(currentPeriod.seconds))}{metric(<BookOpen size={21}/>,"Páginas lidas",currentPeriod.pages)}</div>
+      <div className="rl-chart" aria-label="Tempo de leitura por intervalo">{currentPeriod.points.map((p,i)=>{const max=Math.max(1,...currentPeriod.points.map(x=>x.seconds));return <div key={p.key} title={p.key+" • "+niceDuration(p.seconds)+" • "+p.pages+" páginas"}><span className="rl-bar"><i style={{height:Math.max(p.seconds?2:0,p.seconds/max*100)+"%"}}/></span><small>{scope==="Semana"?WEEKDAYS[i]:scope==="Ano"?fromKey(p.key).toLocaleDateString("pt-BR",{month:"short"}).slice(0,3):i%5===0?fromKey(p.key).getDate():""}</small></div>;})}</div><div className="rl-bar-key"><i/> Tempo de leitura</div>
+      </section><section className="rl-panel"><div className="rl-date-nav"><IconButton label="Mês anterior" onClick={()=>moveMonth(-1)}><ChevronLeft size={20}/></IconButton><b>{monthDate.toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}</b><IconButton label="Próximo mês" onClick={()=>moveMonth(1)}><ChevronRight size={20}/></IconButton></div><div className="rl-calendar">{["D","S","T","Q","Q","S","S"].map((s,i)=><small key={i}>{s}</small>)}{days.map(d=><button key={d} aria-label={d+(activeDays.has(d)?", leitura registrada":"")} aria-pressed={pickedDay===d} className={(d.slice(0,7)!==calendar.slice(0,7)?"outside ":"")+(activeDays.has(d)?"read ":"")+(d===dayKey()?"today ":"")+(pickedDay===d?"selected":"")} onClick={()=>setPickedDay(d)}>{fromKey(d).getDate()}</button>)}</div><p className="rl-small rl-muted">Toque em um dia para ver suas sessões.</p>{pickedDay&&<div className="rl-picked"><b>{fromKey(pickedDay).toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</b>{data.sessions.filter(s=>dayKey(s.date)===pickedDay).length?data.sessions.filter(s=>dayKey(s.date)===pickedDay).map(s=><button className="rl-session-row" key={s.id} onClick={()=>{setSummary(s);setModal("summary");}}><span>{getBook(s.bookId)?.title}</span><b>{niceDuration(s.seconds)}</b></button>):<p className="rl-muted">Sem sessão registrada.</p>}</div>}</section>
+      <section className="rl-panel rl-report-history">{heading("Histórico do período",currentPeriod.items.length+" sessões",<button className="rl-chip" onClick={()=>beginSetup(undefined,true)}><Plus size={17}/> Registrar</button>)}{currentPeriod.items.length?currentPeriod.items.slice().reverse().map(s=><button key={s.id} className="rl-session-row" onClick={()=>{setSummary(s);setModal("summary");}}><BookOpen size={20}/><span><b>{getBook(s.bookId)?.title||"Livro arquivado"}</b><small>{displayDate(s.date)}</small></span><span><b>{niceDuration(s.seconds)}</b><small>{s.pages} páginas</small></span><ChevronRight size={17}/></button>):<p className="rl-muted">Nenhuma leitura neste período.</p>}</section></div>
+    </section>}
+    {tab==="profile"&&<section>{heading("Minha jornada","Conquistas pessoais, sem competição.")}<div className="rl-profile-grid"><section className="rl-panel rl-profile-hero"><span className="rl-level-badge"><Trophy size={42}/></span><span className="rl-kicker">NÍVEL {score.level} DE 100</span><h2>Leitora</h2><p>{score.xp} XP · {score.balance} pontos</p><div className="rl-mini-progress"><i style={{width:(score.level>=100?100:score.xp%100)+"%"}}/></div><small>Pontos são virtuais e não possuem valor monetário.</small><button className="rl-secondary full" onClick={()=>setModal("decor")}><Gift size={17}/> Objetos para estante</button></section>
+      <section className="rl-panel">{heading("Livros favoritos","Escolha até três na estante.")}{visibleBooks.filter(b=>b.favorite).length?shelfRow(visibleBooks.filter(b=>b.favorite),true):<p className="rl-muted">Abra um livro e toque na estrela para escolher seus favoritos.</p>}<div className="rl-gift"><Gift size={32}/><div><b>Presente semanal</b><p>Leia 15 minutos na semana para receber 15 pontos.</p></div><button className="rl-chip" disabled={week.seconds<900||data.claimedWeeks.includes(mondayKey())} onClick={claimWeek}>{data.claimedWeeks.includes(mondayKey())?"Recebido":week.seconds>=900?"Resgatar":"Bloqueado"}</button></div></section>
+      <section className="rl-panel rl-profile-medals">{heading("Medalhas",badges.filter(b=>b.earned).length+"/"+badges.length+" conquistadas")}<div className="rl-medal-grid">{badges.map((b,i)=><article className={b.earned?"earned":""} key={b.id}><span>{i%3===0?<Trophy size={32}/>:i%3===1?<Flame size={32}/>:<BookMarked size={32}/>}</span><b>{b.title}</b><small>{b.description}</small><progress value={Math.min(b.value,b.goal)} max={b.goal}/></article>)}</div></section>
+      <section className="rl-panel"><h3>Personalize o início</h3>{[["goals","Meta semanal"],["continue","Continue lendo"],["stats","Progresso"],["recent","Últimas sessões"]].map(([id,label])=><label className="rl-check-row" key={id}>{label}<input type="checkbox" checked={data.show.includes(id)} onChange={()=>setPart({show:data.show.includes(id)?data.show.filter(x=>x!==id):[...data.show,id]})}/></label>)}</section>
+      <section className="rl-panel"><h3>Privacidade</h3><p className="rl-muted">Sua estante, sessões e insights ficam no seu Second Brain. Não existe publicação automática nem ranking com terceiros. Você pode exportar um cartão de leitura se quiser compartilhar.</p><button className="rl-secondary" onClick={()=>{const a=document.createElement("a");const url=URL.createObjectURL(new Blob([JSON.stringify({books,data},null,2)],{type:"application/json"}));a.href=url;a.download="minha-biblioteca.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}}><Download size={17}/> Exportar biblioteca</button></section>
+      </div></section>}
+    {sessionView&&data.active&&activeBook&&<section className="rl-focus" aria-label="Sessão de leitura"><div className="rl-focus-top"><IconButton label="Minimizar sessão" onClick={()=>{setSessionView(false);noise.stop();}}><ChevronLeft size={22}/></IconButton><span>EM LEITURA</span><IconButton label={noise.sound==="off"?"Iniciar som ambiente":"Desativar som ambiente"} onClick={()=>noise.sound==="off"?noise.play("rain"):noise.stop()}>{noise.sound==="off"?<VolumeX size={22}/>:<Volume2 size={22}/>}</IconButton></div><div className="rl-focus-main"><BookCover book={activeBook} large/><h2>{activeBook.title}</h2><p>{activeBook.author}</p>{!hideFocus&&<strong className="rl-timer">{timeLabel(screenSeconds)}</strong>}{data.active.mode==="focus"&&remaining===0?<span className="rl-focus-completed"><Check size={16}/> Tempo de foco alcançado</span>:<span>{data.active.mode==="focus"?"Modo foco":"Leitura livre"}</span>}<div className="rl-focus-controls"><button className="rl-focus-circle" onClick={()=>{setPart({active:toggleActive(live.current.data.active!)});setClock(Date.now());}} aria-label={data.active.resumedAt===null?"Retomar cronômetro":"Pausar cronômetro"}>{data.active.resumedAt===null?<Play size={34} fill="currentColor"/>:<Pause size={34} fill="currentColor"/>}</button><button className="rl-focus-action" onClick={()=>openInsight(activeBook.id)}><Pencil size={20}/> Insight</button><button className="rl-focus-action" onClick={()=>openWord(activeBook.id)}><BookMarked size={20}/> Palavra</button><button className="rl-focus-action" onClick={()=>setHideFocus(x=>!x)}><Maximize size={20}/> {hideFocus?"Mostrar tempo":"Ocultar tempo"}</button></div><div className="rl-row rl-ambient"><button className={noise.sound==="rain"?"active":""} onClick={()=>noise.play("rain")}>Chuva</button><button className={noise.sound==="waves"?"active":""} onClick={()=>noise.play("waves")}>Ruído suave</button><button onClick={()=>noise.stop()}>Silêncio</button></div><div className="rl-focus-notes"><b>{data.active.insightIds.length} insights nesta sessão</b>{data.insights.filter(i=>data.active?.insightIds.includes(i.id)).slice(-3).map(n=><button key={n.id} onClick={()=>openInsight(n.bookId,n)}>{n.title}<ChevronRight size={17}/></button>)}</div></div><div className="rl-focus-bottom"><button className="rl-focus-cancel" onClick={discardSession}>Descartar</button><button className="rl-focus-finish" onClick={openFinish}>Encerrar sessão <Check size={20}/></button></div></section>}
+    {modal==="goal"&&<Modal title="Suas metas" onClose={()=>setModal(null)}><form className="rl-form" onSubmit={e=>{e.preventDefault();if(setPart({weeklyGoal:Math.max(1,safeNum(goalM,10080)),annualGoal:Math.max(1,safeNum(goalB,1000))})){setModal(null);flash("Metas atualizadas");}}}><label>Minutos de leitura por semana<input type="number" min="1" max="10080" required value={goalM} onChange={e=>setGoalM(e.target.value)}/></label><label>Livros a concluir no ano<input type="number" min="1" max="1000" required value={goalB} onChange={e=>setGoalB(e.target.value)}/></label><button className="rl-primary">Salvar metas</button></form></Modal>}
+    {modal==="add"&&<Modal title={editing?"Editar livro":"Adicionar à estante"} onClose={()=>setModal(null)} wide><div className="rl-catalog"><form className="rl-row" onSubmit={e=>{e.preventDefault();void searchBooks();}}><div className="rl-search"><Search size={18}/><input value={remoteQuery} onChange={e=>setRemoteQuery(e.target.value)} placeholder="Título, autor ou ISBN"/></div><button className="rl-secondary" disabled={remoteBusy}>{remoteBusy?"Buscando":"Buscar"}</button></form><label className="rl-file-button"><Camera size={18}/> Ler código ISBN<input type="file" accept="image/*" capture="environment" onChange={e=>{const f=e.target.files?.[0];if(f)void scan(f);}}/></label><p className="rl-small rl-muted">Pesquisa em catálogo público, ou cadastro manual. Scanner depende do navegador.</p>{remoteMessage&&<p role="status" className="rl-muted">{remoteMessage}</p>}{remote.length>0&&<div className="rl-catalog-results">{remote.map(b=><button type="button" key={b.key} onClick={()=>chooseRemote(b)}>{b.cover_i?<img src={"https://covers.openlibrary.org/b/id/"+b.cover_i+"-S.jpg"} alt=""/>:<BookOpen size={28}/>}<span><b>{b.title}</b><small>{b.author_name?.join(", ")||"Autor não informado"}</small></span><Plus size={17}/></button>)}</div>}</div><form className="rl-form" onSubmit={saveBook}><div className="rl-form-grid"><label>Título<input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/></label><label>Autor<input required value={form.author} onChange={e=>setForm({...form,author:e.target.value})}/></label><label>Páginas totais<input type="number" min="0" value={form.totalPages} onChange={e=>setForm({...form,totalPages:e.target.value})}/></label><label>Página atual<input type="number" min="0" value={form.currentPage} onChange={e=>setForm({...form,currentPage:e.target.value})}/></label><label>Status<select value={form.status} onChange={e=>setForm({...form,status:e.target.value as BookStatus})}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></label><label>Formato<select value={form.format} onChange={e=>setForm({...form,format:e.target.value as FormBook["format"]})}>{["Físico","Kindle","Digital","Audiolivro"].map(s=><option key={s}>{s}</option>)}</select></label><label>Gêneros (vírgula)<input value={form.genre} onChange={e=>setForm({...form,genre:e.target.value})}/></label><label>ISBN<input value={form.isbn} onChange={e=>setForm({...form,isbn:e.target.value})}/></label></div><label>Sinopse ou descrição<textarea rows={3} value={form.synopsis} onChange={e=>setForm({...form,synopsis:e.target.value})}/></label><div className="rl-form-cover"><BookCover book={{id:"preview",title:form.title||"Seu livro",author:form.author||"Autor",genre:[],status:"Para ler",totalPages:0,currentPage:0,coverUrl:form.coverUrl,color:form.color}}/><div><label>URL da capa<input value={form.coverUrl.startsWith("data:")?"":form.coverUrl} onChange={e=>setForm({...form,coverUrl:e.target.value})} placeholder="https://..."/></label><label className="rl-file-button"><ImagePlus size={18}/> Escolher ou fotografar capa<input type="file" accept="image/*" capture="environment" onChange={async e=>{const f=e.target.files?.[0];if(f)try{const coverUrl=await resizePhoto(f);setForm(x=>({...x,coverUrl}));}catch{flash("Imagem não reconhecida");}}}/></label><div className="rl-colors">{THEMES.map(color=><button key={color} type="button" aria-label={"Cor "+color} aria-pressed={form.color===color} style={{background:color}} onClick={()=>setForm({...form,color})}/>)}</div></div></div><button className="rl-primary"><Check size={19}/> {editing?"Salvar alterações":"Adicionar livro"}</button></form></Modal>}
+    {modal==="book"&&selectedBook&&<Modal title={selectedBook.title} onClose={()=>setModal(null)} wide><div className="rl-book-detail"><div className="rl-book-stage"><button className={"rl-3d-book"+(flip?" flipped":"")} onClick={()=>setFlip(x=>!x)} aria-label={flip?"Virar para capa":"Virar para contracapa"}><div className="rl-3d-inner"><div className="rl-3d-front"><BookCover book={selectedBook} large/></div><div className="rl-3d-back" style={{background:cssColor(selectedBook.color)}}><b>{selectedBook.title}</b><p>{selectedBook.synopsis||"Sem sinopse cadastrada."}</p><span>{selectedBook.author}</span></div></div></button><button className="rl-text-button" onClick={()=>setFlip(x=>!x)}><RotateCcw size={16}/> {flip?"Ver capa":"Ver contracapa"}</button></div><div className="rl-book-info"><span className="rl-status"><i style={{background:STATUS_COLOR[bookStatus(selectedBook.status)]}}/>{bookStatus(selectedBook.status)}</span><h2>{selectedBook.title}</h2><p>{selectedBook.author} · {selectedBook.format||"Livro"}</p><div className="rl-row"><select aria-label="Status do livro" value={bookStatus(selectedBook.status)} onChange={e=>e.target.value==="Concluído"?markFinished(selectedBook):changeBook(selectedBook.id,{status:e.target.value,finishedAt:undefined})}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select><IconButton label={selectedBook.favorite?"Remover dos favoritos":"Adicionar aos favoritos"} onClick={()=>toggleFavorite(selectedBook)}><Star size={20} fill={selectedBook.favorite?"currentColor":"none"}/></IconButton><IconButton label="Editar livro" onClick={()=>openAdd(selectedBook)}><Pencil size={19}/></IconButton></div><div className="rl-progresslarge"><b>{progress(selectedBook)}%</b><div className="rl-mini-progress"><i style={{width:progress(selectedBook)+"%"}}/></div><p>{current(selectedBook)} / {selectedBook.totalPages||"?"} páginas</p></div><label>Avaliação<select aria-label="Avaliação de zero a cinco" value={selectedBook.rating||0} onChange={e=>changeBook(selectedBook.id,{rating:Number(e.target.value)})}>{Array.from({length:11},(_,i)=><option key={i} value={i/2}>{i===0?"Sem avaliação":i/2+" ★"}</option>)}</select></label><label>Posição na estante<select value={selectedBook.pose||"cover"} onChange={e=>poseBook(selectedBook.id,e.target.value as FormBook["pose"])}>{[["cover","Capa de frente"],["spine","Lombada"],["left","Inclinado à esquerda"],["right","Inclinado à direita"],["stack","Deitado"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><div className="rl-row"><button className="rl-chip" onClick={()=>moveBook(selectedBook.id,-1)}><ArrowUp size={16}/> Antes</button><button className="rl-chip" onClick={()=>moveBook(selectedBook.id,1)}><ArrowDown size={16}/> Depois</button></div><button className="rl-primary full" onClick={()=>beginSetup(selectedBook)}><Play size={18}/> Iniciar leitura</button><button className="rl-secondary full" onClick={()=>beginSetup(selectedBook,true)}><Clock3 size={17}/> Registrar leitura manual</button><button className="rl-secondary full" onClick={()=>openInsight(selectedBook.id)}><Lightbulb size={17}/> Adicionar insight</button><button className="rl-secondary full" onClick={()=>markFinished(selectedBook)}><Check size={17}/> Finalizar livro</button><button className="rl-text-button" onClick={()=>{changeBook(selectedBook.id,{archived:!selectedBook.archived});setModal(null);}}><Archive size={15}/> {selectedBook.archived?"Restaurar à estante":"Arquivar livro"}</button><small className="rl-muted">Envio Kindle não está configurado neste Second Brain.</small></div></div><section className="rl-related"><h3>Insights deste livro</h3>{data.insights.filter(n=>n.bookId===selectedBook.id).length?data.insights.filter(n=>n.bookId===selectedBook.id).map(n=><button key={n.id} className="rl-session-row" onClick={()=>openInsight(n.bookId,n)}><Lightbulb size={18}/><span>{n.title}</span><ChevronRight size={16}/></button>):<p className="rl-muted">Nenhuma anotação ainda.</p>}</section></Modal>}
+    {modal==="setup"&&<Modal title={isManual?"Registrar leitura":"Começar leitura"} onClose={()=>setModal(null)}><form className="rl-form" onSubmit={begin}><label>Qual livro?<select value={selected} onChange={e=>setSelected(e.target.value)} required><option value="">Escolha</option>{visibleBooks.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}</select></label>{!visibleBooks.length&&<button className="rl-secondary" type="button" onClick={()=>openAdd()}><Plus size={17}/> Cadastrar livro</button>}{isManual?<><label>Data<input required type="date" max={dayKey()} value={manualDate} onChange={e=>setManualDate(e.target.value)}/></label><label>Tempo em minutos<input required type="number" min="1" max="1440" value={manualMinutes} onChange={e=>setManualMinutes(e.target.value)}/></label></>:<><div className="rl-pills"><button className={mode==="focus"?"active":""} type="button" onClick={()=>setMode("focus")}>Cronômetro de foco</button><button className={mode==="free"?"active":""} type="button" onClick={()=>setMode("free")}>Leitura livre</button></div>{mode==="focus"&&<label>Minutos de foco<input required type="number" min="1" max="720" value={minutes} onChange={e=>setMinutes(e.target.value)}/></label>}<p className="rl-muted rl-small">Modo foco oculta o restante da interface; o navegador não consegue bloquear outros aplicativos do dispositivo.</p></>}<button className="rl-primary" disabled={!selected}><Play size={17}/> {isManual?"Continuar":"Iniciar sessão"}</button></form></Modal>}
+    {modal==="finish"&&selectedBook&&<Modal title="Registrar seu progresso" onClose={()=>setModal(null)}><form className="rl-form" onSubmit={saveSession}><p className="rl-muted">{selectedBook.title} • página anterior {current(selectedBook)}</p><div className="rl-pills"><button type="button" className={endUnit==="page"?"active":""} onClick={()=>{setEndUnit("page");setEndPage(String(current(selectedBook)));}}>Página</button><button type="button" disabled={!selectedBook.totalPages} className={endUnit==="percent"?"active":""} onClick={()=>{setEndUnit("percent");setEndPage(String(progress(selectedBook)));}}>Porcentagem / Kindle</button></div><label>{endUnit==="percent"?"Percentual atual (%)":"Página atual"}<input required type="number" min="0" max={endUnit==="percent"?100:selectedBook.totalPages||undefined} value={endPage} onChange={e=>setEndPage(e.target.value)}/></label><label className="rl-check-row">Concluí este livro<input type="checkbox" checked={completeBook} onChange={e=>setCompleteBook(e.target.checked)}/></label><label>Seu principal aprendizado (opcional)<textarea rows={4} value={endingNote} onChange={e=>setEndingNote(e.target.value)}/></label><button className="rl-primary"><Check size={19}/> Salvar sessão</button></form></Modal>}
+    {modal==="summary"&&summary&&<Modal title="Leitura registrada" onClose={()=>setModal(null)}><div className="rl-summary"><BookOpen size={46}/><h3>{getBook(summary.bookId)?.title||"Leitura"}</h3><p>{displayDate(summary.date)}</p><div className="rl-metrics">{metric(<Clock3 size={21}/>,"Tempo",timeLabel(summary.seconds))}{metric(<BookOpen size={21}/>,"Páginas",summary.pages)}{metric(<Lightbulb size={21}/>,"Insights",summary.insightIds.length)}</div><button className="rl-primary full" onClick={()=>exportSummary(summary)}><Download size={19}/> Baixar cartão para compartilhar</button><button className="rl-secondary full" onClick={()=>{setModal(null);setTab("reports");}}>Ver histórico</button></div></Modal>}
+    {modal==="insight"&&insight&&<Modal title="Insight de leitura" onClose={()=>{setModal(null);setInsight(null);}}><form className="rl-form" onSubmit={saveInsight}><label>Livro<select value={insight.bookId} onChange={e=>setInsight({...insight,bookId:e.target.value})}><option value="">Sem livro</option>{books.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}</select></label><label>Título<input value={insight.title} onChange={e=>setInsight({...insight,title:e.target.value})}/></label><label>O que você aprendeu?<textarea rows={5} value={insight.body} onChange={e=>setInsight({...insight,body:e.target.value})} placeholder="O que entendi? Como vou aplicar?"/></label><VoiceInput onText={t=>setInsight(x=>x?{...x,body:(x.body+" "+t).trim()}:x)} onAudio={audio=>setInsight(x=>x?{...x,audio}:x)}/>{insight.audio&&<audio controls src={insight.audio}/>}<label className="rl-file-button"><ImagePlus size={18}/> Anexar foto da página<input type="file" accept="image/*" onChange={async e=>{const f=e.target.files?.[0];if(f)try{const photo=await resizePhoto(f);setInsight(x=>x?{...x,photo}:x);}catch{flash("Imagem não reconhecida");}}}/></label>{insight.photo&&<img className="rl-insight-photo" src={photoUrl(insight.photo)} alt="Foto da página"/>}<div className="rl-form-grid"><label>Pasta<select value={insight.folder} onChange={e=>setInsight({...insight,folder:e.target.value})}><option value="">Sem pasta</option>{data.folders.map(f=><option key={f}>{f}</option>)}</select></label><label>Página<input type="number" min="0" value={insight.page??""} onChange={e=>setInsight({...insight,page:safeNum(e.target.value)})}/></label></div><label className="rl-check-row">Favorito<input type="checkbox" checked={insight.favorite} onChange={e=>setInsight({...insight,favorite:e.target.checked})}/></label><button className="rl-primary"><Check size={17}/> Salvar insight</button>{data.insights.some(n=>n.id===insight.id)&&<button type="button" className="rl-danger" onClick={()=>{if(window.confirm("Excluir este insight?")){setPart({insights:data.insights.filter(n=>n.id!==insight.id)});setModal(null);}}}>Excluir insight</button>}</form></Modal>}
+    {modal==="word"&&word&&<Modal title="Guardar palavra" onClose={()=>{setWord(null);setModal(null);}}><form className="rl-form" onSubmit={saveWord}><label>Palavra<input required value={word.word} onChange={e=>setWord({...word,word:e.target.value})}/></label><label>Livro<select value={word.bookId} onChange={e=>setWord({...word,bookId:e.target.value})}><option value="">Sem livro</option>{books.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}</select></label><div className="rl-row"><a target="_blank" rel="noreferrer" className="rl-chip" href={"https://pt.wiktionary.org/wiki/"+encodeURIComponent(word.word)}><BookOpen size={17}/> Dicionário</a><a target="_blank" rel="noreferrer" className="rl-chip" href={"https://translate.google.com/?sl=auto&tl=pt&text="+encodeURIComponent(word.word)+"&op=translate"}>Tradutor</a></div><label>Significado<textarea value={word.meaning} onChange={e=>setWord({...word,meaning:e.target.value})}/></label><label>Tradução ou exemplo<textarea value={word.translation} onChange={e=>setWord({...word,translation:e.target.value})}/></label><label className="rl-check-row">Favorita<input type="checkbox" checked={word.favorite} onChange={e=>setWord({...word,favorite:e.target.checked})}/></label><button className="rl-primary"><Check size={17}/> Salvar palavra</button>{data.words.some(w=>w.id===word.id)&&<button type="button" className="rl-danger" onClick={()=>{if(window.confirm("Excluir esta palavra?")){setPart({words:data.words.filter(w=>w.id!==word.id)});setModal(null);}}}>Excluir palavra</button>}</form></Modal>}
+    {modal==="decor"&&<Modal title="Decore sua estante" onClose={()=>setModal(null)} wide><p className="rl-muted">Use pontos virtuais conquistados nas leituras. Saldo: <b>{score.balance}</b> • sem compras reais.</p><div className="rl-decor-grid">{DECORATIONS.map(d=><article className="rl-panel" key={d.id}><span>{d.symbol}</span><h3>{d.name}</h3>{data.ownedDecor.includes(d.id)?<button className="rl-secondary" onClick={()=>toggleDecor(d.id)}>{data.shelfDecor.includes(d.id)?"Remover da estante":"Colocar na estante"}</button>:<button className="rl-primary" disabled={score.balance<d.price} onClick={()=>buyDecor(d.id)}>{d.price} pontos · {score.balance<d.price?"Bloqueado":"Desbloquear"}</button>}</article>)}</div></Modal>}
+  </div>;
 }
