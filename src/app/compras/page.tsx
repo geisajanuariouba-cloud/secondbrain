@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { ShoppingBag, Check, MapPin, Heart, Star, DollarSign, Plus, X } from "lucide-react";
+import { ShoppingBag, Check, Heart, Star, DollarSign, Plus, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
-import { SHOPPING_LIST, WISHLIST, TRIPS, type ShoppingItem, type Trip } from "@/lib/data";
+import { SHOPPING_LIST, WISHLIST, type ShoppingItem } from "@/lib/data";
 
 const PRIORITY_COLORS = {
   Alta: "var(--danger)",
@@ -21,46 +21,7 @@ const CATEGORY_COLORS: Record<ShoppingItem["category"], string> = {
   Outros: "var(--text-muted)",
 };
 
-const TRIP_STATUS_COLORS: Record<string, string> = {
-  Sonho: "var(--c-lilac)",
-  Planejando: "var(--c-amber)",
-  Confirmada: "var(--c-green)",
-  Realizada: "var(--secondary)",
-};
-
-const TRIP_EMOJIS: Record<string, string> = {
-  Sonho: "✨",
-  Planejando: "📋",
-  Confirmada: "✅",
-  Realizada: "🎉",
-};
-
 const STORAGE_KEY = "compras-shopping-list";
-const TRIPS_STORAGE_KEY = "compras-trips";
-const TRIPS_SEEDED_KEY = "compras-trips-seeded";
-
-const HEIST_TRIPS: Trip[] = [
-  { id: "trip-rio", destination: "Rio de Janeiro", status: "Sonho", notes: "La Casa de Papel 🎭" },
-  { id: "trip-tokyo", destination: "Tóquio", status: "Sonho", notes: "La Casa de Papel 🎭" },
-  { id: "trip-nairobi", destination: "Nairóbi", status: "Sonho", notes: "La Casa de Papel 🎭" },
-  { id: "trip-moscow", destination: "Moscou", status: "Sonho", notes: "La Casa de Papel 🎭" },
-  { id: "trip-denver", destination: "Denver", status: "Sonho", notes: "La Casa de Papel 🎭" },
-  { id: "trip-oslo", destination: "Oslo", status: "Sonho", notes: "La Casa de Papel 🎭" },
-  { id: "trip-helsinki", destination: "Helsinque", status: "Sonho", notes: "La Casa de Papel 🎭" },
-  { id: "trip-berlim", destination: "Berlim", status: "Sonho", notes: "La Casa de Papel 🎭" },
-];
-
-function loadTrips(): Trip[] {
-  if (typeof window === "undefined") return TRIPS;
-  try {
-    const seeded = localStorage.getItem(TRIPS_SEEDED_KEY);
-    if (!seeded) return HEIST_TRIPS;
-    const saved = localStorage.getItem(TRIPS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : TRIPS;
-  } catch {
-    return HEIST_TRIPS;
-  }
-}
 
 function loadShoppingList(): ShoppingItem[] {
   if (typeof window === "undefined") return SHOPPING_LIST;
@@ -82,15 +43,10 @@ export default function ComprasPage() {
   const [items, setItems] = useState<ShoppingItem[]>(SHOPPING_LIST);
   const [adding, setAdding] = useState(false);
   const [newItem, setNewItem] = useState({ name: "", category: "Estudos" as ShoppingItem["category"], priority: "Média" as ShoppingItem["priority"] });
-  const [trips, setTrips] = useState<Trip[]>(TRIPS);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setItems(loadShoppingList());
-    const loadedTrips = loadTrips();
-    setTrips(loadedTrips);
-    localStorage.setItem(TRIPS_SEEDED_KEY, "1");
-    localStorage.setItem(TRIPS_STORAGE_KEY, JSON.stringify(loadedTrips));
     setHydrated(true);
   }, []);
 
@@ -99,10 +55,6 @@ export default function ComprasPage() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items, hydrated]);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem(TRIPS_STORAGE_KEY, JSON.stringify(trips));
-  }, [trips, hydrated]);
 
   const toggle = (id: string) =>
     setItems((prev) => prev.map((i) => i.id === id ? { ...i, bought: !i.bought } : i));
@@ -124,8 +76,8 @@ export default function ComprasPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-7">
       <PageHeader
-        title="Compras & Viagens"
-        subtitle="Organize suas compras e planeje aventuras"
+        title="Compras"
+        subtitle="Lista de compras e wishlist"
         icon={<ShoppingBag size={24} />}
         accent="var(--accent)"
         action={<Badge color="var(--accent)">{pending.length} itens pendentes</Badge>}
@@ -266,39 +218,6 @@ export default function ComprasPage() {
         </div>
       </Card>
 
-      {/* Viagens */}
-      <Card>
-        <SectionTitle>
-          <span className="flex items-center gap-2">
-            <MapPin size={16} style={{ color: "var(--c-cyan)" }} />
-            Viagens
-          </span>
-        </SectionTitle>
-        <div className="mt-3 space-y-3">
-          {trips.map((trip, i) => (
-            <motion.div
-              key={trip.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.08 }}
-              className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2/40 p-4"
-            >
-              <span className="text-2xl">{TRIP_EMOJIS[trip.status]}</span>
-              <div className="flex-1">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <p className="font-semibold">{trip.destination}</p>
-                  <Badge color={TRIP_STATUS_COLORS[trip.status]}>{trip.status}</Badge>
-                </div>
-                <div className="mt-1 flex flex-wrap gap-3 text-xs text-text-muted">
-                  {trip.date && <span>📅 {trip.date}</span>}
-                  {trip.budget && <span>💰 Orçamento: R$ {trip.budget.toLocaleString("pt-BR")}</span>}
-                  {trip.notes && <span>📝 {trip.notes}</span>}
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </Card>
     </div>
   );
 }

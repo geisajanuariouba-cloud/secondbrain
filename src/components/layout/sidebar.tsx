@@ -197,12 +197,6 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="sb-sidebar-detail sb-sidebar-footer mt-4 rounded-xl border border-border bg-surface p-3">
-        <p className="text-xs font-semibold text-text">Foco · Medicina</p>
-        <p className="mt-1 text-[11px] leading-snug text-text-muted">
-          USP · UNICAMP · UNESP · FUVEST · ENEM
-        </p>
-      </div>
     </aside>
     </div>
   );
