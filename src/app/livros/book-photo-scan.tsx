@@ -62,13 +62,14 @@ export default function BookPhotoScan({onAdd,onManual}:{onAdd:(match:PhotoMatch)
       const found:CatalogBook[]=[];
       for(let i=0;i<queries.length;i++){
         if(!active())return;
-        const p=new URLSearchParams({q:queries[i],limit:"10",fields:"key,title,author_name,cover_i,number_of_pages_median,first_publish_year,subject,edition_count"});
+        const p=new URLSearchParams({q:queries[i],lang:"pt",limit:"10",fields:"key,title,author_name,cover_i,number_of_pages_median,first_publish_year,subject,edition_count,editions,editions.key,editions.title,editions.cover_i,editions.language"});
         const data=await request("https://openlibrary.org/search.json?"+p,ctrl.signal);
         if(!active())return;
         if(Array.isArray(data?.docs))found.push(...data.docs);
         if(i>=1&&confidentMatch(rankedBooks(found,read.text)))break;
       }
       const ranked=rankedBooks(found,read.text);
+
       if(!ranked.length){setStage("failed");setStatus("Nenhum livro identificado com segurança. Tente outra foto ou cadastre manualmente.");return;}
       const auto=confidentMatch(ranked);
       // A high confidence title+author match is a work, not an exact printed edition.

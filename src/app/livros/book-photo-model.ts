@@ -3,7 +3,7 @@ import type { Book } from "./reading-model";
 export type CatalogBook = {
   key: string; title: string; author_name?: string[]; number_of_pages_median?: number;
   cover_i?: number; first_publish_year?: number; isbn?: string[]; subject?: string[];
-  edition_count?: number; edition_key?: string[]; publisher?: string[];
+  edition_count?: number; edition_key?: string[]; publisher?: string[]; editions?:{docs?:{key:string;title?:string;cover_i?:number;language?:string[]}[]};
 };
 export type PhotoMatch = {
   key: string; title: string; author: string; pages?: number; pagesEstimated?: boolean;
@@ -49,9 +49,14 @@ export function matchScore(book: CatalogBook, text: string) {
   const t=coverage(title),a=coverage(author);
   return {title:t,author:a,score:.72*t+.28*a};
 }
+export function preferredBook(b:CatalogBook):CatalogBook {
+  const edition=b.editions?.docs?.[0];
+  // The search service orders editions using query relevance and the requested language.
+  return edition?.title?{...b,title:edition.title,cover_i:edition.cover_i??b.cover_i}:b;
+}
 export function rankedBooks(items: CatalogBook[], text: string) {
   const unique=new Map<string,CatalogBook>();
-  for(const x of items)if(x.key&&x.title&&x.author_name?.length&&!unique.has(x.key))unique.set(x.key,x);
+  for(const x of items)if(x.key&&x.title&&x.author_name?.length&&!unique.has(x.key))unique.set(x.key,preferredBook(x));
   return [...unique.values()].map(book=>({book,...matchScore(book,text)})).sort((a,b)=>b.score-a.score).slice(0,8);
 }
 export function confidentMatch(items: ReturnType<typeof rankedBooks>) {
@@ -65,15 +70,15 @@ export function confidentMatch(items: ReturnType<typeof rankedBooks>) {
 const safePages = (n:unknown) => typeof n==="number"&&Number.isInteger(n)&&n>0&&n<20000?n:undefined;
 const safeYear = (n:unknown) => typeof n==="number"&&Number.isInteger(n)&&n>0&&n<=new Date().getFullYear()+2?n:undefined;
 export function fromCatalog(b:CatalogBook):PhotoMatch {
-  return {key:b.key,title:b.title.trim(),author:b.author_name?.join(", ").trim()||"",pages:safePages(b.number_of_pages_median),pagesEstimated:!!safePages(b.number_of_pages_median),coverUrl:b.cover_i?"https://covers.openlibrary.org/b/id/"+b.cover_i+"-M.jpg":undefined,genre:(b.subject??[]).slice(0,3),year:safeYear(b.first_publish_year),publisher:undefined,catalogUrl:"https://openlibrary.org"+b.key,exactISBN:false};
+  return {key:b.key,title:b.title.trim(),author:b.author_name?.join(", ").trim()||"",pages:safePages(b.number_of_pages_median),pagesEstimated:!!safePages(b.number_of_pages_median),coverUrl:b.cover_i?"https://covers.openlibrary.org/b/id/"+b.cover_i+"-L.jpg?default=false":undefined,genre:(b.subject??[]).slice(0,3),year:safeYear(b.first_publish_year),publisher:undefined,catalogUrl:"https://openlibrary.org"+b.key,exactISBN:false};
 }
 type ISBNData={title?:string;authors?:{name?:string}[];number_of_pages?:number;cover?:{small?:string;medium?:string;large?:string};subjects?:{name?:string}[];publishers?:{name?:string}[];publish_date?:string;url?:string;};
 export function exactISBNMatch(data:ISBNData,isbn:string):PhotoMatch|null {
   if(!validISBN(isbn)||!data.title?.trim()||!data.authors?.some(x=>x.name?.trim()))return null;
   const author=data.authors.map(x=>x.name?.trim()).filter(Boolean).join(", ");
   const y=data.publish_date?.match(/\b(\d{4})\b/)?.[1];
-  const cover=data.cover?.medium??data.cover?.large??data.cover?.small;
-  return {key:"ISBN:"+isbn,title:data.title.trim(),author,pages:safePages(data.number_of_pages),coverUrl:cover?.startsWith("https://covers.openlibrary.org/")?cover:undefined,genre:(data.subjects??[]).map(x=>x.name).filter((x):x is string=>!!x).slice(0,3),isbn,year:safeYear(Number(y)),publisher:data.publishers?.[0]?.name,catalogUrl:"https://openlibrary.org/isbn/"+isbn,exactISBN:true};
+  const cover=data.cover?.large??data.cover?.medium??data.cover?.small;
+  return {key:"ISBN:"+isbn,title:data.title.trim(),author,pages:safePages(data.number_of_pages),coverUrl:/^https?:\/\/covers\.openlibrary\.org\//.test(cover??"")&&cover?cover.replace(/^http:/,"https:"): "https://covers.openlibrary.org/b/isbn/"+isbn+"-L.jpg?default=false",genre:(data.subjects??[]).map(x=>x.name).filter((x):x is string=>!!x).slice(0,3),isbn,year:safeYear(Number(y)),publisher:data.publishers?.[0]?.name,catalogUrl:"https://openlibrary.org/isbn/"+isbn,exactISBN:true};
 }
 function isbnKey(input?:string):string|null {
   const s=input?validISBN(input):null;if(!s)return null;if(s.length===13)return s;

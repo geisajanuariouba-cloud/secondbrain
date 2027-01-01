@@ -28,7 +28,7 @@ export type ReadingState = {
   sessions: ReadingSession[]; insights: Insight[]; folders: string[]; words: Word[];
   weeklyGoal: number; annualGoal: number; active: ActiveReading | null;
   view: "shelf" | "grid"; shelfDecor: string[]; ownedDecor: string[]; spent: number;
-  claimedWeeks: string[]; show: string[]; version: 1;
+  claimedWeeks: string[]; show: string[]; version: 1; soundEffects?: boolean; shelfSize?: "compact"|"large"; shelfWood?: "oak"|"walnut"|"light"; dailyGoal?:number;
 };
 export const BOOKS_KEY = "livros-data";
 export const STATE_KEY = "livros-leitura-v1";
@@ -40,12 +40,24 @@ export const DECORATIONS: Decoration[] = [
   { id: "vase", name: "Vaso", symbol: "❋", price: 50 },
   { id: "globe", name: "Globo", symbol: "◎", price: 75 },
   { id: "trophy", name: "Troféu", symbol: "★", price: 100 },
+  { id: "feather", name: "Pena", symbol: "", price: 15 },
+  { id: "coffee", name: "Café", symbol: "", price: 15 },
+  { id: "moon", name: "Lua", symbol: "", price: 25 },
+  { id: "gem", name: "Cristal", symbol: "", price: 35 },
+  { id: "candle", name: "Vela", symbol: "", price: 20 },
+  { id: "music", name: "Música", symbol: "", price: 30 },
+  { id: "star", name: "Estrela", symbol: "", price: 25 },
+  { id: "hourglass", name: "Ampulheta", symbol: "", price: 30 },
+  { id: "leaf", name: "Folhagem", symbol: "", price: 35 },
+  { id: "heart", name: "Coração", symbol: "", price: 20 },
+  { id: "camera", name: "Câmera", symbol: "", price: 60 },
+  { id: "telescope", name: "Telescópio", symbol: "", price: 80 },
 ];
 export const STATUS_COLOR: Record<BookStatus,string> = {
   Lendo: "#5b9b82", "Para ler": "#7798c7", "Concluído": "#bd9b5b", Pausado: "#b28cbc", Abandonado: "#c5767c",
 };
 export function freshState(): ReadingState {
-  return { sessions: [], insights: [], folders: [], words: [], weeklyGoal: 210, annualGoal: 12, active: null, view: "shelf", shelfDecor: [], ownedDecor: [], spent: 0, claimedWeeks: [], show: ["goals","continue","stats","recent"], version: 1 };
+  return { sessions: [], insights: [], folders: [], words: [], weeklyGoal: 210, annualGoal: 12, dailyGoal:30, soundEffects:true, shelfSize:"large", shelfWood:"walnut", active: null, view: "shelf", shelfDecor: [], ownedDecor: [], spent: 0, claimedWeeks: [], show: ["goals","continue","stats","recent"], version: 1 };
 }
 export function bookStatus(s: string): BookStatus {
   if (s === "Finalizado" || s === "Concluído") return "Concluído";
@@ -134,7 +146,7 @@ export function normalizeState(raw: unknown): ReadingState {
     insights:Array.isArray(s.insights)?s.insights:d.insights,words:Array.isArray(s.words)?s.words:d.words,folders:Array.isArray(s.folders)?s.folders:d.folders,
     ownedDecor:Array.isArray(s.ownedDecor)?s.ownedDecor:d.ownedDecor,shelfDecor:Array.isArray(s.shelfDecor)?s.shelfDecor:d.shelfDecor,
     spent:safeNum(s.spent),claimedWeeks:Array.isArray(s.claimedWeeks)?s.claimedWeeks:d.claimedWeeks,show:Array.isArray(s.show)?s.show:d.show,
-    view:s.view==="grid"?"grid":"shelf",
+    view:s.view==="grid"?"grid":"shelf",dailyGoal:safeNum(s.dailyGoal,1440)||d.dailyGoal,soundEffects:s.soundEffects!==false,shelfSize:s.shelfSize==="compact"?"compact":"large",shelfWood:s.shelfWood==="oak"||s.shelfWood==="light"?s.shelfWood:"walnut",
     active:s.active&&typeof s.active.id==="string"&&typeof s.active.bookId==="string"?s.active:null};
 }
 export function moveItem<T>(items:T[], from:number,to:number):T[] {
