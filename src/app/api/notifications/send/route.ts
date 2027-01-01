@@ -35,7 +35,7 @@ function buildMorningMessages(): PushMessage[] {
           title: `${target.name} — ${diff === 0 ? "é hoje!" : `faltam ${diff} dias`}`,
           body: `${when === "prova" ? "Prova" : "Inscrições encerram"} de ${target.fullName} ${diff === 0 ? "é hoje" : `em ${diff} dias`}.`,
           tag: `vestibular-${target.id}-${dateField}`,
-          url: "/vestibulares",
+          url: "/estudos#vestibulares",
         });
       }
     }
@@ -121,7 +121,7 @@ export async function GET(req: NextRequest) {
       if (prefs.resumoEstudos !== false) messages.push(evening[0]);
       if (prefs.habitos && evening[1]) messages.push(evening[1]);
       if (prefs.agua !== false) {
-        messages.push({ title: "Hidratação", body: "Já bebeu água suficiente hoje?", tag: "agua-lembrete", url: "/agua" });
+        messages.push({ title: "Hidratação", body: "Já bebeu água suficiente hoje?", tag: "agua-lembrete", url: "/saude#agua" });
       }
       if (prefs.anki !== false) {
         messages.push({ title: "Anki", body: "Hora de revisar seus flashcards de hoje.", tag: "anki-lembrete", url: "/estudos" });

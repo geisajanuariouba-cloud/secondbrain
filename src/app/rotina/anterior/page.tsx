@@ -421,7 +421,7 @@ export default function RotinaPage() {
                   </p>
                 </div>
                 <a
-                  href="/vestibulares"
+                  href="/estudos#vestibulares"
                   className="rounded-xl px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
                   style={{ background: "var(--danger)" }}
                 >
