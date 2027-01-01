@@ -368,6 +368,7 @@ function dayHtml(listed){
  return html;
 }
 function render(){
+ window.dispatchEvent(new CustomEvent("personal-plan-date",{detail:date}));
  closeTaskMenu(false);
  activePalette=palette();
  $("voiceBtn").disabled=!ready; $("addBtn").disabled=!ready;
