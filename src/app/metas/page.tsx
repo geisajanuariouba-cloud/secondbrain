@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
 import { ProgressRing } from "@/components/ui/progress";
 import { GOALS } from "@/lib/data";
+import { PersonalPlanner } from "@/components/personal-plan/planner";
 import { pct } from "@/lib/utils";
 
 type Goal = {
@@ -95,9 +96,10 @@ export default function MetasPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
+      <PersonalPlanner />
       <PageHeader
         title="Metas"
-        subtitle="Seus objetivos de 2026"
+        subtitle="Seus objetivos gerais"
         icon={<Target size={24} />}
         accent="var(--primary)"
         action={

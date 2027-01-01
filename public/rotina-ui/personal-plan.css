@@ -1,0 +1,9 @@
+.personal-plan-widget{border:1px solid #cbd5e1;border-radius:16px;padding:16px;margin:0 0 16px;display:grid;gap:10px;background:#f8fafc;color:#172033}
+.personal-plan-widget[hidden]{display:none}
+.ppw-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ppw-heading strong{font-size:18px}
+.ppw-heading a{color:#2458ae;text-decoration:underline;font-weight:600}
+.personal-plan-widget label{display:flex;align-items:center;gap:9px;cursor:pointer}
+.personal-plan-widget input{accent-color:#345fb5;width:18px;height:18px}
+.personal-plan-widget small{color:#475569}
+.ppw-error{color:#a12e17}
