@@ -21,3 +21,9 @@ O app web pessoal não possui os serviços de terceiros do Ziggur: feed com usu�
 
 ## Verificação
 Modelo testado com dados sintéticos, incluindo status legados, preservação de campos, duração com pausa, páginas/limite, períodos, sequência, ordenação e recompensas. TypeScript verificado em memória com host virtual no checkout existente, zero diagnósticos (incluindo projeto). Build e teste visual responsivo em checkout separado antes de promover produção.
+
+## Cadastro de livros por foto (01/01/2027)
+- OCR Tesseract.js 6.0.1 autocontido no navegador, com dados de idioma português e inglês empacotados na compilação. A foto não é enviada ao catálogo. Somente termos reconhecidos ou ISBN são consultados no Open Library já utilizado. A câmera exige ação/permissão explícita e é encerrada ao sair da captura.
+- ISBN com dígito verificador válido pesquisa a edição exata; título e autor claramente reconhecidos podem cadastrar a obra. Resultados ambíguos exigem seleção; número mediano de páginas é marcado como aproximado, sem atribuir ISBN falso. Duplicatas por ISBN equivalente ou título/autor são evitadas. Cadastro manual é preservado.
+- Distribuição OCR: Tesseract.js e Tesseract.js-core Apache 2.0; modelos de idioma empacotados via @tesseract.js-data; arquivos de licença do motor publicados com os recursos locais. Sem servidor de OCR, novos serviços pagos ou envio da imagem.
+- Tipografia da interface usa Arial/Helvetica Neue e var(--display-font), como a identidade do Second Brain.
