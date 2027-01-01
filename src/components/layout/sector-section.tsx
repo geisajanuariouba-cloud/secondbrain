@@ -12,5 +12,5 @@ export function SectorSection({ id, label, children }: { id: string; label: stri
       return () => cancelAnimationFrame(frame);
     }
   }, [id]);
-  return <section ref={section} id={id} aria-label={label} className="min-w-0 scroll-mt-24 border-t border-border pt-8">{children}</section>;
+  return <section ref={section} id={id} aria-label={label} className="sb-sector-section min-w-0 scroll-mt-24 border-t border-border pt-8">{children}</section>;
 }

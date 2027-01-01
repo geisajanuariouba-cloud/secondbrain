@@ -6,7 +6,7 @@ import ConsultationSection from "@/app/consultas/consultation-section";
 import { SectorSection } from "@/components/layout/sector-section";
 
 export default function SaudePage() {
-  return <div className="mx-auto max-w-7xl space-y-12">
+  return <div className="sb-sector-stack space-y-12">
     <SaudeContent />
     <SectorSection id="alimentacao" label="Alimentação"><AlimentacaoContent /></SectorSection>
     <SectorSection id="agua" label="Água"><AguaContent /></SectorSection>
