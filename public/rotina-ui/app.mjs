@@ -1,7 +1,7 @@
-import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=17";
+import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=18";
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds,relocateOverdue,relocationMatches,relocationToast} from "./model.mjs?v=15";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
-import {applyWakeRoutine,cancelWakeRoutine,validateWakeTemplate,parseWakeTime} from "./wake-routine.mjs?v=4";
+import {applyWakeRoutine,cancelWakeRoutine,validateWakeTemplate,parseWakeTime,adaptivePlan} from "./wake-routine.mjs?v=5";
 const $=x=>document.getElementById(x);
 let today=iso(new Date());
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -917,6 +917,26 @@ function updateWakeButton(){
  btn.title=!wakeTemplate?"Rotina padrão indisponível":db.days?.[iso(new Date())]?.wakeRoutine?"Rotina de hoje já criada":"Adicionar a rotina de hoje";
 }
 let wakeDialogDate=null;
+function selectedLunch(){return document.querySelector('input[name="wakeLunch"]:checked')?.value||"normal";}
+function updateWakePreview(){
+ const options=$("wakeLunchOptions"),preview=$("wakePlanPreview");
+ options.hidden=wakeTemplate?.version!==3;preview.hidden=true;
+ if(options.hidden)return;
+ const from=parseWakeTime($("wakeTime").value);
+ for(const [choice,id] of [["early","wakeLunchEarly"],["normal","wakeLunchNormal"],["late","wakeLunchLate"]]){
+  const plan=from===null?null:adaptivePlan(wakeTemplate,from,choice);
+  $(id).textContent=plan?(plan.lunchAt===null?"Sem horário":fmt(plan.lunchAt)):"—";
+ }
+ if(from===null)return;
+ const plan=adaptivePlan(wakeTemplate,from,selectedLunch()),breakfast=plan.plans.find(p=>p.spec.key===wakeTemplate.adaptive.breakfast.key);
+ preview.hidden=false;
+ const summary=document.createElement("div"),caption=document.createElement("strong");
+ caption.textContent="Prévia do seu dia";summary.append(caption);
+ const food=document.createElement("span");food.textContent=breakfast?"Café da manhã "+fmt(breakfast.start)+" · almoço "+(plan.lunchAt===null?"sem horário":fmt(plan.lunchAt)):"Almoço "+(plan.lunchAt===null?"sem horário":fmt(plan.lunchAt))+" · sem café da manhã completo";summary.append(food);
+ const water=document.createElement("span");water.textContent="Água: "+plan.waterScheduled.toLocaleString("pt-BR")+" de "+plan.waterTotal.toLocaleString("pt-BR")+" ml com horário";summary.append(water);
+ if(plan.waterScheduled<plan.waterTotal){const note=document.createElement("small");note.textContent="O restante fica sem horário para ajuste; não é preciso compensar de uma vez.";summary.append(note);}
+ preview.replaceChildren(summary);
+}
 function openWakeDialog(){
  if(!ready||errored||wakePending||cancelWakePending||saving||pending||!wakeTemplate)return;
  const now=new Date();today=iso(now);
@@ -925,6 +945,7 @@ function openWakeDialog(){
  if(panel.open)return;
  cancelExit(panel);wakeDialogDate=today;
  $("wakeTime").value="";$("wakeTime").setCustomValidity("");
+ document.querySelector('input[name="wakeLunch"][value="normal"]').checked=true;updateWakePreview();
  panel.showModal();cue("click");
 }
 function wakeUp(event){
@@ -935,7 +956,7 @@ function wakeUp(event){
  if(wakeDialogDate!==iso(now)){closePanel(panel,{restore:$("wakeBtn")});toast("O dia mudou. Abra Acordei novamente.");return;}
  const wakeTime=$("wakeTime");
  if(parseWakeTime(wakeTime.value)===null){wakeTime.setCustomValidity("Informe um horário válido.");wakeTime.reportValidity();return;}
- const result=applyWakeRoutine(db,wakeTemplate,now,wakeTime.value);
+ const result=applyWakeRoutine(db,wakeTemplate,now,wakeTime.value,selectedLunch());
  closePanel(panel,{restore:$("wakeBtn"),audible:false});
  today=result.date;view="day";
  if(result.alreadyApplied){changeDay(today);toast("A rotina de hoje já foi criada. Para refazer, use Cancelar Acordei.");cue("click");return;}
@@ -978,7 +999,8 @@ $("organizeBtn").onclick=organizeDay;
 $("relocateOverdueBtn").onclick=relocatePastTasks;
 $("wakeBtn").onclick=openWakeDialog;
 $("wakeForm").addEventListener("submit",wakeUp);
-$("wakeTime").addEventListener("input",()=>$("wakeTime").setCustomValidity(""));
+$("wakeTime").addEventListener("input",()=>{$("wakeTime").setCustomValidity("");updateWakePreview();});
+$("wakeLunchOptions").addEventListener("change",updateWakePreview);
 $("wakeDialogCancel").onclick=$("wakeDialogClose").onclick=()=>closePanel($("wakeDialog"),{restore:$("wakeBtn")});
 $("wakeDialog").addEventListener("close",()=>{wakeDialogDate=null;});
 $("cancelWakeBtn").onclick=cancelWakeUp;

@@ -1,3 +1,4 @@
+import { validateAdaptiveConfig } from "../../public/rotina-ui/wake-adaptive.mjs";
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 type RoutineSpec={key:string;title:string;area:string;duration:number};
 const valid=(s:unknown):s is RoutineSpec=>record(s)&&
@@ -15,7 +16,7 @@ function insert(items:RoutineSpec[],addon:unknown):RoutineSpec[]|null{
 }
 // Owner's original private template is kept intact. The versioned private
 // addon adds slots without copying either configuration into public assets.
-export function wakeTemplateFor(userId: string, raw: string | undefined, addonRaw: string | undefined, titleOverridesRaw?: string) {
+export function wakeTemplateFor(userId: string, raw: string | undefined, addonRaw: string | undefined, titleOverridesRaw?: string, adaptiveRaw?:string) {
   try {
     const config: unknown = JSON.parse(raw ?? "null");
     const addon:unknown=JSON.parse(addonRaw??"null");
@@ -40,15 +41,31 @@ export function wakeTemplateFor(userId: string, raw: string | undefined, addonRa
     }
     const all=[...morningV2,task,...eveningV2];
     if(new Set(all.map(s=>s.key)).size!==13)return null;
-    return {version:2,morning:morningV2,fixed:{...clean(task),start:Number(start)},evening:eveningV2};
+    const base={version:2,morning:morningV2,fixed:{...clean(task),start:Number(start)},evening:eveningV2};
+    if(adaptiveRaw){
+      try {
+        const a=JSON.parse(adaptiveRaw);
+        if(validateAdaptiveConfig(a,morningV2,all.map(x=>x.key))){
+          const t=a.timing,w=a.water;
+          const adaptive={version:3,coffeeIndex:a.coffeeIndex,brushIndex:a.brushIndex,coffeeTitle:a.coffeeTitle,coffeeDuration:a.coffeeDuration,
+            breakfast:clean(a.breakfast),morningSnack:clean(a.morningSnack),afternoonSnack:clean(a.afternoonSnack),dinner:clean(a.dinner),eveningSnack:clean(a.eveningSnack),
+            timing:{breakfastDelay:t.breakfastDelay,breakfastLatest:t.breakfastLatest,fruitLatest:t.fruitLatest,mealInterval:t.mealInterval,snackMinGap:t.snackMinGap,latestMealEnd:t.latestMealEnd,
+              lunch:{early:t.lunch.early,normal:t.lunch.normal,late:t.lunch.late},lateWakeDelay:{early:t.lateWakeDelay.early,normal:t.lateWakeDelay.normal,late:t.lateWakeDelay.late}},
+            water:{title:w.title,area:w.area,duration:w.duration,minGap:w.minGap,cutoff:w.cutoff,portions:w.portions,offsets:w.offsets}};
+          return {...base,version:3,adaptive};
+        }
+      } catch { /* preserve previous valid routine when optional config is invalid */ }
+    }
+    return base;
   } catch {return null;}
 }
 
 export function validWakeRoutine(v: unknown) {
   if (v === undefined) return true;
-  if (!record(v) || (v.version !== 1 && v.version !== 2) || typeof v.appliedAt !== "string" ||
+  if (!record(v) || (v.version !== 1 && v.version !== 2 && v.version!==3) || typeof v.appliedAt !== "string" ||
     v.appliedAt.length > 35 || !Number.isFinite(Date.parse(v.appliedAt))) return false;
-  const total=v.version===2?13:10;
+  const total=v.version===3?Number(v.plannedCount):v.version===2?13:10;
+  if(v.version===3&&(!Number.isInteger(v.plannedCount)||total<13||total>35||typeof v.wakeTime!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.wakeTime)||!["early","normal","late"].includes(String(v.lunchChoice))))return false;
   const counts = [v.createdCount,v.scheduledCount,v.unscheduledCount,v.existingCount];
   return counts.every(n=>Number.isInteger(n)&&Number(n)>=0&&Number(n)<=total) &&
     Number(v.scheduledCount)+Number(v.unscheduledCount)===Number(v.createdCount) &&

@@ -1,4 +1,5 @@
 import {iso,norm} from "./model.mjs?v=15";
+import {adaptivePlan,validateAdaptiveConfig} from "./wake-adaptive.mjs?v=1";
 
 // Only the authenticated server response supplies the owner's private template.
 export function validateWakeTemplate(value){
@@ -6,12 +7,13 @@ export function validateWakeTemplate(value){
   typeof s.title==="string"&&s.title.trim().length>0&&s.title.length<=180&&
   typeof s.area==="string"&&s.area.trim().length>0&&s.area.length<=40&&
   Number.isInteger(s.duration)&&s.duration>=1&&s.duration<=180;
- if(value?.version!==2||!Array.isArray(value.morning)||value.morning.length!==7||
+ if(![2,3].includes(value?.version)||!Array.isArray(value.morning)||value.morning.length!==7||
   !Array.isArray(value.evening)||value.evening.length!==5||!valid(value.fixed)||
   !Number.isInteger(value.fixed.start)||value.fixed.start<0||value.fixed.start+value.fixed.duration>1440)return false;
  const all=[...value.morning,value.fixed,...value.evening];
- return all.every(valid)&&new Set(all.map(s=>s.key)).size===13;
+ return all.every(valid)&&new Set(all.map(s=>s.key)).size===13&&(value.version!==3||validateAdaptiveConfig(value.adaptive,value.morning,all.map(s=>s.key)));
 }
+export {adaptivePlan};
 export function parseWakeTime(value){
  const match=typeof value==="string"?/^([01]\d|2[0-3]):([0-5]\d)$/.exec(value):null;
  return match?Number(match[1])*60+Number(match[2]):null;
@@ -64,7 +66,38 @@ function eveningPlan(specs,matches){
   return matches.has(spec.key)?[]:[{spec,start,fixed:false}];
  });
 }
-export function applyWakeRoutine(state,template,now=new Date(),wakeTime){
+function matchPlanned(items,otherItems,plans,date){
+ const matches=new Set(),used=new Set();
+ for(const p of plans){const id=scheduledId(date,p.spec.key),item=items.find(x=>x.id===id);
+  if(item||otherItems.some(x=>x.id===id)){matches.add(p.spec.key);if(item)used.add(item);}
+ }
+ for(const p of plans){
+  if(matches.has(p.spec.key))continue;
+  const title=normalizedTitle(p.spec.title);
+  const candidates=items.filter(x=>!used.has(x)&&!String(x.id).startsWith("wake-v1:"+date+":")&&normalizedTitle(x.title)===title);
+  const sameTime=candidates.find(x=>knownSlot(x)&&x.start===p.start);
+  const samePhase=candidates.filter(x=>knownSlot(x)&&p.start!==null&&Math.abs(x.start-p.start)<=60).sort((a,b)=>Math.abs(a.start-p.start)-Math.abs(b.start-p.start))[0];
+  const unscheduled=candidates.find(x=>!knownSlot(x)),unique=plans.filter(x=>normalizedTitle(x.spec.title)===title).length===1;
+  const item=sameTime??samePhase??unscheduled??(unique?candidates[0]:null);
+  if(item){matches.add(p.spec.key);used.add(item);}
+ }
+ return matches;
+}
+function applyAdaptive(state,template,now,date,from,wakeTime,lunchChoice,original,items,otherItems){
+ const result=adaptivePlan(template,from,lunchChoice);
+ const matches=matchPlanned(items,otherItems,result.plans,date);
+ const plans=result.plans.filter(p=>!matches.has(p.spec.key));
+ const newItems=plans.map(({spec,start,fixed,detail})=>({
+  id:scheduledId(date,spec.key),title:spec.title,area:areaFor(state,spec.area),start,duration:spec.duration,
+  fixed:fixed&&start!==null,done:false,priority:"medium",type:"task",origin:"wake-routine-v1",
+  detail:detail|| (start===null?"Esta etapa não coube no período restante. Ficou sem horário.":"")
+ }));
+ const scheduled=placed(plans),unscheduled=plans.length-scheduled,appliedAt=now.toISOString(),existing=matches.size,plannedCount=result.plans.length;
+ const wakeRoutine={version:3,appliedAt,createdCount:newItems.length,scheduledCount:scheduled,unscheduledCount:unscheduled,existingCount:existing,plannedCount,wakeTime:wakeTime??String(Math.floor(from/60)).padStart(2,"0")+":"+String(from%60).padStart(2,"0"),lunchChoice};
+ return {state:{...state,days:{...state.days,[date]:{...original,items:[...items,...newItems],wakeRoutine}}},date,
+  alreadyApplied:false,created:newItems.length,scheduled,unscheduled,existing,appliedAt,fixedUnavailable:result.lunchAt===null,fixedTitle:template.fixed.title,waterTotal:result.waterTotal,waterScheduled:result.waterScheduled};
+}
+export function applyWakeRoutine(state,template,now=new Date(),wakeTime,lunchChoice="normal"){
  if(!validateWakeTemplate(template))throw Error("Rotina padrão indisponível");
  if(!(now instanceof Date)||!Number.isFinite(now.valueOf()))throw Error("Horário do dia inválido");
  const date=iso(now),from=wakeTime===undefined?minuteNow(now):parseWakeTime(wakeTime);
@@ -75,6 +108,7 @@ export function applyWakeRoutine(state,template,now=new Date(),wakeTime){
  if(original.wakeRoutine)return {state,date,alreadyApplied:true,created:0,scheduled:0,unscheduled:0,existing:0,appliedAt:original.wakeRoutine.appliedAt};
  const items=original.items.slice();
  const otherItems=Object.entries(state.days??{}).filter(([d])=>d!==date).flatMap(([,v])=>v.items??[]).concat(state.inbox??[]);
+ if(template.version===3)return applyAdaptive(state,template,now,date,from,wakeTime,lunchChoice,original,items,otherItems);
  const matches=matchExisting(items,otherItems,template,date);
  const fixedSpec=template.fixed;
  const fixed=matches.has(fixedSpec.key)?[]:[{spec:fixedSpec,start:fixedSpec.start,fixed:true}];
