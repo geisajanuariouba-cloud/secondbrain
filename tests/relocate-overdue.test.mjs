@@ -33,7 +33,7 @@ test("repeated click is zero, with no state mutation or duplicate entries",()=>{
 });
 test("cutoff is selected calendar day, not actual current day; respects year rollover",()=>{
  const input=state();input.days["2027-01-01"]=day([item("new-year",1)]);
- assert.equal(relocateOverdue(input,"2027-01-01").count,5);
+ assert.equal(relocateOverdue(input,"2027-01-01",new Date(2027,0,2)).count,5);
  assert.equal(relocateOverdue(input,"2026-12-29").count,1);
  assert.throws(()=>relocateOverdue(input,"2026-02-30"),/Data selecionada inválida/);
 });
@@ -44,4 +44,18 @@ test("confirmation does not claim a move if a changed snapshot no longer has the
  assert.equal(relocationToast(0),"0 tarefas foram realocadas");
  assert.equal(relocationToast(1),"1 tarefa foi realocada");
  assert.equal(relocationToast(2),"2 tarefas foram realocadas");
+});
+
+test("today includes tasks whose start has passed, including manually scheduled, but not future, done or unscheduled",()=>{
+ const input=state(),now=new Date(2026,11,30,11,40);
+ input.days["2026-12-30"].items.push(item("manual",690,false,{manualSlot:true}),item("equal",700),item("done-today",600,true),item("loose-today",null));
+ const r=relocateOverdue(input,"2026-12-30",now);
+ assert.deepEqual(r.moved.map(x=>x.id),["open","midnight","selected","manual"]);
+ assert.equal(relocationMatches(r.state,r),true);
+ assert.equal(relocateOverdue(r.state,"2026-12-30",now).count,0);
+ assert.deepEqual(r.state.days["2026-12-31"],input.days["2026-12-31"]);
+});
+test("future selected date cannot move tasks scheduled for the future",()=>{
+ const r=relocateOverdue(state(),"2026-12-31",new Date(2026,11,30,11,40));
+ assert.deepEqual(r.moved.map(x=>x.id),["open","midnight","selected"]);
 });
