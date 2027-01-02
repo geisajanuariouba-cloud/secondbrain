@@ -6,7 +6,7 @@ test('one visible menu per sector, with buying and travel separately', () => {
   const modules = src('lib/modules.ts');
   const keys = Array.from(modules.matchAll(/\{ key: "([^"]+)"/g), x => x[1]);
   for (const key of ['estudos','saude','selfcare','compras','viagens','metas']) assert.ok(keys.includes(key), key);
-  for (const key of ['vestibulares','alimentacao','agua','academia','escrita','consultas','trabalho']) assert.ok(!keys.includes(key), key);
+  for (const key of ['vestibulares','alimentacao','agua','academia','escrita','consultas','trabalho','metricas']) assert.ok(!keys.includes(key), key);
 });
 test('full modules are composed below existing content in the assigned order', () => {
   for (const [path, names] of [
@@ -35,3 +35,5 @@ test('shopping and trips retain their existing independent storage paths', () =>
 test('old bookmarks redirect to the relevant new sections', () => {
   for (const [route, target] of Object.entries({vestibulares:'/estudos#vestibulares',alimentacao:'/saude#alimentacao',agua:'/saude#agua',academia:'/saude#academia',escrita:'/self-care#escrita',consultas:'/saude#consultas-saude'})) assert.ok(src('app/'+route+'/page.tsx').includes('redirect("'+target+'")'));
 });
+
+test('retired metrics overview remains accessible by direct bookmark without deleting data', () => { assert.match(src('app/metricas/page.tsx'), /export default function MetricasPage/); assert.doesNotMatch(src('lib/modules.ts'), /href: "\/metricas"/); });

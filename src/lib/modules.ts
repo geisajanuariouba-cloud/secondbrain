@@ -9,7 +9,6 @@ import {
   MapPin,
   Sparkles,
   Settings,
-  BarChart3,
   HeartPulse,
   Target,
   KeyRound,
@@ -41,8 +40,6 @@ export const MODULES: ModuleDef[] = [
   { key: "compras", label: "Compras", href: "/compras", icon: ShoppingBag, available: true, accent: "var(--accent)" },
   { key: "viagens", label: "Viagens", href: "/viagens", icon: MapPin, available: true, accent: "var(--c-cyan)" },
   { key: "metas", label: "Metas", href: "/metas", icon: Target, available: true, accent: "var(--c-amber)" },
-  // ── INSIGHTS ──
-  { key: "metricas", label: "Métricas", href: "/metricas", icon: BarChart3, available: true, accent: "var(--primary)", groupLabel: "INSIGHTS" },
   // ── SISTEMA ──
   { key: "senhas", label: "Senhas & Contas", href: "/senhas", icon: KeyRound, available: true, accent: "var(--c-amber)", groupLabel: "SISTEMA" },
   { key: "config", label: "Configurações", href: "/configuracoes", icon: Settings, available: true, accent: "var(--text-secondary)" },
