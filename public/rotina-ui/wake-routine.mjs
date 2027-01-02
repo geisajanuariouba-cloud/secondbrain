@@ -1,5 +1,5 @@
 import {iso,norm} from "./model.mjs?v=15";
-import {adaptivePlan,validateAdaptiveConfig} from "./wake-adaptive.mjs?v=1";
+import {adaptivePlan,validateAdaptiveConfig} from "./wake-adaptive.mjs?v=2";
 
 // Only the authenticated server response supplies the owner's private template.
 export function validateWakeTemplate(value){

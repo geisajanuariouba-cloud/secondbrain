@@ -4,11 +4,12 @@ const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 const text=(v,max)=>typeof v==="string"&&v.trim()&&v.length<=max;
 const spec=s=>s&&text(s.key,40)&&/^[a-z0-9_-]+$/.test(s.key)&&text(s.title,180)&&text(s.area,40)&&integer(s.duration,1,180);
 const choiceNames=["early","normal","late"];
+const afterLunchInterval=t=>t.afterLunchInterval??240;
 export function validateAdaptiveConfig(a,morning,baseKeys){
  if(!a||a.version!==3||!integer(a.coffeeIndex,1,morning.length-1)||!integer(a.brushIndex,1,morning.length-1)||a.coffeeIndex===a.brushIndex||!text(a.coffeeTitle,180)||!integer(a.coffeeDuration,1,60))return false;
  if(!["breakfast","morningSnack","afternoonSnack","dinner","eveningSnack"].every(k=>spec(a[k])))return false;
  const t=a.timing,w=a.water;
- if(!t||!integer(t.breakfastDelay,15,180)||!integer(t.breakfastLatest,60,720)||!integer(t.fruitLatest,t.breakfastLatest,840)||!integer(t.mealInterval,60,360)||!integer(t.snackMinGap,15,180)||!integer(t.latestMealEnd,720,1440)||
+ if(!t||!integer(t.breakfastDelay,15,180)||!integer(t.breakfastLatest,60,720)||!integer(t.fruitLatest,t.breakfastLatest,840)||!integer(t.mealInterval,60,360)||!integer(afterLunchInterval(t),60,360)||!integer(t.snackMinGap,15,180)||!integer(t.latestMealEnd,720,1440)||
  !t.lunch||!t.lateWakeDelay||!choiceNames.every(k=>integer(t.lunch[k],360,1080)&&integer(t.lateWakeDelay[k],30,240))||
  !(t.lunch.early<=t.lunch.normal&&t.lunch.normal<=t.lunch.late&&t.lateWakeDelay.early<=t.lateWakeDelay.normal&&t.lateWakeDelay.normal<=t.lateWakeDelay.late)) return false;
  if(!w||!text(w.title,80)||!text(w.area,40)||!integer(w.duration,1,10)||!integer(w.minGap,30,180)||!integer(w.cutoff,720,1439)||!Array.isArray(w.portions)||!Array.isArray(w.offsets)||w.portions.length<2||w.portions.length>12||w.offsets.length!==w.portions.length||
@@ -49,8 +50,8 @@ export function adaptivePlan(template,from,choice="normal"){
  }
  plans.push(slot(template.fixed,lunchAt,"meal",lunchAt===null?"A refeição não cabe no período restante; ajuste o horário se for necessário.":""));
  if(lunchAt!==null) {
-  for(const [i,s] of [a.afternoonSnack,a.dinner,a.eveningSnack].entries()){
-   const at=lunchAt+(i+1)*t.mealInterval;
+  for(const [i,s] of [a.afternoonSnack,a.dinner].entries()){
+   const at=lunchAt+(i+1)*afterLunchInterval(t);
    if(timeFits(at,s.duration,mealLimit))plans.push(slot(s,at,"meal"));
   }
  }
