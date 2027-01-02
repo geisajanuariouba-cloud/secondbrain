@@ -1,8 +1,9 @@
+import type {ScrapData} from "../escrita/book-model";
 // Modelo persistente da biblioteca; os registros antigos continuam na chave livros-data.
 export type BookStatus = "Lendo" | "Para ler" | "Concluído" | "Pausado" | "Abandonado";
 export type Book = {
   id: string; title: string; author: string; genre: string[]; status: string;
-  currentPage: number; totalPages: number; rating?: number; coverUrl?: string;
+  currentPage: number; totalPages: number; currentPercent?: number; reviewTaskPending?:boolean; reviewTaskLinked?:boolean; rating?: number; coverUrl?: string; backCoverUrl?: string; spineUrl?: string; catalogRatingAverage?: number; catalogRatingCount?: number; catalogSource?: string;
   synopsis?: string; isbn?: string; color?: string; favorite?: boolean;
   pose?: "cover" | "spine" | "left" | "right" | "stack";
   format?: "Físico" | "Kindle" | "Digital" | "Audiolivro";
@@ -15,17 +16,17 @@ export type Insight = {
 };
 export type ReadingSession = {
   id: string; bookId: string; date: string; seconds: number; pages: number;
-  startPage: number; endPage: number; mode: "free" | "focus"; insightIds: string[];
+  startPage: number; endPage: number; startPercent?: number; endPercent?: number; pagesEstimated?: boolean; mode: "free" | "focus"; insightIds: string[];
 };
 export type ActiveReading = {
   id: string; bookId: string; mode: "free" | "focus"; targetSeconds: number;
-  startedAt: number; resumedAt: number | null; elapsed: number; startPage: number;
+  startedAt: number; resumedAt: number | null; elapsed: number; startPage: number; startPercent?: number;
   insightIds: string[];
 };
 export type Word = { id: string; word: string; meaning: string; translation: string; bookId: string; date: string; favorite: boolean };
 export type Decoration = { id: string; name: string; symbol: string; price: number };
 export type ReadingState = {
-  sessions: ReadingSession[]; insights: Insight[]; folders: string[]; words: Word[];
+  sessions: ReadingSession[]; insights: Insight[]; insightScrap?:ScrapData; folders: string[]; words: Word[];
   weeklyGoal: number; annualGoal: number; active: ActiveReading | null;
   view: "shelf" | "grid"; shelfDecor: string[]; ownedDecor: string[]; spent: number;
   claimedWeeks: string[]; show: string[]; version: 1; soundEffects?: boolean; shelfSize?: "compact"|"large"; shelfWood?: "oak"|"walnut"|"light"; dailyGoal?:number;
@@ -72,12 +73,13 @@ export function current(book: Book): number {
   return total ? Math.min(total,n) : n;
 }
 export function progress(book: Book): number {
-  return safeNum(book.totalPages) ? Math.min(100,Math.round(current(book)/book.totalPages*100)) : 0;
+  if(typeof book.currentPercent === "number" && Number.isFinite(book.currentPercent)) return Math.max(0,Math.min(100,book.currentPercent));
+  return safeNum(book.totalPages) ? Math.min(100,Math.round(current(book)/book.totalPages*100)) : bookStatus(book.status)==="Concluído"?100:0;
 }
 export function updatedPage(book: Book, page: number, end = false, now = new Date().toISOString()): Book {
   const max = safeNum(book.totalPages), next = max ? Math.min(max,safeNum(page)) : safeNum(page);
   const finished = end || (max > 0 && next === max);
-  return { ...book, currentPage: finished && max ? max : next, status: finished ? "Concluído" : "Lendo", finishedAt: finished ? book.finishedAt || now : undefined };
+  return { ...book, currentPage: finished && max ? max : next, currentPercent:finished?100:undefined, status: finished ? "Concluído" : "Lendo", finishedAt: finished ? book.finishedAt || now : undefined };
 }
 export function dayKey(d: Date | string | number = new Date()): string {
   const date = new Date(d);
@@ -98,14 +100,15 @@ export function toggleActive(a: ActiveReading, now=Date.now()): ActiveReading {
 }
 export function startReading(book: Book, mode: ActiveReading["mode"], minutes: number, id: string, now=Date.now()): ActiveReading {
   return {id, bookId: book.id, mode, targetSeconds: mode==="focus" ? Math.max(60,safeNum(minutes,720)*60) : 0,
-    startedAt:now, resumedAt:now, elapsed:0, startPage:current(book), insightIds:[]};
+    startedAt:now, resumedAt:now, elapsed:0, startPage:current(book), startPercent:progress(book), insightIds:[]};
 }
 export function finishReading(a: ActiveReading,b: Book,endPage: number,now=Date.now(), seconds?:number): ReadingSession {
   const max=safeNum(b.totalPages), end=max?Math.min(max,safeNum(endPage)):safeNum(endPage);
   return {id:a.id,bookId:b.id,date:new Date(a.startedAt).toISOString(),seconds:seconds===undefined?elapsedSeconds(a,now):safeNum(seconds,86400),pages:Math.max(0,end-a.startPage),startPage:a.startPage,endPage:end,mode:a.mode,insightIds:a.insightIds};
 }
+export function hasReadingProgress(s:ReadingSession){return s.seconds>0||s.pages>0||(typeof s.startPercent==="number"&&typeof s.endPercent==="number"&&s.endPercent>s.startPercent);}
 export function sumSessions(s: ReadingSession[]) {
-  return {seconds:s.reduce((n,x)=>n+safeNum(x.seconds),0),pages:s.reduce((n,x)=>n+safeNum(x.pages),0),days:new Set(s.filter(x=>x.seconds>0||x.pages>0).map(x=>dayKey(x.date))).size};
+  return {seconds:s.reduce((n,x)=>n+safeNum(x.seconds),0),pages:s.reduce((n,x)=>n+safeNum(x.pages),0),days:new Set(s.filter(hasReadingProgress).map(x=>dayKey(x.date))).size};
 }
 export function periods(sessions: ReadingSession[], scope: "Semana"|"Mês"|"Ano", anchor=dayKey()) {
   const d=fromKey(anchor), start=scope==="Semana"?mondayKey(anchor):scope==="Mês"?dayKey(new Date(d.getFullYear(),d.getMonth(),1)):dayKey(new Date(d.getFullYear(),0,1));
@@ -117,7 +120,7 @@ export function periods(sessions: ReadingSession[], scope: "Semana"|"Mês"|"Ano"
   return {start,end,items, ...sumSessions(items), points:keys.map(key=>({key,...sumSessions(items.filter(x=>scope==="Ano"?dayKey(x.date).slice(0,7)===key.slice(0,7):dayKey(x.date)===key))}))};
 }
 export function streak(sessions: ReadingSession[], today=dayKey()): number {
-  const seen=new Set(sessions.filter(x=>x.seconds>0||x.pages>0).map(x=>dayKey(x.date))); let cursor=seen.has(today)?today:shiftDay(today,-1);let n=0;
+  const seen=new Set(sessions.filter(hasReadingProgress).map(x=>dayKey(x.date))); let cursor=seen.has(today)?today:shiftDay(today,-1);let n=0;
   while(seen.has(cursor)){n++;cursor=shiftDay(cursor,-1);}return n;
 }
 export function achievements(sessions: ReadingSession[], books: Book[], insights: Insight[], now=dayKey()) {
@@ -152,4 +155,26 @@ export function normalizeState(raw: unknown): ReadingState {
 export function moveItem<T>(items:T[], from:number,to:number):T[] {
   if(from<0||to<0||from>=items.length||to>=items.length||from===to)return items;
   const a=items.slice(),[item]=a.splice(from,1);a.splice(to,0,item);return a;
+}
+
+export type ProgressUnit="page"|"percent";
+type Entry={unit:ProgressUnit;start:number;end:number;complete:boolean;manual:boolean;now?:number};
+export function recordProgress(active:ActiveReading,book:Book,input:Entry):{session:ReadingSession;book:Book}|null{
+ const {unit,manual,complete}=input,now=input.now??Date.now(),total=safeNum(book.totalPages);
+ const limit=unit==="percent"?100:total||10_000_000;
+ if(!Number.isFinite(input.start)||!Number.isFinite(input.end)||input.start<0||input.end<0||input.start>limit||input.end>limit)return null;
+ const start=unit==="page"?Math.trunc(input.start):input.start;
+ const end=complete&& (unit==="percent"||total)?limit:unit==="page"?Math.trunc(input.end):input.end;
+ if(end<start)return null;
+ const startPage=unit==="page"?start:total?Math.round(total*start/100):current(book);
+ const endPage=unit==="page"?end:total?Math.round(total*end/100):current(book);
+ const session=finishReading({...active,startPage},book,endPage,now);
+ if(unit==="percent"){session.startPercent=start;session.endPercent=end;session.pagesEstimated=!!total;}
+ if(session.seconds===0&&session.pages===0&&!(unit==="percent"&&end>start)&&!complete)return null;
+ const finished=complete||end===100;
+ const next:Book=unit==="percent"?{...book,currentPage:endPage,currentPercent:finished?100:end,status:finished?"Concluído":"Lendo",finishedAt:finished?book.finishedAt||new Date(now).toISOString():undefined}:updatedPage(book,endPage,complete,new Date(now).toISOString());
+ // Historical/manual logs must never regress current book progress.
+ const prior=unit==="percent"?progress(book):current(book);
+ const nextProgress=unit==="percent"?end:endPage;
+ return {session,book:manual&&!complete&&(nextProgress<prior||bookStatus(book.status)==="Concluído")?book:next};
 }

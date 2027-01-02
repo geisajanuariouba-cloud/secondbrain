@@ -1,0 +1,15 @@
+.catalog{display:grid;gap:10px;min-width:0;max-width:100%;font:inherit;color:inherit}
+.search{display:flex;align-items:center;gap:10px;padding:10px 12px;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:12px}
+.search input{width:100%;min-width:0;flex:1;background:transparent;border:0;color:inherit;font:inherit;outline:0}
+.search:focus-within{outline:2px solid #5c86ab;outline-offset:2px}
+.search button,.pages button,.manual{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;min-height:40px;padding:4px 8px}
+.search button:disabled{opacity:.4;cursor:default}
+.heading h3{margin:8px 0 4px;font-size:18px}.heading p,.caption{font-size:12px;margin:0;opacity:.78}
+.results{display:grid;gap:4px;max-height:min(56vh,440px);overflow:auto;overscroll-behavior:contain}
+.result{width:100%;display:flex;align-items:center;text-align:left;gap:12px;padding:9px;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 9%,transparent);background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:77px;transition:background .16s,transform .16s;border-radius:8px}
+.result:hover{background:color-mix(in srgb,currentColor 6%,transparent);transform:translateX(2px)}.result:focus-visible,.manual:focus-visible,.pages button:focus-visible{outline:2px solid #5c86ab;outline-offset:-2px}
+.cover{width:44px;height:63px;flex:0 0 44px;display:grid;place-items:center;border-radius:3px;background:color-mix(in srgb,currentColor 8%,transparent);overflow:hidden}.cover img{height:100%;width:100%;object-fit:contain;box-shadow:0 2px 5px #0002}
+.info{flex:1;min-width:0;display:grid;gap:3px}.info strong{font-size:14px;line-height:1.25;overflow-wrap:anywhere}.info small{font-size:12px;opacity:.77;line-height:1.25}.meta{font-size:11px;opacity:.74;display:flex;align-items:center;flex-wrap:wrap;gap:6px}.rating{display:inline-flex;gap:3px;align-items:center}.rating svg{fill:#d3a548;stroke:#d3a548}.pages{display:flex;justify-content:center;gap:6px}.manual{justify-self:start;color:#5c86ab;text-align:left;font-size:12px}
+@media(prefers-reduced-motion:reduce){.result{transition:none}.result:hover{transform:none}}
+.search input:focus-visible{outline:none}
+.search:focus-within{outline:2px solid #5c86ab;outline-offset:2px}

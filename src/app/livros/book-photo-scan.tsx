@@ -5,8 +5,11 @@ import {Camera,ImagePlus,ScanLine,BookOpen,Check,RefreshCw,LoaderCircle} from "l
 import {readBookImage} from "./book-photo-ocr";
 import {type CatalogBook,type PhotoMatch,exactISBNMatch,fromCatalog,photoQueries,rankedBooks,confidentMatch} from "./book-photo-model";
 
+import {catalogFetch,enrichMatch} from "./catalog-search";
+import {coverThumbnail} from "./book-covers";
+
 async function request(url:string,signal:AbortSignal) {
-  const response=await fetch(url,{signal});
+  const response=await catalogFetch(url,{signal});
   if(!response.ok)throw new Error("Não foi possível consultar o catálogo agora.");
   return response.json();
 }
@@ -62,7 +65,7 @@ export default function BookPhotoScan({onAdd,onManual}:{onAdd:(match:PhotoMatch)
       const found:CatalogBook[]=[];
       for(let i=0;i<queries.length;i++){
         if(!active())return;
-        const p=new URLSearchParams({q:queries[i],lang:"pt",limit:"10",fields:"key,title,author_name,cover_i,number_of_pages_median,first_publish_year,subject,edition_count,editions,editions.key,editions.title,editions.cover_i,editions.language"});
+        const p=new URLSearchParams({q:queries[i],lang:"pt",limit:"10",fields:"key,title,author_name,cover_i,number_of_pages_median,first_publish_year,subject,ratings_average,ratings_count,edition_count,editions,editions.key,editions.title,editions.cover_i,editions.language"});
         const data=await request("https://openlibrary.org/search.json?"+p,ctrl.signal);
         if(!active())return;
         if(Array.isArray(data?.docs))found.push(...data.docs);
@@ -94,7 +97,7 @@ export default function BookPhotoScan({onAdd,onManual}:{onAdd:(match:PhotoMatch)
     </div>}
     {preview&&stage!=="choose"&&<div className={"rl-photo-preview "+(stage==="reading"?"scanning":"")}><img src={preview} alt="Foto selecionada para leitura do livro"/>{stage==="reading"&&<i aria-hidden="true"/>}</div>}
     {status&&<div role="status" className="rl-scan-status">{stage==="reading"?<LoaderCircle size={20} className="animate-spin"/>:stage==="results"?<Check size={20}/>:<ScanLine size={20}/>}<span>{status}</span></div>}
-    {stage==="results"&&<div className="rl-photo-results">{matches.map(b=><button key={b.key} type="button" className="rl-photo-result" onClick={()=>{if(!onAdd(b))setStatus("Não foi possível salvar este livro. Seus registros foram preservados.");}}>{b.coverUrl?<img src={b.coverUrl} alt="" loading="lazy"/>:<span className="rl-photo-placeholder"><BookOpen size={23}/></span>}<span><b>{b.title}</b><small>{b.author}</small>{b.pages&&<small>{b.pagesEstimated?"Aprox. ":""}{b.pages} páginas{b.year?" · "+b.year:""}</small>}</span><Check size={20}/></button>)}</div>}
+    {stage==="results"&&<div className="rl-photo-results">{matches.map(b=><button key={b.key} type="button" className="rl-photo-result" onClick={()=>{if(!onAdd(b))setStatus("Não foi possível salvar este livro. Seus registros foram preservados.");}}>{b.coverUrl?<img src={coverThumbnail(b.coverUrl)} alt="" loading="lazy"/>:<span className="rl-photo-placeholder"><BookOpen size={23}/></span>}<span><b>{b.title}</b><small>{b.author}</small>{b.pages&&<small>{b.pagesEstimated?"Aprox. ":""}{b.pages} páginas{b.year?" · "+b.year:""}</small>}</span><Check size={20}/></button>)}</div>}
     {stage==="reading"&&<button className="rl-secondary full" type="button" onClick={reset}>Cancelar leitura</button>}
     {(stage==="failed"||stage==="results")&&<button type="button" className="rl-secondary full" onClick={reset}><RefreshCw size={17}/> Tentar outra foto</button>}
     {stage!=="reading"&&<button type="button" className="rl-text-button" onClick={onManual}>Cadastrar manualmente</button>}
