@@ -12,3 +12,60 @@
 .ws-studio button:focus-visible,.ws-studio input:focus-visible{outline:2px solid var(--ws-blue);outline-offset:2px}
 .health-r6-shell #bem-estar.ws-studio{scroll-margin-top:175px}
 @media(max-width:700px){.health-r6-shell #bem-estar.ws-studio{scroll-margin-top:200px}}
+
+/* R8: a tactile day journal, approved horizon illustration and inline check-in. */
+.ws-r8{gap:15px;--ws-blue:#46799f;--ws-surface:#fff;--ws-soft:#f1f5f9}
+.dark .ws-r8{--ws-blue:#96c8ed;--ws-surface:#151d27;--ws-soft:#1e2b38}
+.ws-r8 .ws-week{background:transparent;padding:0;gap:5px;border-radius:0}
+.ws-r8 .ws-week button{border:0;border-radius:9px;box-shadow:none;justify-content:center;background:var(--ws-soft)}
+.ws-r8 .ws-week button[aria-pressed=true]{background:#426f95;color:white}
+.ws-r8 .ws-entry{display:grid;gap:9px;background:var(--ws-surface);border-radius:16px;padding:10px 18px 2px}
+.ws-r8 .ws-main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:26px;align-items:center}
+.ws-r8 .ws-main>section{border:0;box-shadow:none;background:none;border-radius:0;padding:12px 10px;gap:10px}
+.ws-r8 .ws-main>section.ws-sleep{background:none;padding-right:24px;border-right:1px solid var(--ws-line)}
+.ws-r8 .ws-section-title h2{font-size:20px;letter-spacing:-.035em}
+.ws-r8 .ws-clock{width:min(100%,560px);max-width:none;aspect-ratio:auto;margin:auto;display:grid;gap:0;position:relative;color:var(--ws-muted)}
+.ws-r8 .ws-clock>svg{position:relative;inset:auto;width:100%;height:auto;filter:drop-shadow(0 9px 12px #3b537821)}
+.ws-r8 .ws-horizon-labels{display:flex;justify-content:space-between;padding:0 4%;font-size:.73rem;color:var(--ws-muted)}
+.ws-r8 .ws-horizon-labels span{display:flex;align-items:center;gap:5px}
+.ws-r8 .ws-clock-number{position:static;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:11px;padding:9px 0 0;color:var(--ws-blue)}
+.ws-r8 .ws-clock-number>div{display:flex;align-items:baseline;gap:8px}
+.ws-r8 .ws-clock-number small{font-size:12px;color:var(--ws-muted)}
+.ws-r8 .ws-clock-number strong{font-size:clamp(24px,3vw,38px);line-height:1;letter-spacing:-.045em;color:var(--ws-ink)}
+.ws-r8 .ws-clock-number strong span{font-size:20px}
+.ws-sleep-input{display:flex;justify-content:center;align-items:center;gap:8px;font-size:12px;color:var(--ws-muted)}
+.ws-sleep-input input,.ws-motion input{border:1px solid var(--ws-line);border-radius:7px;background:var(--ws-surface);padding:8px;color:var(--ws-ink);min-width:0;font-size:14px}
+.ws-sleep-input input{width:78px;text-align:center}
+.ws-r8 .ws-feeling{align-self:stretch;justify-content:center}
+.ws-mood-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:5px 0 9px}
+.ws-mood-picker button{display:grid;justify-items:center;gap:7px;min-width:0;padding:8px 3px;border:1px solid transparent;border-radius:10px}
+.ws-mood-picker button>span{display:grid;place-items:center;width:clamp(37px,4vw,56px);aspect-ratio:1;border-radius:50%;background:linear-gradient(145deg,#fff 0%,#dee5ed 48%,#aab8c8);color:#566d85;box-shadow:inset 1px 2px 4px #fff,0 3px 4px #1e3d5322;transition:transform .25s}
+.ws-mood-picker button small{color:var(--ws-muted);font-size:10px;line-height:1.2;text-align:center}
+.ws-mood-picker button[aria-pressed=true]{background:color-mix(in srgb,var(--ws-blue) 12%,var(--ws-surface));border-color:var(--ws-blue)}
+.ws-mood-picker button[aria-pressed=true]>span{background:linear-gradient(145deg,#dceefa,#a6c9e1 55%,#6e9bbb);color:#123f65;transform:scale(1.09)}
+.dark .ws-mood-picker button>span{background:linear-gradient(145deg,#66778b,#27384c);color:#d8e7f9;box-shadow:inset 1px 2px 4px #a1c0da45}
+.ws-slider{display:grid;gap:6px;margin:5px 0}
+.ws-slider>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.ws-slider label{display:flex;align-items:center;gap:7px;font-weight:650;font-size:13px;color:var(--ws-ink)}
+.ws-slider label svg{color:var(--ws-accent)}
+.ws-slider strong{font-size:18px;color:var(--ws-accent);font-weight:750}
+.ws-slider strong small{font-size:11px;color:var(--ws-muted);font-weight:500}
+.ws-r8 .ws-scale{gap:3px;border-radius:7px;background:var(--ws-soft);padding:3px}
+.ws-r8 .ws-scale>button{border:0;border-radius:4px;min-height:32px;font-weight:650;background:transparent}
+.ws-r8 .ws-scale>button[data-fill=true]{background:color-mix(in srgb,var(--ws-accent) 25%,var(--ws-surface))}
+.ws-r8 .ws-scale>button[aria-pressed=true]{background:var(--ws-accent);color:#172331;box-shadow:none}
+.ws-r8 .ws-primary{margin-top:10px;min-height:44px;background:#487ca5;box-shadow:none;border-radius:8px;padding:11px 14px}
+.ws-saved{font-size:11px;color:var(--ws-muted);text-align:center;min-height:14px}
+.ws-r8 .ws-motion{display:grid;grid-template-columns:minmax(125px,1fr) minmax(145px,1fr) minmax(180px,2fr);align-items:center;gap:16px;border-top:1px solid var(--ws-line);padding:14px 0 12px}
+.ws-r8 .ws-motion>label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 8px;font-size:12px;color:var(--ws-ink)}
+.ws-r8 .ws-motion>label>svg{color:#487ca5;grid-row:1/3}
+.ws-r8 .ws-motion>label>span{font-weight:650}.ws-r8 .ws-motion>label small{font-weight:400;color:var(--ws-muted)}
+.ws-r8 .ws-motion>label input{grid-column:2}
+.ws-r8 .ws-motion>.ws-note-field{grid-template-columns:1fr}.ws-r8 .ws-note-field>input{grid-column:1}
+.ws-r8 .ws-insight{border:0;box-shadow:none;border-top:1px solid var(--ws-line);border-radius:0;padding:16px 12px 10px;background:transparent}
+.ws-r8 .ws-trend-layout{grid-template-columns:minmax(140px,.7fr) minmax(110px,.6fr) minmax(230px,2.5fr)}
+.ws-r8 .ws-bar-tube{width:min(100%,44px);border-radius:5px;background:transparent;border-bottom:1px solid var(--ws-line)}
+.ws-r8 .ws-bar-tube>i{border-radius:4px 4px 0 0;background-image:none!important}
+@media(max-width:850px){.ws-r8 .ws-main{grid-template-columns:1fr;gap:8px}.ws-r8 .ws-main>section.ws-sleep{border-right:0;border-bottom:1px solid var(--ws-line);padding:7px 0 13px}.ws-r8 .ws-main>section{padding:9px 0}.ws-r8 .ws-clock{max-width:480px}.ws-r8 .ws-motion{grid-template-columns:1fr 1fr;gap:9px}.ws-r8 .ws-motion>.ws-note-field{grid-column:1/-1}.ws-r8 .ws-entry{padding:8px 12px 2px}.ws-r8 .ws-trend-layout{grid-template-columns:1fr;gap:10px}.ws-r8 .ws-metric-picker{display:flex;overflow-x:auto;padding:0 0 5px;border:none}.ws-r8 .ws-metric-picker>button{flex:none}.ws-r8 .ws-week button{padding:8px 3px}}
+.ws-r8 .ws-motion>.ws-note-field{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.ws-r8 .ws-note-field>input{width:100%}

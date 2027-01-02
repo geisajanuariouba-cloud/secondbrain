@@ -3,6 +3,7 @@ import {useHealthData} from "@/lib/health-example";
 import "./nutrition-studio.css";
 import "./nutrition-optimio.css";
 import "./nutrition-planner.css";
+import "./nutrition-kitchen.css";
 import FoodAssistantPanel from "./food-assistant-panel";
 import {readFoodDrafts,saveFoodDrafts,validFoodTime,type FoodPlanDraft,type FoodPlanDrafts,type FoodDayDraftRow} from "@/lib/health-food-assistant";
 import { playHealthFeedback } from "@/lib/health-feedback";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/nutrition";
 import { pct } from "@/lib/utils";
 import { todayLocalISO } from "@/lib/date-utils";
-import { healthDates, storedHealthDates, type HealthPeriod } from "@/lib/health-water";
+import { healthDates, storedHealthDates, shiftHealthDate, type HealthPeriod } from "@/lib/health-water";
 import { readMealDay, mealDayFromLogs, parseOptionalMacros } from "@/lib/health-nutrition";
 const PLANS = Object.fromEntries(MEAL_PLAN.map(m=>[m.id,m.macros]));
 const periodOptions: {id:HealthPeriod; label:string}[]=[{id:"day",label:"Dia"},{id:"week",label:"Semana"},{id:"month",label:"Mês"},{id:"year",label:"Ano"},{id:"all",label:"Tudo"}];
@@ -110,7 +111,7 @@ function isSunday() {
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type Tab = "hoje" | "historico" | "estoque" | "compras";
+type Tab = "geral" | "hoje" | "historico" | "estoque" | "compras";
 
 type DifferentForm = {
   description: string;
@@ -126,7 +127,9 @@ export default function AlimentacaoPage() {
  const {storage:localStorage,example}=useHealthData();
   const today = getTodayDate();
 
-  const [tab, setTab] = useState<Tab>("hoje");
+  const [tab, setTab] = useState<Tab>("geral");
+  const [detailDate,setDetailDate]=useState(today);
+  const [assistantOpen,setAssistantOpen]=useState(false);
 
   // ── Hoje ──────────────────────────────────────────────────────────────────
   const [mealLogs, setMealLogs] = useState<Record<string, ExtendedMealLog>>({});
@@ -460,39 +463,30 @@ export default function AlimentacaoPage() {
     setPlanDrafts(next);setPlanNotice("Rascunho do dia salvo.");
     return true;
   };
+  const recentDays=healthDates("week",today).map(d=>loadedDay?readMealDay(d,localStorage,PLANS):mealDayFromLogs(d,{},PLANS,false));
+  const openDay=(date=today)=>{setDetailDate(date);setTab("hoje");playHealthFeedback("open")};
   const editedTime=editorDraft.time!== (planDrafts[currentId]?.time??featuredMeal?.time??"")||editorDraft.note!== (planDrafts[currentId]?.note??"");
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
     <div className="nutrition-studio space-y-6">
-      <PageHeader
-        headingLevel={2}
-        title="Alimentação"
-        subtitle="Planejamento, diário e estoque"
-        icon={<Utensils size={24} />}
-        accent="var(--c-blue)"
-        action={
-          <Badge color="var(--c-blue)">{todayStats.completedMeals} refeições registradas</Badge>
-        }
-      />
-
       {/* Tabs */}
       <div className="ns-tabs" role="tablist" aria-label="Alimentação">
-        {(["hoje", "historico", "estoque", "compras"] as Tab[]).map((t) => (
+        {(["geral", "hoje", "historico", "estoque", "compras"] as Tab[]).map((t) => (
           <button
             key={t}
-            onClick={() => {playHealthFeedback("select");setTab(t)}}
+            onClick={() => {playHealthFeedback("select");setTab(t);if(t==="hoje")setDetailDate(today)}}
             className="ns-tab"
             role="tab"
             aria-selected={tab===t}
           >
-            {t === "hoje" && <Utensils size={14} />}
+            {t === "geral" && <Activity size={14} />}{t === "hoje" && <Utensils size={14} />}
             {t === "historico" && <History size={14} />}
             {t === "estoque" && <Package size={14} />}
             {t === "compras" && <ShoppingCart size={14} />}
 
-            {t === "historico" ? "Tendências" : t==="hoje"?"Planejamento":t.charAt(0).toUpperCase() + t.slice(1)}
+            {t === "geral" ? "Visão geral" : t === "historico" ? "Tendências" : t==="hoje"?"Dia":t.charAt(0).toUpperCase() + t.slice(1)}
             {t === "estoque" && stockConfirmed && alertCount > 0 && (
               <span className="ml-1 rounded-full bg-warning px-1.5 py-0.5 text-[10px] font-bold text-white">{alertCount}</span>
             )}
@@ -503,17 +497,18 @@ export default function AlimentacaoPage() {
         ))}
       </div>
 
+      {tab==="geral"&&<div className="kitchen-overview ko-mosaic"><section className="ko-feature"><div><small>PLANEJAMENTO DE HOJE</small><h3>Hoje</h3><p>{todayStats.completedMeals} {todayStats.completedMeals===1?"refeição registrada":"refeições registradas"}</p><div className="ko-dots">{orderedMeals.filter(m=>m.id!=="suplementacao").map(m=><i key={m.id} title={m.name} className={mealLogs[m.id]?.done?"done":""}/>)}</div><button onClick={()=>openDay()}>Abrir meu dia <ChevronRight size={19}/></button></div><div className="ko-hero-art"><MealArt id="almoco" feature/></div></section><section className="ko-week-diary"><div className="ko-title"><h3>Meu diário semanal</h3><button onClick={()=>setTab("historico")}><CalendarDays size={16}/> Histórico <ChevronRight size={15}/></button></div><div className="ko-diary-days">{recentDays.map(d=><button key={d.date} onClick={()=>openDay(d.date)} aria-label={d.date+" · "+(d.recorded?d.completedMeals+" refeições":"Sem registro")}><b>{new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short"})}</b><small>{new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"short"})}</small><div>{Object.entries(d.logs).filter(([id,l])=>id!=="suplementacao"&&l?.done).slice(0,3).map(([id,l])=><span key={id} title={l.usedPlan?"Ilustração da refeição do plano":l.customDescription??"Registro personalizado"}>{l.usedPlan?<MealArt id={id}/>:<Coffee size={21}/>}</span>)}{!d.completedMeals&&<span className="ko-empty-meal">—</span>}</div></button>)}</div><p>Imagens ilustram apenas refeições registradas do plano.</p></section><section className="ko-week"><div className="ko-title"><h3>Registros de refeições na semana</h3><button onClick={()=>setTab("historico")}>Tendências <ChevronRight size={15}/></button></div><div className="ko-week-chart">{recentDays.map(d=><button key={d.date} onClick={()=>openDay(d.date)} aria-label={d.date+" · gráfico"}><small>{new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short"})}</small><div className="ko-week-bar"><motion.i initial={{height:0}} animate={{height:(d.recorded?Math.max(4,d.completedMeals/Math.max(1,...recentDays.map(x=>x.completedMeals))*100):0)+"%"}} transition={{duration:reduced?0:.35}}/></div><b>{d.recorded?d.completedMeals:"—"}</b></button>)}</div></section><section className="ko-types"><div className="ko-title"><h3>Refeições por tipo</h3></div>{(()=>{const groups=[{label:"Principais",value:0,color:"#78a66e"},{label:"Lanches",value:0,color:"#efad86"},{label:"Café da manhã",value:0,color:"#e8bc5e"},{label:"Outras",value:0,color:"#aa9dc9"}];for(const day of recentDays)for(const [id,l] of Object.entries(day.logs)){if(id==="suplementacao"||!l?.done)continue;const n=id==="almoco"||id==="jantar"?0:id==="lanche-manha"||id==="cafe-tarde"||id==="pre-treino"||id==="ceia"?1:id==="cafe-manha"?2:3;groups[n].value++}const total=groups.reduce((a,g)=>a+g.value,0);let at=0;const gradient=groups.map(g=>{const start=at;at+=total?g.value/total*100:0;return g.color+" "+start+"% "+at+"%"}).join(",");return <div className="ko-type-content"><div className="ko-donut" style={{background:total?`conic-gradient(${gradient})`:"var(--fp-soft)"}}><div><b>{total}</b><small>registros</small></div></div><div className="ko-type-legend">{groups.map(g=><div key={g.label}><i style={{background:g.color}}/><span>{g.label}</span><b>{g.value}</b></div>)}</div></div>})()}</section><section className="ko-bottom-pantry"><div className="ko-title"><h3>Minha despensa</h3><span>{stockConfirmed?stock.length+" itens":"Estoque a confirmar"}</span></div><button className="ko-pantry-photo" onClick={()=>setTab("estoque")} aria-label="Abrir despensa"><span>Imagem ilustrativa</span></button><button className="ko-bottom-action" onClick={()=>setTab("estoque")}><Package size={16}/> Abrir despensa <ChevronRight size={16}/></button></section><section className="ko-shopping"><div className="ko-title"><h3>Lista de compras</h3><span>{pendingShopping}</span></div>{shopping.filter(i=>!i.done).slice(0,4).map(i=><div key={i.id}><span className="ko-shopping-box"/><span>{i.name}</span><small>{i.qty} {i.unit}</small></div>)}{!pendingShopping&&<p>Sem itens pendentes.</p>}<button className="ko-bottom-action" onClick={()=>setTab("compras")}><ShoppingCart size={16}/> Abrir lista <ChevronRight size={16}/></button></section><section className="ko-assistant-overview"><Soup size={29}/><h3>Assistente</h3><p>Organize as refeições com os ingredientes cadastrados na despensa.</p><button onClick={()=>{setAssistantOpen(true);openDay()}}>Planejar refeições <ChevronRight size={17}/></button></section></div>}
       {/* ─── HOJE ───────────────────────────────────────────────────────────── */}
       {tab === "hoje" && (
         <>
           <div className="fp-toolbar">
-            <div className="fp-toolbar-day"><CalendarDays size={18} style={{color:"var(--fp-blue)"}}/> Hoje <small>{new Date(today+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</small></div>
+            <div className="fp-toolbar-day"><button className="ko-back" onClick={()=>setTab("geral")} aria-label="Voltar à visão geral"><ChevronLeft size={20}/></button><h3>{detailDate===today?"Hoje, ":""}{new Date(detailDate+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</h3><button aria-label="Dia anterior da alimentação" onClick={()=>setDetailDate(shiftHealthDate(detailDate,-1))}><ChevronLeft size={17}/></button><button disabled={detailDate>=today} aria-label="Próximo dia da alimentação" onClick={()=>setDetailDate(shiftHealthDate(detailDate,1))}><ChevronRight size={17}/></button><input type="date" aria-label="Dia da alimentação" value={detailDate} max={today} onChange={e=>e.target.value&&e.target.value<=today&&setDetailDate(e.target.value)}/></div>
             <div className="fp-toolbar-right">
-              <div className="fp-count"><b>{todayStats.completedMeals}</b><span>refeições<br/>registradas</span></div>
-              <button type="button" className="fp-mode" aria-pressed={isTrainingDay} onClick={()=>{setIsTrainingDay(v=>!v);localStorage.setItem(`alimentacao-training-${today}`,String(!isTrainingDay));playHealthFeedback("select")}}><Dumbbell size={15}/> {isTrainingDay?"Dia de treino ativo":"Dia de treino"}</button>
+              <button className="fp-mode" onClick={()=>setTab("compras")}><ShoppingCart size={15}/> Lista de compras</button>
+              <button type="button" className="fp-mode" disabled={detailDate!==today} aria-pressed={isTrainingDay} onClick={()=>{setIsTrainingDay(v=>!v);localStorage.setItem(`alimentacao-training-${today}`,String(!isTrainingDay));playHealthFeedback("select")}}><Dumbbell size={15}/> {isTrainingDay?"Dia de treino ativo":"Dia de treino"}</button>
             </div>
           </div>
-          {featuredMeal&&<div className="fp-workspace">
+          {detailDate!==today?<section className="ko-past"><h3>Diário de {new Date(detailDate+"T12:00:00").toLocaleDateString("pt-BR")}</h3>{Object.entries(readMealDay(detailDate,localStorage,PLANS).logs).filter(([,log])=>log?.done).map(([id,log])=><div key={id}><div className="fp-thumb"><MealArt id={id}/></div><span><b>{MEAL_PLAN.find(m=>m.id===id)?.name??"Refeição livre"}</b><small>{log.usedPlan?"Registro do plano":log.customDescription??"Registro informado"}</small></span><small>{log.doneAt?new Date(log.doneAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"—"}</small></div>)}{!readMealDay(detailDate,localStorage,PLANS).recordedMeals&&<p>Nenhum registro neste dia.</p>}<button onClick={()=>setDetailDate(today)}>Voltar para hoje</button></section>:<>{featuredMeal&&<div className="fp-workspace kitchen-day"><div className="kitchen-main">
             <section className="fp-agenda" aria-label="Horários das refeições">
               <div className="fp-agenda-head"><h3>Horários</h3><span><Clock size={15}/></span></div>
               <div className="fp-agenda-line">{orderedMeals.map(meal=>{const done=!!mealLogs[meal.id]?.done;return <button key={meal.id} className={`fp-slot ${currentId===meal.id?"active":""}`} aria-pressed={currentId===meal.id} aria-label={meal.name+" — "+(planDrafts[meal.id]?.time??meal.time)} onClick={()=>chooseMeal(meal.id)}>
@@ -549,13 +544,13 @@ export default function AlimentacaoPage() {
                 </motion.div>}</AnimatePresence>
               </div>
             </section>
-            <FoodAssistantPanel context={{date:today,mealId:currentId,plan:orderedMeals,drafts:planDrafts,logs:mealLogs,stock,shopping,stockConfirmed}} onUse={useAssistantDraft} onUseDay={useAssistantDay} onStock={()=>{setTab("estoque");playHealthFeedback("select")}} onHistory={()=>{setTab("historico");playHealthFeedback("select")}}/>
+            </div><aside className="kitchen-pantry"><h3>Minha despensa</h3><p>{stockConfirmed?stock.length+" itens cadastrados":"Confirme o estoque ao editar"}</p><button className="ko-pantry-photo" onClick={()=>setTab("estoque")} aria-label="Abrir minha despensa"><span>Imagem ilustrativa</span></button><div className="kitchen-pantry-actions"><button onClick={()=>setTab("estoque")}><Package size={16}/> Abrir despensa <ChevronRight size={15}/></button><button onClick={()=>{setAssistantOpen(v=>!v);playHealthFeedback("open")}}><Soup size={16}/> {assistantOpen?"Ocultar assistente":"Organizar refeições"} <ChevronRight size={15}/></button></div>{assistantOpen&&<FoodAssistantPanel context={{date:today,mealId:currentId,plan:orderedMeals,drafts:planDrafts,logs:mealLogs,stock,shopping,stockConfirmed}} onUse={useAssistantDraft} onUseDay={useAssistantDay} onStock={()=>{setTab("estoque");playHealthFeedback("select")}} onHistory={()=>{setTab("historico");playHealthFeedback("select")}}/>}</aside>
           </div>}
           <section className="fp-free-dock">
             <div><h3>Outra refeição</h3><p>Registre algo fora do seu plano, se quiser.</p></div>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();addFreeMeal()}}><input aria-label="Outra refeição" placeholder="Ex.: café com leite" value={freeMeal} onChange={e=>setFreeMeal(e.target.value)} className="min-w-[140px] flex-1 rounded-xl bg-surface-2 p-3 text-sm outline-none"/><button disabled={!freeMeal.trim()} className="ns-action ns-action-primary disabled:opacity-40"><Plus size={15}/> Registrar</button></form>
             <div className="n6-logs grid gap-2 md:grid-cols-2">{Object.entries(mealLogs).filter(([id,l])=>!MEAL_PLAN.some(m=>m.id===id)&&l.done).map(([id,log])=><div key={id} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3"><Coffee size={17}/><p className="flex-1 text-sm break-words">{log.customDescription??"Refeição"}</p><button aria-label="Desfazer refeição livre" className="grid h-9 w-9 place-items-center rounded-lg" onClick={()=>resetMeal(id)}><X size={15}/></button></div>)}</div>
-          </section>
+          </section></>}
         </>
       )}
       {tab==="historico"&&<>

@@ -3,6 +3,7 @@ import {useHealthData} from "@/lib/health-example";
 import "./hydration-studio.css";
 import "./hydration-optimio.css";
 import "./hydration-console.css";
+import "./hydration-carafe.css";
 import {playHealthFeedback} from "@/lib/health-feedback";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
@@ -46,39 +47,17 @@ function LiquidGlass({ratio, large=false}:{ratio:number;large?:boolean}) {
 }
 function VolumetricVessel({ratio,pouring}:{ratio:number;pouring:boolean}){
   const id=useId().replace(/:/g,""), reduced=useHealthReducedMotion();
-  const t=Math.max(0,Math.min(1,ratio)), top=215-t*169;
-  const glass="M22 34 Q90 52 158 34 L146 217 Q145 234 90 235 Q35 234 34 217 Z";
-  return <svg viewBox="0 0 180 255" aria-hidden="true">
-    <defs>
-      <clipPath id={id+"clip"}><path d="M25 37 Q90 55 155 37 L143 215 Q90 235 37 215 Z"/></clipPath>
-      <linearGradient id={id+"surface"} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#c8eefb" stopOpacity=".65"/><stop offset=".17" stopColor="#fbffff" stopOpacity=".86"/><stop offset=".23" stopColor="#e2fafd" stopOpacity=".17"/><stop offset=".45" stopColor="#ecfcff" stopOpacity=".14"/><stop offset=".76" stopColor="#d0f0fb" stopOpacity=".19"/><stop offset=".89" stopColor="#fbffff" stopOpacity=".72"/><stop offset="1" stopColor="#86c1e8" stopOpacity=".52"/></linearGradient>
-      <linearGradient id={id+"liquid"} x1="0" y1="0" x2=".95" y2=".7"><stop stopColor="#d8f7ff" stopOpacity=".9"/><stop offset=".25" stopColor="#9ee9ff" stopOpacity=".88"/><stop offset=".68" stopColor="#36adee" stopOpacity=".89"/><stop offset="1" stopColor="#1275c9" stopOpacity=".8"/></linearGradient>
-      <radialGradient id={id+"top"} cx=".35" cy=".2"><stop stopColor="#f5ffff" stopOpacity=".96"/><stop offset=".63" stopColor="#bdeeff" stopOpacity=".84"/><stop offset="1" stopColor="#4499db" stopOpacity=".63"/></radialGradient>
-      <linearGradient id={id+"rim"} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#f8ffff" stopOpacity=".88"/><stop offset=".52" stopColor="#81badb" stopOpacity=".55"/><stop offset="1" stopColor="#e0f7ff" stopOpacity=".85"/></linearGradient>
-    </defs>
-    <ellipse cx="90" cy="239" rx="59" ry="8" fill="#163a67" opacity=".16"/>
-    <path d={glass} fill={"url(#"+id+"surface)"} stroke={"url(#"+id+"rim)"} strokeWidth="2.4"/>
-    <g clipPath={"url(#"+id+"clip)"}>
-      <motion.g initial={false} animate={{y:top}} transition={reduced?{duration:0}:{type:"spring",stiffness:57,damping:17}}>
-        <motion.path d="M18 0 Q48 -7 87 0 T162 0 L162 250 H18 Z" fill={"url(#"+id+"liquid)"} animate={reduced?undefined:{d:["M18 0 Q48 -7 87 0 T162 0 L162 250 H18 Z","M18 0 Q48 7 87 0 T162 0 L162 250 H18 Z","M18 0 Q48 -7 87 0 T162 0 L162 250 H18 Z"]}} transition={{duration:3.7,repeat:Infinity,ease:"easeInOut"}} opacity={t>0?1:0}/>
-        <ellipse cx="90" cy="0" rx="66" ry="10" fill={"url(#"+id+"top)"} opacity={t>0?.95:0} stroke="#dffaff" strokeOpacity=".7" strokeWidth="1"/>
-        {t>0&&[0,1,2].map((i)=><motion.circle key={i} cx={45+i*36} cy={22+(i%3)*29} r={i%3+1.15} fill="none" stroke="#f6ffff" strokeWidth="1.1" opacity=".48" animate={reduced||!pouring?undefined:{cy:[29+(i%3)*28,9+(i%3)*12],opacity:[0,.6,0]}} transition={{duration:3.1+i*.2,delay:i*.31,repeat:0}}/>)}
-        {pouring&&!reduced&&<motion.ellipse cx="90" cy="0" rx="22" ry="3.5" initial={{opacity:.8,scale:.5}} animate={{opacity:0,scale:2.6}} transition={{duration:1.05}} fill="none" stroke="#e5fbff" strokeWidth="1.7"/>}
-      </motion.g>
-      <path d="M31 43 Q38 52 42 208 Q43 220 50 222 L39 45 Z" fill="#f4fdff" opacity=".65"/>
-      <path d="M148 44 Q142 52 136 213 Q133 223 128 224 L141 43 Z" fill="#f4fdff" opacity=".4"/>
-      <path d="M52 87 Q59 117 54 176 L50 200 Q53 152 48 101 Z" fill="#fff" opacity=".19"/>
-      {Array.from({length:7},(_,i)=><path key={i} d={`M128 ${66+i*22} h${i%2===0?10:6}`} stroke="#4c87ab" opacity=".48" strokeWidth="1.2"/>)}
-    </g>
-    <ellipse cx="90" cy="34" rx="68" ry="12" fill="#ddfaff" fillOpacity=".2" stroke={"url(#"+id+"rim)"} strokeWidth="2.5"/>
-    <ellipse cx="90" cy="34" rx="60" ry="9" fill="none" stroke="#f6ffff" strokeOpacity=".85" strokeWidth=".9"/>
-    <path d="M37 214 Q90 234 143 214 M39 220 Q90 240 141 220" fill="none" stroke={"url(#"+id+"rim)"} strokeWidth="2.1"/>
-    {pouring&&!reduced&&<motion.g initial={{opacity:0}} animate={{opacity:[0,1,1,0]}} transition={{duration:1.25,times:[0,.15,.78,1]}}>
-      <motion.path d={`M112 -7 Q91 3 86 27 Q83 47 90 ${Math.max(50,top-1)}`} fill="none" stroke="#e2faff" strokeWidth="9" strokeLinecap="round" opacity=".92" initial={{pathLength:0}} animate={{pathLength:1}} transition={{duration:.3}}/>
-      <motion.path d={`M112 -7 Q91 3 86 27 Q83 47 90 ${Math.max(50,top-1)}`} fill="none" stroke="#52c5f4" strokeWidth="4" strokeLinecap="round" opacity=".72" initial={{pathLength:0}} animate={{pathLength:1}} transition={{duration:.3}}/>
-      {[0,1,2].map(i=><motion.circle key={i} cx={90+i*7} cy="32" r={2+i*.7} fill="#f3ffff" animate={{cy:[11,top],opacity:[0,.85,0]}} transition={{duration:.55,delay:.18*i}}/>)}
-    </motion.g>}
-  </svg>
+  const t=Math.max(0,Math.min(1,ratio)), top=334-t*242;
+  const glass="M68 45 C69 83 91 108 77 153 C62 202 37 259 41 312 Q40 341 67 348 Q125 360 183 348 Q210 341 209 312 C213 259 188 202 173 153 C159 108 181 83 182 45 Z";
+  return <svg viewBox="0 0 270 380" aria-hidden="true" className="carafe-svg"><defs><clipPath id={id+"clip"}><path d={glass}/></clipPath><linearGradient id={id+"glass"}><stop stopColor="#37566a" stopOpacity=".30"/><stop offset=".09" stopColor="#f8ffff" stopOpacity=".9"/><stop offset=".2" stopColor="#bde4eb" stopOpacity=".13"/><stop offset=".72" stopColor="#fff" stopOpacity=".15"/><stop offset=".91" stopColor="#f9ffff" stopOpacity=".86"/><stop offset="1" stopColor="#35566a" stopOpacity=".35"/></linearGradient><linearGradient id={id+"water"} x1="0" y1="0" x2=".95" y2=".72"><stop stopColor="#a9dce8" stopOpacity=".65"/><stop offset=".25" stopColor="#dff8ff" stopOpacity=".56"/><stop offset=".65" stopColor="#54a0c4" stopOpacity=".76"/><stop offset="1" stopColor="#27769d" stopOpacity=".8"/></linearGradient><linearGradient id={id+"wood"} x1="0" y1="0" x2=".12" y2="1"><stop stopColor="#f1cf98"/><stop offset=".34" stopColor="#c89861"/><stop offset=".7" stopColor="#9f7449"/><stop offset="1" stopColor="#d4a56c"/></linearGradient><radialGradient id={id+"rim"}><stop stopColor="#e4f7fc" stopOpacity=".1"/><stop offset=".8" stopColor="#d9f4ff" stopOpacity=".7"/><stop offset="1" stopColor="#4e768e" stopOpacity=".55"/></radialGradient><filter id={id+"blur"}><feGaussianBlur stdDeviation="3"/></filter></defs>
+  <ellipse cx="133" cy="358" rx="100" ry="11" fill="#4f6778" opacity=".22" filter={`url(#${id}blur)`}/><path d={glass} fill={`url(#${id}glass)`} stroke="#8babb4" strokeWidth="1.4"/>
+  <g clipPath={`url(#${id}clip)`}><motion.g initial={false} animate={{y:top}} transition={reduced?{duration:0}:{type:"spring",stiffness:52,damping:15}} opacity={t>0?1:0}><path d="M30 0 Q125 -8 222 0 V380H30 Z" fill={`url(#${id}water)`}/><ellipse cx="125" cy="0" rx="94" ry="5.5" fill="#b9e4f0" stroke="#6ab1d0" strokeWidth="1.3" opacity=".82"/>{pouring&&!reduced&&<motion.ellipse cx="125" cy="0" rx="26" ry="2.6" initial={{opacity:.85,scale:.6}} animate={{opacity:0,scale:2.5}} transition={{duration:1.1}} fill="none" stroke="#f5ffff" strokeWidth="1.6"/>}</motion.g>
+  <path d="M77 61 Q82 91 94 115 Q103 137 80 194 Q48 286 56 322 Q61 339 70 341 Q52 314 68 257 Q104 153 102 126 Q95 89 86 61Z" fill="#fff" opacity=".53"/><path d="M175 58 Q172 94 159 120 Q155 144 180 211 Q208 287 196 327 Q191 341 177 342 Q204 306 181 238 Q147 152 148 126 Q153 88 164 58 Z" fill="#f5ffff" opacity=".48"/>
+  {Array.from({length:112},(_,i)=>{const x=48+(i*47%158),y=64+(i*37%275),r=.4+(i%4)*.28;return <g key={i}><circle cx={x} cy={y} r={r} fill="#fff" opacity=".67"/><circle cx={x+.3} cy={y+.6} r={r*.62} fill="none" stroke="#719bab" strokeWidth=".25" opacity=".55"/></g>})}
+  </g><path d="M48 316 Q65 348 125 348 Q185 348 202 316 M48 329 Q125 367 202 329" fill="none" stroke={`url(#${id}rim)`} strokeWidth="4" opacity=".82"/>
+  <ellipse cx="125" cy="49" rx="58" ry="9" fill="none" stroke="#86a1a7" strokeWidth="2"/><path d="M62 34 Q125 27 188 34 V49 Q125 60 62 49Z" fill={`url(#${id}wood)`} stroke="#936d40" strokeWidth=".6"/><ellipse cx="125" cy="34" rx="64" ry="9" fill="#e7bc83" stroke="#b18a5c" strokeWidth=".8"/>{[0,1,2].map(i=><ellipse key={i} cx="125" cy="34" rx={52-i*11} ry={6-i*1.6} stroke="#bb8e5d" fill="none" opacity=".66" strokeWidth=".5"/>)}
+  {Array.from({length:8},(_,i)=>{const amount=2000-i*250,y=334-amount/2000*242;return <g key={i}><path d={`M112 ${y}h13`} stroke="#376e8d" opacity=".85" strokeWidth="1"/><text x="132" y={y+3.8} fontSize="9.5" fill="currentColor" fontWeight={Math.abs(t-amount/2000)<.015?700:400}>{(amount/1000).toFixed(2).replace(".",",")} L</text></g>})}
+  {pouring&&!reduced&&<motion.path d={`M142 3 Q124 15 125 52 V${Math.max(61,top-2)}`} stroke="#7bc7ed" strokeWidth="5" strokeLinecap="round" fill="none" initial={{opacity:0,pathLength:0}} animate={{opacity:[0,.9,.9,0],pathLength:[0,1,1,1]}} transition={{duration:1.1}}/>}</svg>
 }
 export default function AguaContent() {
  const {storage,example}=useHealthData();
@@ -88,6 +67,7 @@ export default function AguaContent() {
   const [period,setPeriod]=useState<HealthPeriod>("week");
   const [revision,setRevision]=useState(0);
   const [custom,setCustom]=useState("");
+  const [dose,setDose]=useState<number|"custom">(250);
   const [editing,setEditing]=useState<string|null>(null);
   const [error,setError]=useState("");
   const [pour,setPour]=useState<{id:string;ml:number;date:string}|null>(null);
@@ -126,31 +106,18 @@ export default function AguaContent() {
     if(commit(addWaterPortion(readWaterDay(date,storage),ml))){setCustom("");setEditing(null);playHealthFeedback("water");setPour({id:String(Date.now())+"-"+ml,ml,date})}
   }
   const pouring=!!pour&&pour.date===date;
+  const week=useMemo(()=>healthDates("week",today).map(d=>date?readWaterDay(d,storage):emptyDay(d)),[today,date,revision,storage]);
   const distribution=[{name:"Manhã",start:0,end:12,ml:0},{name:"Tarde",start:12,end:18,ml:0},{name:"Noite",start:18,end:24,ml:0}];
   for(const d of history)for(const entry of d.entries){if(entry.source!=="portion"||entry.ml<=0||!entry.time)continue;const timestamp=new Date(entry.time);if(!Number.isFinite(timestamp.valueOf()))continue;const hour=timestamp.getHours();const bucket=distribution.find(g=>hour>=g.start&&hour<g.end);if(bucket)bucket.ml+=entry.ml}
   const knownTime=distribution.reduce((a,g)=>a+g.ml,0);
   const selectDate=(d:string)=>{if(d&&d<=today){playHealthFeedback("select");setDate(d);setPour(null)}};
   return <div className="hydration-studio space-y-4">
-    <PageHeader headingLevel={2} title="Hidratação" subtitle="Registre porções e acompanhe seu histórico" icon={<Droplets size={24}/>} accent="var(--c-blue)"/>
     <div className="hc-toolbar">
       <div className="hc-segment" role="group" aria-label="Visualização da hidratação"><button aria-pressed={view==="registro"} onClick={()=>{setView("registro");playHealthFeedback("select")}}><GlassWater size={15}/> Registro</button><button aria-pressed={view==="tendencias"} onClick={()=>{setView("tendencias");playHealthFeedback("select")}}><History size={15}/> Tendências</button></div>
       {view==="registro"?<div className="hc-date"><button aria-label="Dia anterior" disabled={!date} onClick={()=>selectDate(shiftHealthDate(date,-1))}><ChevronLeft size={16}/></button><label><CalendarDays size={14}/><input aria-label="Data do registro de água" type="date" value={date} max={today} onChange={e=>selectDate(e.target.value)}/></label><button aria-label="Próximo dia" disabled={!date||date>=today} onClick={()=>selectDate(shiftHealthDate(date,1))}><ChevronRight size={16}/></button></div>:<div className="hc-date"><label>Até <input type="date" aria-label="Data final das tendências de água" value={trendEnd||today} max={today} onChange={e=>{if(e.target.value&&e.target.value<=today){setTrendEnd(e.target.value);playHealthFeedback("select")}}}/></label></div>}
     </div>
     <AnimatePresence mode="wait" initial={false}>{view==="registro"?<motion.div key="registro" className="hc-daily" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-5}} transition={{duration:reduced?0:.18}}>
-      <section className="hc-console" aria-label="Registro de água">
-        <div className="hc-main-graphic">
-          <div className="h6-vessel-stage"><VolumetricVessel ratio={day.totalMl/WATER_GOAL_ML} pouring={pouring}/><AnimatePresence>{pouring&&pour&&<motion.div key={pour.id} className="h6-pour-number" initial={{opacity:0,y:9,scale:.85}} animate={{opacity:reduced?[0,1,0]:[0,1,1,0],y:reduced?0:[9,0,-4,-16],scale:reduced?1:[.85,1,1,.98]}} transition={{duration:reduced?0.5:1.25,times:reduced?[0,.3,1]:[0,.2,.75,1]}} onAnimationComplete={()=>setPour(current=>current?.id===pour.id?null:current)}>+{fmt(pour.ml)}</motion.div>}</AnimatePresence></div>
-          <motion.div key={date} initial={{opacity:0,x:-5}} animate={{opacity:1,x:0}} className="hc-current"><small>Volume registrado {date===today?"hoje":date?shortDate(date):""}</small><motion.strong key={day.totalMl} initial={{opacity:.6,scale:.97,y:4}} animate={{opacity:1,scale:1,y:0}}>{fmt(day.totalMl)}</motion.strong><div className="hc-progress-orbit"><div className="hc-progress-ring"><svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" strokeWidth="5" opacity=".13"/><motion.circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" transform="rotate(-90 25 25)" initial={false} animate={{pathLength:Math.max(0,Math.min(1,pct/100))}} transition={{duration:reduced?0:.55}}/></svg><b>{pct}%</b></div><span>Meta pessoal<br/>2 L</span></div></motion.div>
-        </div>
-        <div className="hc-dose-console">
-          <h3>Adicionar porção</h3>
-          <div className="hc-doses">{[150,250,500].map((ml,i)=><motion.button whileTap={reduced?undefined:{scale:.92}} key={ml} disabled={!date||date>today} onClick={()=>add(ml)} className="hc-dose" aria-label={ml+" ml"}><LiquidGlass ratio={i===0?.42:i===1?.72:1}/><span>+ {ml} ml</span></motion.button>)}</div>
-          <form className="hc-custom" onSubmit={e=>{e.preventDefault();add(Number(custom))}}><label><input type="number" aria-label="Porção personalizada em ml" value={custom} onChange={e=>setCustom(e.target.value)} min={1} max={5000} step={1} placeholder="Outra porção"/><span>ml</span></label><button disabled={!custom||!date||date>today}>Registrar</button></form>
-          <p className="hc-dose-tip"><Droplets size={15}/> As quantidades são somadas ao registro do dia selecionado.</p>
-          {error&&<p className="text-xs text-danger" role="alert">{error}</p>}
-        </div>
-        <div className="hc-cuprail" aria-label="Oito copos de 250 ml">{Array.from({length:8},(_,i)=><div key={i}><LiquidGlass ratio={(day.totalMl-i*250)/250}/><span>{(i+1)*250}</span></div>)}</div>
-      </section>
+      <section className="hc-console carafe-console" aria-label="Registro de água"><div className="carafe-scene"><div className="carafe-leaves" aria-hidden="true"><i/><i/><i/><i/></div><VolumetricVessel ratio={day.totalMl/WATER_GOAL_ML} pouring={pouring}/><AnimatePresence>{pouring&&pour&&<motion.div key={pour.id} className="carafe-pour-label" initial={{opacity:0,y:10}} animate={{opacity:[0,1,1,0],y:[10,0,-8,-18]}} transition={{duration:reduced?.6:1.3}} onAnimationComplete={()=>setPour(current=>current?.id===pour.id?null:current)}>+{fmt(pour.ml)}</motion.div>}</AnimatePresence></div><div className="carafe-controls"><motion.div className="carafe-amount" key={day.totalMl} initial={{opacity:.7,y:3}} animate={{opacity:1,y:0}}><strong>{fmt(day.totalMl)}</strong><span> / 2 L</span></motion.div><div className="carafe-stats"><div><small>Água registrada</small><b>{fmt(day.totalMl)}</b></div><div><small>Meta pessoal</small><b>2 L</b></div></div><h3>Selecionar porção</h3><div className="carafe-doses">{[150,250,350,500].map((ml,i)=><motion.button key={ml} aria-pressed={dose===ml} aria-label={ml+" ml"} onClick={()=>{setDose(ml);playHealthFeedback("select")}} whileTap={reduced?undefined:{scale:.92}}><LiquidGlass ratio={.6} large/><span>{ml} ml</span>{dose===ml&&<i><Check size={12}/></i>}</motion.button>)}<button aria-pressed={dose==="custom"} onClick={()=>{setDose("custom");playHealthFeedback("select")}}><span className="carafe-custom-icon"><Plus size={24}/></span><span>Personalizar</span></button></div><form className="carafe-form" onSubmit={e=>{e.preventDefault();add(dose==="custom"?Number(custom):dose)}}>{dose==="custom"&&<label>Porção <input type="number" aria-label="Porção personalizada em ml" value={custom} min={1} max={5000} onChange={e=>setCustom(e.target.value)} placeholder="ml" required/></label>}<button type="submit" disabled={!date||date>today||(dose==="custom"&&!custom)}><Plus size={20}/> Registrar água</button></form>{error&&<p role="alert" className="text-xs text-danger">{error}</p>}<div className="carafe-day-line"><h3>{date===today?"Hoje":shortDate(date)}</h3>{day.entries.length?<div className="carafe-timeline">{day.entries.map((e)=><div key={e.id}><i/><b>{e.time?new Date(e.time).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"—"}</b><span>{e.ml<0?"−":""}{fmt(Math.abs(e.ml))}</span></div>)}</div>:<p>Nenhuma porção registrada neste dia.</p>}</div></div></section><aside className="carafe-week"><h3>Últimos 7 dias</h3>{week.map(d=><button key={d.date} onClick={()=>selectDate(d.date)} aria-current={date===d.date}><span><b>{new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short"})}</b><small>{d.recorded?fmt(d.totalMl):"Sem registro"}</small></span><LiquidGlass ratio={d.totalMl/WATER_GOAL_ML}/></button>)}<button className="carafe-trend-link" onClick={()=>{setView("tendencias");playHealthFeedback("open")}}><History size={16}/> Ver tendências <ChevronRight size={16}/></button></aside>
       <section className="hc-log" aria-label="Porções registradas">
         <div className="hc-log-head"><h3>Porções do dia</h3><small>{date?shortDate(date):""}</small></div>
         {day.entries.length===0?<div className="hc-log-empty"><GlassWater size={30}/><p>Nenhuma porção registrada.</p></div>:<div className="hc-log-line"><AnimatePresence initial={false}>{[...day.entries].reverse().map(entry=><motion.div key={entry.id} layout={!reduced} initial={{opacity:0,y:6,scale:.96}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,x:8,scale:.96}} className="hc-log-entry"><span className="hc-log-drop"><Droplets size={16}/></span><div><strong>{entry.ml<0?"−":""}{fmt(Math.abs(entry.ml))}</strong><small>{entry.time?new Date(entry.time).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):entry.source==="legacy"?"Registro anterior":"Ajuste"}</small></div>{entry.source==="portion"&&(editing===entry.id?<button className="!w-auto text-danger underline" onClick={()=>{const next=adjustWaterPortion(readWaterDay(date,storage),entry.id);if(commit(next))playHealthFeedback("tap");setEditing(null)}}>Remover</button>:<button aria-label={"Remover porção de "+entry.ml+" ml"} onClick={()=>{playHealthFeedback("tap");setEditing(entry.id)}}><X size={15}/></button>)}</motion.div>)}</AnimatePresence></div>}
