@@ -692,3 +692,25 @@
  .health-r6-dashboard .r6-metric-main p{line-height:1.2!important;min-height:20px;width:100%;overflow-wrap:anywhere}
  .health-r6-dashboard .r6-metric>.r3-mini-curve{min-width:0!important}
 }
+
+.health-example-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:9px;margin:0 0 8px;flex-wrap:wrap}
+.health-example-toggle,.health-calendar-today{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;padding:7px 11px;background:var(--r6-blue-pale);color:var(--r6-blue);font-size:11px;font-weight:700;transition:transform .18s,background .18s;cursor:pointer}
+.health-example-toggle:active,.health-calendar-today:active{transform:scale(.95)}
+.health-example-toggle[aria-pressed=true]{background:var(--r6-blue);color:var(--r6-panel)}
+.health-example-toolbar>span{color:var(--r6-muted);font-size:11px;order:-1}
+.health-r6-dashboard[data-example=true] .health-example-toolbar{padding:8px 10px;background:var(--r6-blue-pale);border-radius:12px}
+.r6-day-column .health-calendar-month>div:first-child{flex-wrap:wrap;align-items:center}
+.health-calendar-today{padding:5px 8px}
+.health-calendar-today:disabled{opacity:.5;cursor:default}
+.r6-day-column .health-heatmap button{position:relative;display:grid;place-items:center}
+.health-heatmap button.heat-today{border-color:var(--r6-blue)!important;font-weight:800}
+.health-heatmap .health-day-check{position:absolute;right:2px;top:2px}
+.health-r6-dashboard[data-example=true] button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:700px){.health-example-toolbar{justify-content:space-between}.health-example-toolbar>span{flex:1;min-width:120px}}
+@media(min-width:701px){
+ .health-r6-dashboard .r6-metric-main{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:3px!important}
+ .health-r6-dashboard .r6-metric-main>div{display:flex!important;align-items:baseline!important;flex-wrap:wrap!important;gap:3px!important;margin:0!important}
+ .health-r6-dashboard .r6-workout-stats .r6-metric strong{font-size:clamp(23px,2vw,32px)!important}
+ .health-r6-dashboard .r6-metric-main p{overflow-wrap:anywhere}
+ .health-r6-dashboard .r6-metric>.r3-mini-curve{flex-shrink:0}
+}
