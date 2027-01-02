@@ -9,6 +9,7 @@ import { Card, SectionTitle, Badge } from "@/components/ui/card";
 import { EXERCISES } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
 import { PoseCoach } from "./pose-coach";
+import { TrainingStudio } from "./training-studio";
 import { COACH_PROFILES, upsertSession, type CoachSession } from "./pose-coach-model";
 
 const CATEGORY_NAMES: Record<string, string> = {
@@ -41,13 +42,14 @@ export default function AcademiaPage() {
   const [coachExercise, setCoachExercise] = useState<string | undefined>();
   const [coachSessions, setCoachSessions] = useState<CoachSession[]>([]);
 
-  useEffect(() => {
+  function refreshHistory() {
     const saved = localStorage.getItem("academia-logs");
     if (saved) setLogs(JSON.parse(saved));
     const savedChecked = localStorage.getItem(`academia-checked-${todayISO()}`);
     if (savedChecked) setChecked(JSON.parse(savedChecked));
     try { const stored = JSON.parse(localStorage.getItem("academia-coach-sessions-v1") ?? "[]"); if (Array.isArray(stored)) setCoachSessions(stored); } catch { /* Keep legacy data intact. */ }
-  }, []);
+  }
+  useEffect(() => { refreshHistory(); }, []);
 
   const handleRegister = () => {
     const log: WorkoutLog = {
@@ -59,6 +61,7 @@ export default function AcademiaPage() {
     const updated = [log, ...logs];
     setLogs(updated);
     localStorage.setItem("academia-logs", JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent("health-data-update"));
     setForm({ treino: "A", notes: "" });
     setShowForm(false);
   };
@@ -102,6 +105,7 @@ export default function AcademiaPage() {
         localStorage.setItem(key, JSON.stringify(next));
         if (session.date === todayISO()) setChecked(next);
       }
+      window.dispatchEvent(new CustomEvent("health-data-update"));
       return true;
     } catch { return false; }
   }
@@ -199,8 +203,10 @@ export default function AcademiaPage() {
         )}
       </AnimatePresence>
 
+      <TrainingStudio onCoach={openCoach} onHistoryChange={refreshHistory} coachNames={COACH_PROFILES.map(p=>p.name)} />
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard index={0} label="Treinos no mês" value={thisMonthLogs.length} icon={<Dumbbell size={18} />} accent="var(--c-rose)" trend={6} />
+        <StatCard index={0} label="Treinos no mês" value={thisMonthLogs.length} icon={<Dumbbell size={18} />} accent="var(--c-rose)" />
         <StatCard index={1} label="Sequência" value={`${streak} dia${streak !== 1 ? "s" : ""}`} icon={<Flame size={18} />} accent="var(--warning)" />
         <StatCard index={2} label="Fichas ativas" value={categories.length} icon={<Dumbbell size={18} />} accent="var(--secondary)" />
         <StatCard index={3} label="Exercícios" value={EXERCISES.length} icon={<Dumbbell size={18} />} accent="var(--primary)" />
@@ -236,7 +242,7 @@ export default function AcademiaPage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+      <details className="group"><summary className="mb-3 cursor-pointer rounded-xl bg-surface-2 p-3 text-sm font-semibold text-text-secondary">Checklist das fichas originais</summary><div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
         {categories.map((cat) => {
           const exercises = EXERCISES.filter((e) => e.category === cat);
           const color = CATEGORY_COLORS[cat];
@@ -278,7 +284,7 @@ export default function AcademiaPage() {
             </Card>
           );
         })}
-      </div>
+      </div></details>
     </div>
   );
 }

@@ -11,7 +11,7 @@ test('one visible menu per sector, with buying and travel separately', () => {
 test('full modules are composed below existing content in the assigned order', () => {
   for (const [path, names] of [
     ['estudos', ['<EstudosContent','<VestibularesContent','<ConsultationSection']],
-    ['saude', ['<SaudeContent','<AlimentacaoContent','<AguaContent','<AcademiaContent','<ConsultationSection']],
+    ['saude', ['<HealthDashboard','<AcademiaContent','<ProgressPhotos','<AlimentacaoContent','<AguaContent','<HealthAgenda','<ConsultationSection','<CorpoTab']],
     ['self-care',['<SelfCareContent','<WritingContent','<ConsultationSection']],
   ]) {
     const body = src('app/'+path+'/page.tsx');

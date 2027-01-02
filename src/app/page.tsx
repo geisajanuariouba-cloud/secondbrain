@@ -10,11 +10,12 @@ import { ProgressBar, ProgressRing } from "@/components/ui/progress";
 import { StudyAreaChart } from "@/components/charts/study-area-chart";
 import {
   totals, REVISIONS, SUBJECTS, GOALS, VESTIBULARES,
-  STUDY_STREAK, WATER_GLASSES, daysUntil,
+  STUDY_STREAK, daysUntil,
 } from "@/lib/data";
 import { formatCurrency, formatHours, formatHours as fh, pct } from "@/lib/utils";
 import { DEFAULT_HABITS_BY_DAY, getTodayKey, type Habit } from "@/lib/habits";
 import { todayLocalISO } from "@/lib/date-utils";
+import { readWaterDay, addWaterPortion, writeWaterDay, WATER_GOAL_ML } from "@/lib/health-water";
 
 function getTodayDate() {
   return todayLocalISO();
@@ -23,7 +24,7 @@ function getTodayDate() {
 type ExtraTask = { id: string; name: string; time: string; category: string };
 
 export default function Dashboard() {
-  const [waterGlasses, setWaterGlasses] = useState(0);
+  const [waterMl, setWaterMl] = useState(0);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [todayHabits, setTodayHabits] = useState<Habit[]>([]);
   const [extraTasks, setExtraTasks] = useState<ExtraTask[]>([]);
@@ -56,9 +57,7 @@ export default function Dashboard() {
     }
 
     // Load water
-    const savedWater = localStorage.getItem(`agua-${dateStr}`);
-    if (savedWater !== null) setWaterGlasses(parseInt(savedWater, 10));
-    else setWaterGlasses(WATER_GLASSES.current);
+    setWaterMl(readWaterDay(dateStr).totalMl);
 
     // Compute date-dependent vestibular data client-side only
     const sorted = [...VESTIBULARES].sort((a, b) => daysUntil(a.date) - daysUntil(b.date));
@@ -80,11 +79,8 @@ export default function Dashboard() {
   };
 
   const addWaterGlass = () => {
-    setWaterGlasses((prev) => {
-      const next = prev + 1;
-      localStorage.setItem(`agua-${getTodayDate()}`, String(next));
-      return next;
-    });
+    const next = addWaterPortion(readWaterDay(getTodayDate()),250);
+    if(writeWaterDay(next)) setWaterMl(next.totalMl);
   };
 
   const allItems = [
@@ -273,23 +269,23 @@ export default function Dashboard() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <ProgressRing
-                  value={pct(waterGlasses, WATER_GLASSES.target)}
+                  value={pct(waterMl, WATER_GOAL_ML)}
                   color="var(--c-blue)"
                   size={56}
-                  label={`${waterGlasses}/${WATER_GLASSES.target}`}
+                  label={`${(waterMl/1000).toLocaleString("pt-BR")} L`}
                 />
                 <div>
                   <p className="flex items-center gap-1.5 text-sm font-bold">
                     <Droplets size={15} className="text-c-blue" /> Hidratação
                   </p>
-                  <p className="text-xs text-text-muted">{Math.max(0, WATER_GLASSES.target - waterGlasses)} copos restantes</p>
+                  <p className="text-xs text-text-muted">{Math.max(0, WATER_GOAL_ML - waterMl)} ml restantes</p>
                 </div>
               </div>
               <button
                 onClick={addWaterGlass}
                 className="rounded-xl bg-c-blue/15 px-3 py-2 text-sm font-bold text-c-blue transition-colors hover:bg-c-blue/25"
               >
-                + Copo
+                + 250 ml
               </button>
             </div>
           </Card>
