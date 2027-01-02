@@ -45,3 +45,6 @@ next-env.d.ts
 
 # generated self-hosted OCR assets
 /public/book-ocr/
+
+# Generated local pose inference assets
+/public/pose-coach/

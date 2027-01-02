@@ -2,12 +2,14 @@
 
 import { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Dumbbell, Plus, Flame, X, Check, CheckCircle2 } from "lucide-react";
+import { Dumbbell, Plus, Flame, X, Check, CheckCircle2, Camera } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
 import { EXERCISES } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
+import { PoseCoach } from "./pose-coach";
+import { COACH_PROFILES, upsertSession, type CoachSession } from "./pose-coach-model";
 
 const CATEGORY_NAMES: Record<string, string> = {
   A: "Inferiores", B: "Costas & Bíceps", C: "Ombros & Tríceps", D: "Core", E: "Cardio",
@@ -35,12 +37,16 @@ export default function AcademiaPage() {
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
   const [form, setForm] = useState({ treino: "A", notes: "" });
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [coachExercise, setCoachExercise] = useState<string | undefined>();
+  const [coachSessions, setCoachSessions] = useState<CoachSession[]>([]);
 
   useEffect(() => {
     const saved = localStorage.getItem("academia-logs");
     if (saved) setLogs(JSON.parse(saved));
     const savedChecked = localStorage.getItem(`academia-checked-${todayISO()}`);
     if (savedChecked) setChecked(JSON.parse(savedChecked));
+    try { const stored = JSON.parse(localStorage.getItem("academia-coach-sessions-v1") ?? "[]"); if (Array.isArray(stored)) setCoachSessions(stored); } catch { /* Keep legacy data intact. */ }
   }, []);
 
   const handleRegister = () => {
@@ -63,6 +69,43 @@ export default function AcademiaPage() {
     localStorage.setItem(`academia-checked-${todayISO()}`, JSON.stringify(next));
   };
 
+  function openCoach(exercise?: string) {
+    setCoachExercise(exercise);
+    setCoachOpen(true);
+    setShowForm(false);
+  }
+
+  function saveCoach(session: CoachSession) {
+    if (!session.sets.length) return true;
+    try {
+      const existing: CoachSession[] = JSON.parse(localStorage.getItem("academia-coach-sessions-v1") ?? "[]");
+      if (!Array.isArray(existing)) return false;
+      const updatedSessions = upsertSession(existing, session);
+      localStorage.setItem("academia-coach-sessions-v1", JSON.stringify(updatedSessions));
+      setCoachSessions(updatedSessions);
+      // Preserve existing history; count one coached workout per category/day, not one per set.
+      const currentLogs: WorkoutLog[] = JSON.parse(localStorage.getItem("academia-logs") ?? "[]");
+      if (!Array.isArray(currentLogs)) return false;
+      const group = updatedSessions.filter(x => x.date === session.date && x.category === session.category);
+      const allSets = group.flatMap(x => x.sets);
+      const automatic: WorkoutLog = {
+        id: `coach-${session.date}-${session.category}`,
+        date: session.date, treino: session.category,
+        notes: `Personal IA • ${allSets.filter(x => x.completed).length} séries concluídas • ${allSets.reduce((n,x) => n+x.reps,0)} repetições`,
+      };
+      const updatedLogs = [automatic, ...currentLogs.filter(x => x.id !== automatic.id)];
+      localStorage.setItem("academia-logs", JSON.stringify(updatedLogs)); setLogs(updatedLogs);
+      if (session.sets.filter(x => x.completed).length >= session.targets.sets && session.finished) {
+        const key = `academia-checked-${session.date}`;
+        const previous = JSON.parse(localStorage.getItem(key) ?? "{}");
+        const next = { ...previous, [session.exercise]: true };
+        localStorage.setItem(key, JSON.stringify(next));
+        if (session.date === todayISO()) setChecked(next);
+      }
+      return true;
+    } catch { return false; }
+  }
+
   const thisMonthLogs = logs.filter((l) => l.date.startsWith(todayISO().slice(0, 7)));
   const streak = (() => {
     const dates = new Set(logs.map((l) => l.date));
@@ -84,14 +127,14 @@ export default function AcademiaPage() {
         icon={<Dumbbell size={24} />}
         accent="var(--c-rose)"
         action={
-          <button
-            onClick={() => setShowForm((v) => !v)}
-            className="flex items-center gap-2 rounded-xl bg-c-rose px-4 py-2.5 text-sm font-bold text-white shadow-[var(--shadow-glow)] transition-transform hover:scale-[1.03]"
-          >
-            <Plus size={16} /> Registrar treino
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => openCoach()} className="flex items-center gap-2 rounded-xl border border-c-rose/40 bg-surface-2 px-4 py-2.5 text-sm font-bold text-c-rose transition-transform hover:scale-[1.03]"><Camera size={16}/> Treino com IA</button>
+            <button onClick={() => setShowForm((v) => !v)} className="flex items-center gap-2 rounded-xl bg-c-rose px-4 py-2.5 text-sm font-bold text-white shadow-[var(--shadow-glow)] transition-transform hover:scale-[1.03]"><Plus size={16}/> Registrar treino</button>
+          </div>
         }
       />
+
+      {coachOpen && <PoseCoach key={coachExercise ?? "free"} initialExercise={coachExercise} onSave={saveCoach} onClose={() => setCoachOpen(false)}/>}
 
       {/* Modal de registro */}
       <AnimatePresence>
@@ -163,6 +206,19 @@ export default function AcademiaPage() {
         <StatCard index={3} label="Exercícios" value={EXERCISES.length} icon={<Dumbbell size={18} />} accent="var(--primary)" />
       </div>
 
+      {coachSessions.length > 0 && <Card>
+        <SectionTitle>Histórico do personal IA</SectionTitle>
+        <div className="mt-3 space-y-2">
+          {coachSessions.slice(0,8).map(s => <div key={s.id} className="rounded-xl border border-border bg-surface-2/40 px-3 py-3">
+            <div className="flex flex-wrap justify-between gap-2">
+              <span className="text-sm font-semibold">{s.exercise}</span>
+              <span className="text-xs text-text-muted">{new Date(s.date+"T12:00:00").toLocaleDateString("pt-BR")} · {s.finished?"Encerrado":"Em andamento"}</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">{s.sets.map(set => <span key={set.number} className="rounded-lg bg-surface-2 px-2 py-1 text-xs"><span className="font-bold">S{set.number}</span> · {set.reps} reps {set.completed?"✓":"• parcial"}</span>)}</div>
+          </div>)}
+        </div>
+      </Card>}
+
       {/* Histórico recente */}
       {logs.length > 0 && (
         <Card>
@@ -199,8 +255,8 @@ export default function AcademiaPage() {
               </SectionTitle>
               <div className="space-y-2">
                 {exercises.map((e) => (
+                  <div key={e.name} className="flex items-stretch gap-2">
                   <button
-                    key={e.name}
                     onClick={() => toggleExercise(e.name)}
                     className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
                       checked[e.name] ? "border-c-rose/30 bg-surface-2/20 opacity-60" : "border-border bg-surface-2/40 hover:border-c-rose/30"
@@ -215,6 +271,8 @@ export default function AcademiaPage() {
                     </div>
                     <span className="rounded-lg bg-surface-2 px-2 py-1 text-xs font-bold">{e.sets}</span>
                   </button>
+                  {COACH_PROFILES.some(p => p.name === e.name) && <button type="button" aria-label={`Treinar ${e.name} com câmera`} title="Treinar com câmera" onClick={() => openCoach(e.name)} className="grid w-12 shrink-0 place-items-center rounded-xl border border-border text-c-rose hover:border-c-rose/50"><Camera size={18}/></button>}
+                  </div>
                 ))}
               </div>
             </Card>
