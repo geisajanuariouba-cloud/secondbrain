@@ -171,3 +171,123 @@
 @media(max-width:600px){.health-instrument .atlas-stage{min-height:330px}.health-instrument .atlas-svg{max-height:314px}.health-heatmap button{min-height:35px}}
 .daily-chart .nutrition-radial>svg{max-width:none;width:100%;height:100%;filter:none}
 .daily-chart .nutrition-radial>div{position:relative;inset:auto;display:grid;align-content:center;justify-items:center;text-align:center}
+
+/* R3 / high-end performance console: a continuous feature, not repeated cards. */
+.health-hub:has(.health-analysis-top){--r3-ink:#132239;--r3-blue:#6386d8;gap:18px}
+.health-analysis-top{border-bottom:0;padding:4px 0 8px;gap:12px}
+.health-analysis-top .health-nav a{font-size:12px;letter-spacing:-.015em;padding:9px 11px;min-height:40px}
+.health-analysis-top .health-nav a:hover{background:color-mix(in srgb,var(--primary) 9%,transparent)}
+.health-analysis-top .health-segment{background:var(--surface-2);border-radius:999px;padding:4px}
+.health-analysis-top .health-segment button{border-radius:999px;min-height:35px;padding:7px 12px}
+.health-analysis-top .health-segment button span{border-radius:999px;box-shadow:0 2px 9px #203b6410}
+.health-metric-ribbon{border:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:18px 0;gap:0}
+.health-metric{padding:2px 14px 2px 20px}
+.health-metric>div{margin-top:10px}
+.health-metric strong{font-size:clamp(26px,3.1vw,42px);line-height:1;letter-spacing:-.065em}
+.health-metric .r3-metric-bottom{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px}
+.health-metric .r3-metric-bottom p{font-size:10px;margin:0;white-space:normal;flex:1}
+.r3-mini-curve{width:66px;height:25px;flex-shrink:0;color:var(--text-muted)}
+/* One linked, immersive analytical field. */
+.health-instrument{--r3-panel:#121b25;--r3-fg:#f5f7ff;--r3-dim:#a3b1c5;--r3-line:#ffffff17;--r3-gold:#f3bc69;--atlas-muted:#697689;position:relative;isolation:isolate;grid-template-columns:minmax(0,3.45fr) minmax(235px,1fr);align-items:stretch;gap:22px;padding:23px 25px 20px;border-radius:24px;background:radial-gradient(ellipse at 23% 56%,#2b3742 0%,#16222d 40%,#111b25 72%,#141c27 100%);color:var(--r3-fg);box-shadow:0 14px 38px #13243c12;overflow:hidden}
+.dark .health-instrument{background:radial-gradient(ellipse at 24% 52%,#2d3a46 0%,#17232e 40%,#0c141d 75%,#101a25);box-shadow:none}
+.health-instrument::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(113deg,#ffffff04,transparent 30%,#ffffff02 70%,transparent)}
+.health-instrument .health-atlas{color:var(--r3-fg);gap:12px;overflow:visible}
+.health-instrument .atlas-header{align-items:center;padding:0 0 10px;border-bottom:1px solid var(--r3-line)}
+.health-instrument .atlas-header h2{font-size:1.19rem;color:#f5f7fc;letter-spacing:-.03em;font-weight:650}
+.health-instrument .atlas-subline{color:var(--r3-dim);font-size:10px}
+.health-instrument .atlas-legend{color:var(--r3-dim);font-size:10px}
+.health-instrument .atlas-legend i{background:#6e7f91}
+.health-instrument .atlas-legend span:nth-child(2) i{background:var(--r3-gold);box-shadow:0 0 8px #f3bc6950}
+.health-instrument .atlas-mid{grid-template-columns:minmax(0,1.72fr) minmax(235px,1fr);gap:20px;align-items:center}
+.health-instrument .atlas-stage{position:relative;min-height:0;align-items:center;border-radius:0;background:radial-gradient(ellipse at 50% 57%,#9ba6b21a 0%,#94a4b607 53%,transparent 73%);padding:6px 0 12px;overflow:visible}
+.health-instrument .atlas-stage::before,.health-instrument .atlas-stage::after{display:none}
+.r3-stage-grid{position:absolute;inset:16px 0 12px;z-index:-1;opacity:.55;background:linear-gradient(#b3bbcb0c 1px,transparent 1px),linear-gradient(90deg,#b3bbcb0c 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse,black 5%,transparent 74%);pointer-events:none}
+.r3-scan-line{position:absolute;height:1px;left:4%;right:4%;top:15%;z-index:0;pointer-events:none;background:linear-gradient(90deg,transparent,#b6d5f04b 20%,#b6d5f060 65%,transparent);box-shadow:0 0 16px #c5e4f663;animation:r3-scanner 9s ease-in-out infinite}
+@keyframes r3-scanner{0%,100%{top:17%;opacity:.25}45%{top:83%;opacity:.76}65%{top:50%;opacity:.3}}
+.health-instrument .r3-atlas-render{display:block;position:relative;margin:0;min-width:0;width:100%}
+.health-instrument .r3-anatomy{display:block;width:100%;height:auto;max-height:none;min-height:0;overflow:visible;filter:drop-shadow(0 15px 18px #0005);aspect-ratio:1354/1024}
+.r3-muscle-hit{cursor:pointer;pointer-events:all;outline:none;transition:stroke .16s,fill-opacity .16s}
+.r3-muscle-hit:focus-visible{stroke:#9cd9ff;stroke-width:5;fill:#90d4ff;fill-opacity:.22}
+.r3-anatomy-labels{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:1px;font-size:9px;letter-spacing:.18em;color:#a8b7ca;font-weight:650}
+.r3-atlas-selection{display:flex;align-items:center;justify-content:center;gap:8px;position:absolute;bottom:26px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;background:#0b1521cf;backdrop-filter:blur(14px);box-shadow:0 7px 18px #0004;padding:8px 12px;border-radius:999px;font-size:10px;font-weight:600;color:#e2e8f4}
+.r3-atlas-selection i{width:6px;height:6px;border-radius:50%;box-shadow:0 0 8px currentColor;flex-shrink:0}
+.r3-atlas-selection b{color:#c2ccda;font-size:10px;font-weight:500}
+.health-instrument .atlas-details{min-width:0;gap:15px}
+.health-instrument .atlas-detail-heading span{color:var(--r3-dim);font-size:11px}
+.health-instrument .atlas-detail-heading strong{font-size:clamp(18px,2.1vw,30px);color:#f5f7fa;line-height:1.05;font-weight:650;letter-spacing:-.035em}
+.health-instrument .atlas-mini-metrics{border-color:var(--r3-line);padding:14px 0 12px;margin:14px 0 12px}
+.health-instrument .atlas-mini-metrics>div{border-color:var(--r3-line)}
+.health-instrument .atlas-mini-metrics b{color:#f6f8ff;font-size:26px}
+.health-instrument .atlas-mini-metrics small{color:var(--r3-dim)}
+.health-instrument .atlas-chart-tabs{background:#ffffff0a;border-radius:999px;padding:3px}
+.health-instrument .atlas-chart-tabs button{border-radius:999px;color:#a7b5c8;padding:6px 12px;min-height:30px}
+.health-instrument .atlas-chart-tabs button[aria-pressed=true]{background:#e9b568;color:#1c2026;font-weight:750;box-shadow:none}
+.health-instrument .atlas-chart .health-trend{height:100px;color:#acb8c9}
+.health-instrument .atlas-selected p{color:var(--r3-dim);font-size:10px;margin-top:9px}
+.health-instrument .atlas-muscle-pills{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px}
+.health-instrument .atlas-muscle-pills button{position:relative;gap:5px;min-height:31px;color:#acb8c9;font-size:10px;border-color:var(--r3-line);border-radius:4px;padding:4px 2px}
+.health-instrument .atlas-muscle-pills button[aria-pressed=true]{color:#ffe2ad;background:linear-gradient(90deg,#f3bc6915,transparent);font-weight:650}
+.health-instrument .atlas-muscle-pills button b{font-size:10px;letter-spacing:-.01em}
+.health-instrument .atlas-muscle-pills .r3-muscle-meter{width:13px;height:3px;background:#ffffff12;border-radius:10px;overflow:hidden;flex-shrink:0;display:block}
+.health-instrument .atlas-muscle-pills .r3-muscle-meter i{display:block;height:100%;width:var(--muscle-level);border-radius:10px;background:#eebc69;box-shadow:0 0 6px #eebc69}
+.health-instrument .atlas-footer{color:var(--r3-dim);border-color:var(--r3-line);padding-top:10px;font-size:10px}
+.health-instrument .atlas-footer a{color:#a6c5fa;font-size:11px;font-weight:600}
+.health-side-analysis{border-color:var(--r3-line);padding-left:20px;gap:15px;grid-template-rows:auto 1fr}
+.health-instrument .analysis-heading h3{color:#f2f5fc;font-weight:650;font-size:13px;letter-spacing:-.015em}
+.health-instrument .analysis-heading p,.health-instrument .analysis-heading svg{color:var(--r3-dim)}
+.health-instrument .health-big-value{font-size:46px;color:#f7f8fb;margin:16px 0 6px;letter-spacing:-.065em}
+.health-instrument .health-big-value span{color:var(--r3-dim);font-size:11px}
+.health-chart-r3{position:relative;isolation:isolate;height:115px;width:100%;min-width:0;color:var(--text-muted)}
+.health-chart-r3>svg{height:100%;width:100%;overflow:visible;display:block}
+.health-instrument .health-chart-r3{color:#a3b2c5;height:108px}
+.r3-bar-targets{position:absolute;inset:0 0 16% 9%;display:flex;z-index:1}
+.r3-bar-targets button{flex:1;min-width:0;cursor:crosshair}
+.r3-bar-targets button:focus-visible{outline:1px solid #7da7ed;outline-offset:-2px}
+.r3-chart-tooltip{position:absolute;z-index:2;top:4px;left:50%;transform:translateX(-50%);padding:4px 7px;border-radius:5px;background:var(--surface);color:var(--text);font-size:10px;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-sm)}
+.health-instrument .r3-chart-tooltip,.health-instrument .trend-popup,.health-instrument .trend-empty{background:#101a26;color:#dce6f4;box-shadow:0 4px 15px #0006}
+.health-instrument .health-calendar-month{margin-top:13px;margin-bottom:10px}
+.health-instrument .health-calendar-month>div:first-child{color:#d6deec;font-size:10px}
+.health-instrument .health-calendar-month>div:first-child small{color:var(--r3-dim);font-size:9px}
+.health-instrument .health-heatmap{gap:4px}
+.health-instrument .health-heatmap button{min-height:27px;border-radius:5px;background:#ffffff0c;color:#b5c3d4;font-size:9px}
+.health-instrument .health-heatmap button.heat-active{color:#101d2a}
+.health-instrument .health-heatmap button[aria-pressed=true]{outline:1.4px solid #a8c8fa}
+.health-instrument .analysis-action{border-color:var(--r3-line);color:#a9c6fc;font-size:11px;margin-top:9px;padding:10px 0}
+.health-instrument .health-milestone{border-color:var(--r3-line);color:#e9edf5;align-self:end;padding-top:13px}
+.health-instrument .health-milestone p{color:var(--r3-dim)}
+.health-instrument .medal-progress{background:#ffffff15;overflow:hidden}
+.health-instrument .medal-foil{width:57px;height:57px}
+.health-instrument .medal-foil svg{width:28px}
+.health-daily-analysis{gap:30px;padding-top:3px;border-top:0}
+.health-daily-analysis .analysis-heading{padding:7px 0 11px;border-bottom:1px solid var(--border)}
+.health-daily-analysis .analysis-heading h3{font-size:1rem;font-weight:700}
+.health-daily-analysis .daily-chart{margin-top:12px}
+.health-daily-analysis .daily-chart .health-chart-r3{height:108px}
+.health-daily-analysis .daily-chart .health-trend{height:106px}
+.health-analysis-top~.health-wellness{margin-top:6px}
+.health-analysis-top~.health-wellness .health-wellness-grid{row-gap:5px}
+.health-analysis-top~.health-wellness .wellness-tile{min-height:155px;background:transparent;gap:8px}
+.health-analysis-top~.health-wellness .wellness-tile .health-trend{height:73px}
+@media(max-width:1180px){.health-instrument{grid-template-columns:minmax(0,1fr);padding:20px;gap:17px}.health-instrument .atlas-mid{grid-template-columns:minmax(0,1.3fr) minmax(220px,1fr)}.health-instrument .health-side-analysis{border-left:0;border-top:1px solid var(--r3-line);padding:13px 0 0;grid-template-columns:1fr 1fr;grid-template-rows:auto;align-items:center}.health-instrument .health-milestone{border-top:0;border-left:1px solid var(--r3-line);padding-left:20px;align-self:center}}
+@media(max-width:600px){.health-analysis-top{padding:0}.health-analysis-top .health-nav a{padding:6px 3px;font-size:11px}.health-analysis-top .health-segment button{padding:7px 5px}.health-metric-ribbon{padding:12px 0;row-gap:14px}.health-metric{padding:0 6px}.health-metric:first-child,.health-metric:nth-child(4){padding-left:0}.health-metric strong{font-size:26px}.health-metric .r3-metric-bottom{display:grid;gap:3px;min-height:28px}.health-metric .r3-metric-bottom p{font-size:9px}.r3-mini-curve{width:52px;height:17px}.health-instrument{padding:14px 12px 17px;border-radius:17px;gap:13px}.health-instrument .atlas-header{gap:7px;align-items:flex-start;flex-wrap:wrap}.health-instrument .atlas-mid{grid-template-columns:1fr;gap:12px}.health-instrument .atlas-stage{padding:2px 0 6px;min-height:0}.health-instrument .r3-anatomy{max-height:none}.r3-atlas-selection{bottom:21px;padding:5px 8px;font-size:9px}.r3-atlas-selection b{font-size:9px}.r3-anatomy-labels{font-size:8px}.health-instrument .atlas-details{gap:10px}.health-instrument .atlas-detail-heading strong{font-size:26px}.health-instrument .atlas-mini-metrics{margin:10px 0;padding:10px 0}.health-instrument .atlas-muscle-pills{grid-template-columns:repeat(2,minmax(0,1fr))}.health-instrument .atlas-muscle-pills button{min-height:36px;font-size:11px}.health-instrument .health-side-analysis{grid-template-columns:1fr;gap:8px}.health-instrument .health-milestone{border-left:0;border-top:1px solid var(--r3-line);padding-left:0}.health-instrument .health-heatmap button{min-height:33px}.health-daily-analysis{grid-template-columns:1fr;gap:18px}.health-daily-analysis .daily-nutrition{padding-left:0;border-left:0;border-top:1px solid var(--border);padding-top:8px}}
+@media(prefers-reduced-motion:reduce){.r3-scan-line{animation:none!important;opacity:.3}.r3-muscle-hit{transition:none!important}}
+.r3-view-switch{display:flex;justify-content:center;gap:1px;width:max-content;background:#ffffff0c;border:1px solid #ffffff16;padding:3px;border-radius:999px;margin:10px auto 0}
+.r3-view-switch button{font-size:10px;color:#a8b8ca;padding:5px 12px;border-radius:999px;min-height:28px;transition:background .18s,color .18s}
+.r3-view-switch button[aria-pressed=true]{background:#dce7f7;color:#192434;font-weight:700}
+.health-instrument .r3-anatomy.r3-anatomy-single{max-width:245px;max-height:480px;aspect-ratio:525/1024;margin:0 auto}
+.r3-anatomy-labels:has(span:only-child){grid-template-columns:1fr}
+.r3-atlas-selection{bottom:62px}
+.r3-volume-detail{border-top:1px solid var(--r3-line);padding-top:10px;margin-top:6px}
+.r3-volume-detail .health-trend{height:82px;color:var(--r3-dim);margin-top:8px}
+.health-instrument .health-milestone{align-self:end}
+@media(max-width:600px){.r3-atlas-selection{bottom:55px}.health-instrument .r3-anatomy.r3-anatomy-single{max-height:410px;max-width:211px}.r3-volume-detail .health-trend{height:86px}}
+.health-instrument .r3-anatomy.r3-anatomy-single{overflow:hidden}
+.r3-wellness-rail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:0 2px 1px;margin-top:-7px;margin-bottom:-5px}
+.r3-wellness-rail a{display:flex;align-items:center;gap:7px;min-width:0;min-height:28px;color:var(--text-secondary);font-size:11px;font-weight:500;transition:color .2s}
+.r3-wellness-rail svg{flex-shrink:0}
+.r3-wellness-rail a:hover{color:var(--primary)}
+.r3-wellness-rail span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r3-wellness-rail b{font-weight:750;white-space:nowrap;color:var(--text);margin-left:auto;text-align:right}
+.r3-wellness-rail small{font-weight:450;color:var(--text-muted);font-size:9px;margin-left:2px}
+@media(max-width:1180px){.r3-wellness-rail{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 12px}}
+@media(max-width:600px){.r3-wellness-rail{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 13px;margin-top:-5px}.r3-wellness-rail a{font-size:10px;min-height:26px}}
