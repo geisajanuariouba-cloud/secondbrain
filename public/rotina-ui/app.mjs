@@ -1,5 +1,5 @@
 import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=18";
-import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds,relocateOverdue,relocationMatches,relocationToast} from "./model.mjs?v=15";
+import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds,relocateOverdue,relocationMatches,relocationToast} from "./model.mjs?v=16";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
 import {applyWakeRoutine,cancelWakeRoutine,validateWakeTemplate,parseWakeTime,adaptivePlan} from "./wake-routine.mjs?v=7";
 const $=x=>document.getElementById(x);
@@ -981,7 +981,7 @@ function updateRelocationButton(){
  const btn=$("relocateOverdueBtn");if(!btn)return;
  btn.disabled=!ready||errored||saving||!!pending||!!relocationPending;
  btn.setAttribute("aria-busy",String(!!relocationPending));
- btn.title="Antes de "+date.split("-").reverse().join("/")+"; não inclui o dia selecionado";
+ btn.title=date<iso(new Date())?"Antes de "+date.split("-").reverse().join("/"):"Tarefas não concluídas com horário anterior a agora";
 }
 function relocatePastTasks(){
  if(!ready||errored||saving||pending||relocationPending)return;
