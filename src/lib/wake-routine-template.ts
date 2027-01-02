@@ -49,7 +49,7 @@ export function wakeTemplateFor(userId: string, raw: string | undefined, addonRa
           const t=a.timing,w=a.water;
           const adaptive={version:3,coffeeIndex:a.coffeeIndex,brushIndex:a.brushIndex,coffeeTitle:a.coffeeTitle,coffeeDuration:a.coffeeDuration,
             breakfast:clean(a.breakfast),morningSnack:clean(a.morningSnack),afternoonSnack:clean(a.afternoonSnack),dinner:clean(a.dinner),eveningSnack:clean(a.eveningSnack),
-            timing:{breakfastDelay:t.breakfastDelay,breakfastLatest:t.breakfastLatest,fruitLatest:t.fruitLatest,mealInterval:t.mealInterval,snackMinGap:t.snackMinGap,latestMealEnd:t.latestMealEnd,
+            timing:{breakfastDelay:t.breakfastDelay,breakfastLatest:t.breakfastLatest,fruitLatest:t.fruitLatest,mealInterval:t.mealInterval,afterLunchInterval:t.afterLunchInterval??240,snackMinGap:t.snackMinGap,latestMealEnd:t.latestMealEnd,
               lunch:{early:t.lunch.early,normal:t.lunch.normal,late:t.lunch.late},lateWakeDelay:{early:t.lateWakeDelay.early,normal:t.lateWakeDelay.normal,late:t.lateWakeDelay.late}},
             water:{title:w.title,area:w.area,duration:w.duration,minGap:w.minGap,cutoff:w.cutoff,portions:w.portions,offsets:w.offsets}};
           return {...base,version:3,adaptive};

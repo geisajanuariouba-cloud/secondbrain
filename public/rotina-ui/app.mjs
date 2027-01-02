@@ -1,7 +1,7 @@
 import {defaultColors,validColor,paletteFor} from "./categories.mjs?v=18";
 import {iso,shift,fmt,norm,parse,space,overlaps,resolve,priorities,priorityRank,inferPriority,parseCapture,planningBounds,relocateOverdue,relocationMatches,relocationToast} from "./model.mjs?v=15";
 import {sound,pulse,reduced,animateCount,unlockSound,confetti} from "./interaction.mjs?v=11";
-import {applyWakeRoutine,cancelWakeRoutine,validateWakeTemplate,parseWakeTime,adaptivePlan} from "./wake-routine.mjs?v=5";
+import {applyWakeRoutine,cancelWakeRoutine,validateWakeTemplate,parseWakeTime,adaptivePlan} from "./wake-routine.mjs?v=6";
 const $=x=>document.getElementById(x);
 let today=iso(new Date());
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

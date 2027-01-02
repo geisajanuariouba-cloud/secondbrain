@@ -22,11 +22,11 @@ test("v3 only reaches the configured owner; no private identity or extra config 
   assert.equal(wakeTemplateFor(owner,JSON.stringify({ownerId:owner,template:original}),JSON.stringify(addon),undefined,JSON.stringify(malformed)).version,2);
  }
 });
-test("breakfast boundary, morning fruit, exact wake, lunch choice, and 3-hour meals",()=>{
+test("breakfast boundary, morning fruit, exact wake, lunch choice, and 4-hour meals without evening snack",()=>{
  for(const [choice,lunch] of Object.entries(a.timing.lunch)){
   const p=adaptivePlan(template,480,choice);
   assert.equal(p.hasBreakfast,true);assert.equal(key(p,"breakfast").start,540);assert.equal(key(p,"fruit").start,600);
-  assert.equal(p.lunchAt,lunch);assert.equal(key(p,"snack").start,lunch+180);assert.equal(key(p,"dinner").start,lunch+360);
+  assert.equal(p.lunchAt,lunch);assert.equal(key(p,"snack").start,lunch+240);assert.equal(key(p,"dinner").start,lunch+480);assert.equal(key(p,"supper"),undefined);
   assert.equal(key(p,"m0").start,480);assert.equal(key(p,"brush").start,560);
  }
  const p=adaptivePlan(template,481,"normal");assert.equal(p.hasBreakfast,false);assert.equal(key(p,"breakfast"),undefined);assert.equal(key(p,"fruit"),undefined);assert.equal(p.lunchAt,571);
@@ -56,4 +56,19 @@ test("saved markers support dynamic counts and historic versions; cancellation i
  const done=r.state.days[date].items.find(x=>x.id.endsWith(":water-1"));done.done=true;
  const cancelled=cancelWakeRoutine(r.state,date);assert.equal(cancelled.preservedCompleted,1);assert.deepEqual(cancelled.state.days[date].items,[manual,done]);
  const reapply=applyWakeRoutine(cancelled.state,template,now,"07:30","normal");assert.equal(reapply.existing,1);assert.equal(reapply.state.days[date].items.filter(x=>x.id===done.id).length,1);
+});
+
+test("after-lunch schedule preserves morning and hydration, with no next-day meals",()=>{
+ for(const choice of ["early","normal","late"]){
+  const p=adaptivePlan(template,360,choice);
+  assert.equal(key(p,"fruit").start,600);
+  assert.equal(key(p,"snack").start,p.lunchAt+240);
+  assert.equal(key(p,"dinner").start,p.lunchAt+480);
+  assert.equal(key(p,"supper"),undefined);
+  assert.equal(p.waterScheduled,p.waterTotal);
+ }
+ const late=adaptivePlan(template,17*60,"normal");
+ assert.equal(key(late,"snack").start,22*60+30);
+ assert.equal(key(late,"dinner"),undefined);
+ assert.equal(key(late,"supper"),undefined);
 });
