@@ -684,3 +684,11 @@
 .health-r6-shell .ha-assistant-open{height:35px;width:35px;border:1px solid var(--r6-line);border-radius:12px;background:var(--r6-bg);color:var(--r6-blue)}
 @keyframes r6-assistant-orbit{0%,100%{transform:rotate(-15deg) scale(.83);opacity:.5}50%{transform:rotate(15deg) scale(1);opacity:.9}}
 @media(max-width:850px){.health-r6-shell .ha-assistant-list{grid-template-columns:1fr}.health-r6-shell .ha-assistant-row,.health-r6-shell .ha-assistant-row+.ha-assistant-row{grid-template-columns:95px 1fr 30px;gap:13px;padding:16px;min-height:132px}.health-r6-shell .ha-assistant-symbol{height:82px;width:82px}.health-r6-shell .ha-assistant-symbol>svg{width:37px;height:37px}.health-r6-shell .ha-assistant-row strong{font-size:18px}}
+@media(max-width:700px){
+ .health-r6-dashboard .r6-workout-stats .r6-metric{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:start!important;gap:4px!important;overflow:hidden}
+ .health-r6-dashboard .r6-metric-main{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:5px!important;width:100%}
+ .health-r6-dashboard .r6-metric-main .metric-label{display:flex!important;min-height:24px;line-height:1.15;white-space:normal}
+ .health-r6-dashboard .r6-metric-main>div{display:flex!important;align-items:baseline!important;gap:3px!important;flex-wrap:wrap!important;margin:0!important}
+ .health-r6-dashboard .r6-metric-main p{line-height:1.2!important;min-height:20px;width:100%;overflow-wrap:anywhere}
+ .health-r6-dashboard .r6-metric>.r3-mini-curve{min-width:0!important}
+}
