@@ -1,4 +1,5 @@
 "use client";
+import {useHealthData} from "@/lib/health-example";
 
 import { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -35,6 +36,7 @@ function todayISO() {
 type CoachEntryOptions={exercise?:string;targets?:{sets:number;reps:number;rest:number};plan?:Array<{name:string;sets:number;reps:number;rest:number}>;category?:string};
 
 export default function AcademiaPage() {
+ const {storage:localStorage,example}=useHealthData();
   const categories = Array.from(new Set(EXERCISES.map((e) => e.category)));
   const [showForm, setShowForm] = useState(false);
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
@@ -64,7 +66,7 @@ export default function AcademiaPage() {
     const updated = [log, ...logs];
     setLogs(updated);
     localStorage.setItem("academia-logs", JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent("health-data-update"));
+    if(!example)window.dispatchEvent(new CustomEvent("health-data-update"));
     setForm({ treino: "A", notes: "" });
     setShowForm(false);
   };
@@ -108,7 +110,7 @@ export default function AcademiaPage() {
         localStorage.setItem(key, JSON.stringify(next));
         if (session.date === todayISO()) setChecked(next);
       }
-      window.dispatchEvent(new CustomEvent("health-data-update"));
+      if(!example)window.dispatchEvent(new CustomEvent("health-data-update"));
       return true;
     } catch { return false; }
   }

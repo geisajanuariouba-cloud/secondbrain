@@ -21,7 +21,7 @@ export default function HealthNavigation(){
  const apply=(id:string,scroll=false)=>{
   const next=links.some(l=>l.id===id)?id:"visao-saude";setCurrent(next);
   const sector=nav.current?.closest(".health-sector") as HTMLElement|null;
-  if(sector){sector.dataset.healthView=next;if(scroll){requestAnimationFrame(()=>{sector.scrollIntoView({block:"start",behavior:"instant"});});}}
+  if(sector){sector.dataset.healthView=next;if(next==="health-legacy"){const details=sector.querySelector<HTMLDetailsElement>("#health-legacy");if(details)details.open=true;}if(scroll){requestAnimationFrame(()=>{sector.scrollIntoView({block:"start",behavior:"instant"});});}}
  };
  useEffect(()=>{
   const update=()=>apply(window.location.hash.slice(1),true);

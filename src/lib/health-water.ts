@@ -40,14 +40,14 @@ export function readWaterDay(date: string, storage = browserStorage()): WaterDay
     return result(adjustment ? [...ledger.entries, {id:"legacy-change-" + date + "-" + glasses,ml:adjustment,source:"adjustment"}] : ledger.entries, true);
   } catch { return result([], false); }
 }
-export function writeWaterDay(day: WaterDay, storage = browserStorage()): boolean {
+export function writeWaterDay(day: WaterDay, storage = browserStorage(), notify=true): boolean {
   if (!storage || !DATE_RE.test(day.date) || sum(day.entries) < 0) return false;
   try {
     const legacyGlasses = Math.floor(sum(day.entries) / LEGACY_GLASS_ML);
     // Legacy current total remains available for the old dashboard.
     storage.setItem(LEGACY_PREFIX + day.date, String(legacyGlasses));
     storage.setItem(LEDGER_PREFIX + day.date, JSON.stringify({version:1, entries:day.entries,legacyGlasses}));
-    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("health-data-change", {detail: {area:"water",date:day.date}}));
+    if (notify && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("health-data-change", {detail: {area:"water",date:day.date}}));
     return true;
   } catch { return false; }
 }

@@ -1,4 +1,5 @@
 "use client";
+import {useHealthData} from "@/lib/health-example";
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -21,10 +22,10 @@ const WORKOUT_PLAN: { day: string; name: string; exercises: string[] }[] = [];
 
 const MEASUREMENTS_KEY = "saude-measurements";
 
-function loadMeasurements(): typeof BODY_MEASUREMENTS {
+function loadMeasurements(storage:Pick<Storage,"getItem">): typeof BODY_MEASUREMENTS {
   if (typeof window === "undefined") return BODY_MEASUREMENTS;
   try {
-    const saved = localStorage.getItem(MEASUREMENTS_KEY);
+    const saved = storage.getItem(MEASUREMENTS_KEY);
     return saved ? JSON.parse(saved) : BODY_MEASUREMENTS;
   } catch {
     return BODY_MEASUREMENTS;
@@ -33,6 +34,7 @@ function loadMeasurements(): typeof BODY_MEASUREMENTS {
 
 // ── Corpo ──
 export function CorpoTab() {
+ const {storage:localStorage}=useHealthData();
   const [measurements, setMeasurements] = useState(BODY_MEASUREMENTS);
   const [newWeight, setNewWeight] = useState("");
   const [hydrated, setHydrated] = useState(false);
@@ -40,7 +42,7 @@ export function CorpoTab() {
   const first = measurements[0];
 
   useEffect(() => {
-    setMeasurements(loadMeasurements());
+    setMeasurements(loadMeasurements(localStorage));
     setHydrated(true);
   }, []);
 

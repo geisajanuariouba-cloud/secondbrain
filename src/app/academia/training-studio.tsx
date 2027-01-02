@@ -1,4 +1,5 @@
 "use client";
+import {useHealthData} from "@/lib/health-example";
 import {playHealthFeedback} from "@/lib/health-feedback";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,13 +22,14 @@ function IconButton({children,label,onClick,disabled=false}:{children:React.Reac
 }
 type Props={onCoach:(exercise?:string,options?:{targets?:{sets:number;reps:number;rest:number};plan?:ExercisePlan[];category?:string})=>void;onHistoryChange:()=>void;coachNames:string[];onQuickLog?:()=>void;manualSelection?:{name:string;category?:string;nonce:number}|null};
 export function TrainingStudio({onCoach,onHistoryChange,coachNames,onQuickLog,manualSelection}:Props){
+ const {storage:localStorage,example}=useHealthData();
  const [plans,setPlans]=useState<WorkoutPlan[]>(DEFAULT_PLANS),[sessions,setSessions]=useState<TrainingSession[]>([]);
  const [cat,setCat]=useState("A"),[selected,setSelected]=useState<string>("Agachamento livre"),[editing,setEditing]=useState(false),[searchOpen,setSearchOpen]=useState<number|null>(null),[query,setQuery]=useState(""),[muscle,setMuscle]=useState("Todos"),[equipment,setEquipment]=useState("Todos"),[focus,setFocus]=useState("Todos"),[duration,setDuration]=useState("Todos"),[period,setPeriod]=useState<Period>("week");
  const [active,setActive]=useState<TrainingSession|null>(null),[livePlan,setLivePlan]=useState<ExercisePlan[]>([]),[elapsed,setElapsed]=useState(0),[paused,setPaused]=useState(false),[reps,setReps]=useState(""),[load,setLoad]=useState(""),[rest,setRest]=useState(0),[restPaused,setRestPaused]=useState(false),[finishConfirm,setFinishConfirm]=useState(false),[error,setError]=useState(""),[showHistory,setShowHistory]=useState(false),[play,setPlay]=useState(true);
  const [dragIndex,setDragIndex]=useState<number|null>(null);
  const root=useRef<HTMLDivElement>(null),clockRef=useRef<number>(0);
  const reduced=useHealthReducedMotion();
- useEffect(()=>{setPlans(readPlans());setSessions(readSessions());},[]);
+ useEffect(()=>{setPlans(readPlans(localStorage));setSessions(readSessions(localStorage));},[]);
  useEffect(()=>{if(!manualSelection)return;if(manualSelection.category)setCat(manualSelection.category);setSelected(manualSelection.name);setPlay(true);setError("Este exercício pode ser registrado manualmente; a contagem pela câmera não está disponível.");},[manualSelection]);
  useEffect(()=>{if(!active||paused)return;clockRef.current=Date.now();const token=window.setInterval(()=>{const now=Date.now();const seconds=Math.floor((now-clockRef.current)/1000);if(seconds>0){clockRef.current+=seconds*1000;setElapsed(e=>e+seconds);}},250);return()=>window.clearInterval(token);},[!!active,paused]);
  useEffect(()=>{if(rest<=0||restPaused||paused)return;const t=window.setInterval(()=>setRest(n=>Math.max(0,n-1)),1000);return()=>window.clearInterval(t);},[rest>0,restPaused,paused]);
@@ -44,7 +46,7 @@ export function TrainingStudio({onCoach,onHistoryChange,coachNames,onQuickLog,ma
  function savePlans(p:WorkoutPlan){const next=plans.map(x=>x.id===p.id?p:x);try{localStorage.setItem(TRAINING_PLANS_KEY,JSON.stringify(next));setPlans(next);setError("");}catch{setError("Não foi possível salvar a ficha.");}}
  function selectCategory(id:string){if(active)return;playHealthFeedback("select");const p=plans.find(x=>x.id===id);setCat(id);setSelected(p?.exercises[0]?.name??CATALOG[0].name);setEditing(false);setSearchOpen(null);}
  function chooseLibrary(e:ExerciseCatalogItem){if(searchOpen===null)return;if(plan.exercises.some((x,i)=>x.name===e.name&&i!==searchOpen)){setError("Este exercício já está na ficha.");return;}const updated=searchOpen<0?{...plan,exercises:[...plan.exercises,defaultOption(e)]}:replacePlanExercise(plan,searchOpen,e.name);savePlans(updated);setSelected(e.name);setSearchOpen(null);}
- function persistSession(s:TrainingSession){try{const next=upsertTrainingSession(readSessions(),s);localStorage.setItem(TRAINING_KEY,JSON.stringify(next));setSessions(next);window.dispatchEvent(new CustomEvent("health-data-update"));return true;}catch{setError("Não foi possível salvar a sessão. Tente novamente.");return false;}}
+ function persistSession(s:TrainingSession){try{const next=upsertTrainingSession(readSessions(localStorage),s);localStorage.setItem(TRAINING_KEY,JSON.stringify(next));setSessions(next);if(!example)window.dispatchEvent(new CustomEvent("health-data-update"));return true;}catch{setError("Não foi possível salvar a sessão. Tente novamente.");return false;}}
  function start(){
   if(!plan.exercises.length){setError("Adicione pelo menos um exercício à ficha.");return;}
   const now=Date.now();const session:TrainingSession={id:crypto.randomUUID(),date:todayLocalISO(),category:cat,startedAt:now,durationSeconds:0,finished:false,exercises:plan.exercises.map(e=>({name:e.name,muscle:catalogItem(e.name)?.muscle??[],sets:[],target:{sets:e.sets,reps:e.reps,rest:e.rest}}))};
