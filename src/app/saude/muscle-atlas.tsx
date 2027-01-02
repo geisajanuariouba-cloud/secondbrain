@@ -1,4 +1,5 @@
 "use client";
+import {playHealthFeedback} from "@/lib/health-feedback";
 import {motion} from "framer-motion";
 import {useId,useState} from "react";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
@@ -31,7 +32,7 @@ export function MuscleAtlas({stats,selected,onSelect}:{stats:Record<Muscle,Muscl
  const activeRegions=(view==="front"?front:view==="back"?back:[...front,...back]).filter(r=>r.m===selectedLabel);
  const marker=activeRegions[0]?.marker;
  return <div className="atlas-body-grid r3-atlas-render">
- <svg viewBox={view==="front"?"145 0 525 1024":view==="back"?"876 0 525 1024":"92 0 1354 1024"} role="group" aria-label="Mapa muscular interativo, frente e costas" className={"atlas-svg r3-anatomy"+(view==="both"?"":" r3-anatomy-single")}>
+ <motion.svg key={view} initial={reduce?false:{opacity:.35,scale:.975}} animate={{opacity:1,scale:1}} transition={{type:"spring",stiffness:240,damping:25}} viewBox={view==="front"?"145 0 525 1024":view==="back"?"876 0 525 1024":"92 0 1354 1024"} role="group" aria-label="Mapa muscular interativo, frente e costas" className={"atlas-svg r3-anatomy"+(view==="both"?"":" r3-anatomy-single")}>
  <defs><filter id={uid+"-highlight"} x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#ffb85f" floodOpacity=".8"/></filter></defs>
  <image href="/health/muscle-anatomy.webp" x="0" y="0" width="1536" height="1024" preserveAspectRatio="none" aria-label="Ilustração anatômica genérica"/>
  {([{regions:front,axis:404,key:"front"},{regions:back,axis:1132,key:"back"}]).filter(({key})=>view==="both"||key===view).map(({regions,axis,key})=><g key={key}>{[false,true].map(mirror=><g key={String(mirror)} transform={mirror?`translate(${axis*2} 0) scale(-1 1)`:undefined}>{regions.map((r,i)=>{
@@ -40,9 +41,9 @@ export function MuscleAtlas({stats,selected,onSelect}:{stats:Record<Muscle,Muscl
  fill={n?"#ffb147":highlight?"#78c9ff":"transparent"} fillOpacity={n ? .48+.33*n/max : highlight ? .10 : 0} style={{mixBlendMode:"color"}} stroke={highlight?(n?"#ffe5a0":"#78c9ff"):"transparent"} strokeWidth={highlight?2.8:0} strokeLinejoin="round" filter={highlight?`url(#${uid}-highlight)`:undefined} initial={false} opacity={highlight?1:n ? .93 : .85} animate={{opacity:highlight?1:n ? .93 : .85}} transition={{duration:reduce?0:.25}}/>
  })}</g>)}</g>)}
  {marker&&<g className="atlas-hotspot" pointerEvents="none"><motion.circle cx={marker[0]} cy={marker[1]} r={15} opacity={.9} initial={false} stroke={stats[selectedLabel].sets?"#ffd384":"#9ee3ff"} strokeWidth="2" fill="none" animate={reduce?{opacity:1}:{r:[10,27,10],opacity:[.9,.2,.9]}} transition={{duration:2.2,repeat:reduce?0:Infinity,ease:"easeOut"}}/><circle cx={marker[0]} cy={marker[1]} r={5} fill={stats[selectedLabel].sets?"#ffd384":"#9ee3ff"}/></g>}
- </svg>
+ </motion.svg>
  <div className="r3-anatomy-labels">{view!=="back"&&<span>FRONTAL</span>}{view!=="front"&&<span>POSTERIOR</span>}</div>
  <div className="r3-atlas-selection"><i style={{background:stats[selectedLabel].sets?"#eebc69":"#9ee3ff"}}/>{selectedLabel}<b>{stats[selectedLabel].sets} {stats[selectedLabel].sets===1?"série":"séries"}</b></div>
- <div className="r3-view-switch" role="group" aria-label="Perspectiva do mapa muscular">{([["both","Ambos"],["front","Frente"],["back","Costas"]] as const).map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div>
+ <div className="r3-view-switch" role="group" aria-label="Perspectiva do mapa muscular">{([["both","Ambos"],["front","Frente"],["back","Costas"]] as const).map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>{setView(id);playHealthFeedback("select")}}>{label}</button>)}</div>
  </div>
 }

@@ -31,13 +31,14 @@ export function ExerciseMediaCredit({exercise}:{exercise:ExerciseCatalogItem}) {
 }
 
 export function TrainingIllustration({exercise,play=true,small=false}:{exercise:ExerciseCatalogItem;play?:boolean;small?:boolean}){
- const reduced=useHealthReducedMotion(),ref=useRef<HTMLVideoElement>(null),[failed,setFailed]=useState(false);
+ const reduced=useHealthReducedMotion(),ref=useRef<HTMLVideoElement>(null),[failed,setFailed]=useState(false),[inView,setInView]=useState(false);
  const key=exercise.motion,source=EXERCISE_MEDIA[key as keyof typeof EXERCISE_MEDIA],poster="/health/exercises/"+key+".webp";
  useEffect(()=>{setFailed(false)},[key]);
- useEffect(()=>{const video=ref.current;if(!video)return;if(play&&!reduced){void video.play().catch(()=>{/* Browser may require a tap; native controls remain available. */})}else video.pause()},[play,reduced,key,failed]);
+ useEffect(()=>{const video=ref.current;if(!video||typeof IntersectionObserver==="undefined"){setInView(true);return;}const observer=new IntersectionObserver(entries=>setInView(entries.some(e=>e.isIntersecting)),{threshold:.12});observer.observe(video);return()=>observer.disconnect()},[key,failed]);
+ useEffect(()=>{const video=ref.current;if(!video)return;if(play&&!reduced&&inView&&!document.hidden){void video.play().catch(()=>{/* Browser may require a tap; native controls remain available. */})}else video.pause()},[play,reduced,key,failed,inView]);
  if(!source)return <div className={styles.mediaFallback}><Film size={30}/><span>Demonstração indisponível</span></div>;
  if(small)return <img src={poster} loading="lazy" alt="" className={styles.videoThumb} onError={e=>{e.currentTarget.style.visibility="hidden"}}/>;
  if(key==="pushup")return <div className={styles.kneeSequence} role="img" aria-label="Flexão com joelhos: posição inicial e final"><figure><img src={poster} alt="Joelhos e mãos apoiados, braços estendidos"/><figcaption>Posição inicial</figcaption></figure><figure><img src="/health/exercises/pushup-end.webp" alt="Cotovelos flexionados, tronco alinhado"/><figcaption>Posição final</figcaption></figure><small>Sequência ilustrada</small></div>;
  if(failed)return <div className={styles.mediaFallback}><img src={poster} alt={exercise.name}/><span>Vídeo indisponível. Consulte a fonte abaixo.</span></div>;
- return <video key={key} ref={ref} src={"/health/exercises/"+key+".mp4"} poster={poster} aria-label={"Demonstração em vídeo de "+exercise.name} className={styles.exerciseVideo} muted loop playsInline preload="metadata" onError={()=>setFailed(true)} controls={!play||reduced}/>;
+ return <video key={key} ref={ref} src={"/health/exercises/"+key+".mp4"} poster={poster} aria-label={"Demonstração em vídeo de "+exercise.name} className={styles.exerciseVideo} muted loop playsInline preload={inView?"metadata":"none"} onError={()=>setFailed(true)} controls={!play||reduced}/>;
 }

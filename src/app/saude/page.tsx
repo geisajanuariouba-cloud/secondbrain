@@ -10,7 +10,7 @@ import ConsultationSection from "@/app/consultas/consultation-section";
 import { SectorSection } from "@/components/layout/sector-section";
 
 export default function SaudePage() {
-  return <div className="sb-sector-stack health-sector space-y-10">
+  return <div className="sb-sector-stack health-sector health-r6-shell space-y-10">
     <HealthNavigation />
     <section id="visao-saude" aria-label="Visão geral de saúde"><HealthDashboard /></section>
     <SectorSection id="academia" label="Academia"><AcademiaContent /></SectorSection>
@@ -19,6 +19,6 @@ export default function SaudePage() {
     <SectorSection id="agua" label="Água"><AguaContent /></SectorSection>
     <SectorSection id="agenda-saude" label="Agenda de saúde"><HealthAgenda /></SectorSection>
     <SectorSection id="consultas-saude" label="Consultas de saúde e treino"><ConsultationSection personas={["Nutricionista", "Personal"]} title="Consultas de saúde e treino" variant="health" /></SectorSection>
-    <details className="rounded-2xl bg-surface-2 p-4"><summary className="cursor-pointer font-semibold text-text-secondary">Medidas e registros anteriores</summary><div className="mt-5"><CorpoTab /></div></details>
+    <details id="health-legacy" className="rounded-2xl bg-surface-2 p-4"><summary className="cursor-pointer font-semibold text-text-secondary">Medidas e registros anteriores</summary><div className="mt-5"><CorpoTab /></div></details>
   </div>;
 }
