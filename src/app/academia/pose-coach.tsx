@@ -13,7 +13,7 @@ type Stage="setup"|"loading"|"active"|"paused"|"rest"|"done"|"error";
 async function loadModel(){
  for(const url of ["/pose-coach/pose_landmarker_lite.task",MODEL_URL]){
   try{
-   const response=await fetch(url,{credentials:"omit",signal:AbortSignal.timeout(25000)});
+   const response=await fetch(url,{credentials:url.startsWith("/")?"same-origin":"omit",signal:AbortSignal.timeout(25000)});
    if(!response.ok)continue;
    const bytes=new Uint8Array(await response.arrayBuffer());
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))).map(b=>b.toString(16).padStart(2,"0")).join("");
