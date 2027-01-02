@@ -1,5 +1,5 @@
 import {iso,norm} from "./model.mjs?v=15";
-import {adaptivePlan,validateAdaptiveConfig} from "./wake-adaptive.mjs?v=2";
+import {adaptivePlan,validateAdaptiveConfig} from "./wake-adaptive.mjs?v=3";
 
 // Only the authenticated server response supplies the owner's private template.
 export function validateWakeTemplate(value){
@@ -78,7 +78,7 @@ function matchPlanned(items,otherItems,plans,date){
   const sameTime=candidates.find(x=>knownSlot(x)&&x.start===p.start);
   const samePhase=candidates.filter(x=>knownSlot(x)&&p.start!==null&&Math.abs(x.start-p.start)<=60).sort((a,b)=>Math.abs(a.start-p.start)-Math.abs(b.start-p.start))[0];
   const unscheduled=candidates.find(x=>!knownSlot(x)),unique=plans.filter(x=>normalizedTitle(x.spec.title)===title).length===1;
-  const item=sameTime??samePhase??unscheduled??(unique?candidates[0]:null);
+  const item=p.priority==="now"?candidates.find(x=>knownSlot(x)&&x.start===p.start&&x.priority==="now"):(sameTime??samePhase??unscheduled??(unique?candidates[0]:null));
   if(item){matches.add(p.spec.key);used.add(item);}
  }
  return matches;
@@ -87,9 +87,9 @@ function applyAdaptive(state,template,now,date,from,wakeTime,lunchChoice,origina
  const result=adaptivePlan(template,from,lunchChoice);
  const matches=matchPlanned(items,otherItems,result.plans,date);
  const plans=result.plans.filter(p=>!matches.has(p.spec.key));
- const newItems=plans.map(({spec,start,fixed,detail})=>({
+ const newItems=plans.map(({spec,start,fixed,detail,priority})=>({
   id:scheduledId(date,spec.key),title:spec.title,area:areaFor(state,spec.area),start,duration:spec.duration,
-  fixed:fixed&&start!==null,done:false,priority:"medium",type:"task",origin:"wake-routine-v1",
+  fixed:fixed&&start!==null,done:false,priority:priority??"medium",type:"task",origin:"wake-routine-v1",
   detail:detail|| (start===null?"Esta etapa não coube no período restante. Ficou sem horário.":"")
  }));
  const scheduled=placed(plans),unscheduled=plans.length-scheduled,appliedAt=now.toISOString(),existing=matches.size,plannedCount=result.plans.length;

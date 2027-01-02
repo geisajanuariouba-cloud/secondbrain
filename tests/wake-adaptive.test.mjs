@@ -72,3 +72,61 @@ test("after-lunch schedule preserves morning and hydration, with no next-day mea
  assert.equal(key(late,"dinner"),undefined);
  assert.equal(key(late,"supper"),undefined);
 });
+
+const opening={version:1,first:spec("opening-priority",20),beforeMeal:spec("opening-personal",5),early:spec("opening-practice",10)};
+const openingTemplate=(value=opening)=>wakeTemplateFor(owner,JSON.stringify({ownerId:owner,template:original}),JSON.stringify(addon),JSON.stringify({morningFirstTitle:"Edited first generic"}),JSON.stringify(a),JSON.stringify(value));
+test("private opening priority starts on wake minute, then hydration, prayer, optional activity and practice before food",()=>{
+ const t=openingTemplate(),p=adaptivePlan(t,360,"normal");
+ assert.equal(validateWakeTemplate(t),true);
+ assert.equal(key(p,"opening-priority").start,360);
+ assert.equal(key(p,"opening-priority").priority,"now");
+ assert.equal(key(p,"water-1").start,380);
+ assert.equal(key(p,"m0").start,382);
+ assert.equal(key(p,"opening-personal").start,392);
+ assert.equal(key(p,"opening-practice").start,397);
+ assert.equal(key(p,"m3").start,407);
+ assert.equal(key(p,"breakfast").start,420);
+ assert.equal(p.lunchAt,720);
+ assert.equal(p.waterScheduled,p.waterTotal);
+ assert.equal(p.plans.filter(x=>x.phase==="evening").at(-1).start+t.evening.at(-1).duration,1440);
+});
+test("opening respects late wake, bounded reminders, meal anchors, and cutoff for all minutes",()=>{
+ const t=openingTemplate();
+ for(let from=0;from<1440;from++){
+  const p=adaptivePlan(t,from,"early"),first=key(p,"opening-priority"),opt=key(p,"opening-personal"),water=key(p,"water-1");
+  assert.equal(first.start,from+20<=1440?from:null);
+  if(water.start!==null)assert.equal(water.start,from+20);
+  const mealStarts=p.plans.filter(x=>x.phase==="meal"&&x.start!==null).map(x=>x.start);
+  if(opt.start!==null&&mealStarts.length)assert.ok(opt.start+opt.spec.duration<=Math.min(...mealStarts));
+  assert.ok(p.plans.every(x=>x.start===null||x.start>=from&&x.start+x.spec.duration<=1440));
+  assert.equal(p.waterTotal,a.water.portions.reduce((x,y)=>x+y,0));
+ }
+});
+test("opening adds exact first priority despite manual conflicting task; cancel and retry stay idempotent",()=>{
+ const t=openingTemplate(),date="2031-01-01",manual={id:"manual",title:opening.first.title,area:"General",start:400,duration:20,fixed:false,done:false,priority:"medium"};
+ const initial={...base(),days:{[date]:{items:[manual],questions:[]}}};
+ const r=applyWakeRoutine(initial,t,now,"06:00","normal"),generated=r.state.days[date].items.find(x=>x.id.endsWith(":opening-priority"));
+ assert.equal(generated.start,360);assert.equal(generated.priority,"now");assert.deepEqual(r.state.days[date].items[0],manual);
+ assert.equal(validWakeRoutine(r.state.days[date].wakeRoutine),true);
+ assert.equal(applyWakeRoutine(r.state,t,now,"08:00","late").alreadyApplied,true);
+ generated.done=true;const c=cancelWakeRoutine(r.state,date);assert.deepEqual(c.state.days[date].items,[manual,generated]);
+ assert.equal(applyWakeRoutine(c.state,t,now,"06:00","normal").existing,1);
+});
+test("opening malformed or colliding keys ignored, owner check unchanged",()=>{
+ for(const v of [{...opening,first:spec("m0")},{...opening,early:spec("water-1")},{...opening,early:{...opening.early,duration:-2}}]){
+  const t=openingTemplate(v);assert.equal(t.version,3);assert.equal(t.adaptive.opening,undefined);
+ }
+ assert.equal(wakeTemplateFor("other",JSON.stringify({ownerId:owner,template:original}),JSON.stringify(addon),undefined,JSON.stringify(a),JSON.stringify(opening)),null);
+});
+
+test("private optional night task precedes existing bedtime routine without delaying midnight",()=>{
+ const night=spec("night-review",15),t=openingTemplate({...opening,night});
+ assert.equal(t.adaptive.opening.night.key,night.key);
+ for(const from of [0,360,720,1300,1439]){
+  const p=adaptivePlan(t,from),nightEntry=key(p,night.key),evening=p.plans.filter(x=>x.phase==="evening"&&x.start!==null);
+  assert.ok(nightEntry);
+  if(nightEntry.start!==null)assert.equal(nightEntry.start+night.duration,key(p,t.evening[0].key).start);
+  if(evening.length)assert.equal(evening.at(-1).start+evening.at(-1).spec.duration,1440);
+ }
+ assert.equal(openingTemplate({...opening,night:spec("m0",15)}).adaptive.opening,undefined);
+});
