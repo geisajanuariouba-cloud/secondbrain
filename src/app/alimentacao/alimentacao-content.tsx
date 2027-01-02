@@ -1,4 +1,5 @@
 "use client";
+import {useHealthData} from "@/lib/health-example";
 import "./nutrition-studio.css";
 import "./nutrition-optimio.css";
 import { playHealthFeedback } from "@/lib/health-feedback";
@@ -47,13 +48,14 @@ function MealArt({id,feature=false}:{id:string;feature?:boolean}) {
   return <img src={`/health/food-${imageId}.svg`} alt="" aria-hidden="true" loading="lazy" decoding="async" width={400} height={348}/>;
 }
 function MealHistory({today,revision,period,setPeriod}:{today:string;revision:number;period:HealthPeriod;setPeriod:(p:HealthPeriod)=>void}) {
+ const {storage:localStorage}=useHealthData();
   const [end,setEnd]=useState(today);
   const [chosen,setChosen]=useState(today);
   const reduced=useHealthReducedMotion();
   useEffect(()=>{ if(!end)setEnd(today); if(!chosen)setChosen(today) },[today,end,chosen]);
   const daily=useMemo(()=>{
-    const dates=storedHealthDates(["alimentacao-log-"]);
-    return healthDates(period,end||today,dates[0]).map(d=>readMealDay(d,undefined,PLANS));
+    const dates=storedHealthDates(["alimentacao-log-"],localStorage);
+    return healthDates(period,end||today,dates[0]).map(d=>readMealDay(d,localStorage,PLANS));
   },[period,end,today,revision]);
   const days=daily.filter(d=>d.recorded), meals=days.reduce((a,b)=>a+b.completedMeals,0);
   const chart=useMemo(()=>{
@@ -62,7 +64,7 @@ function MealHistory({today,revision,period,setPeriod}:{today:string;revision:nu
     for(const day of daily){const key=day.date.slice(0,daily.length>732?4:7), g=groups.get(key)??{count:0,known:0,date:day.date};g.count+=day.completedMeals;if(day.recorded){g.known++;g.date=day.date;}groups.set(key,g)}
     return [...groups].map(([key,g])=>({key,date:g.date,value:g.count,recorded:g.known>0,label:key.length===4?key:new Date(key+"-01T12:00:00").toLocaleDateString("pt-BR",{month:"short"})}));
   },[daily]);
-  const max=Math.max(1,...chart.map(c=>c.value)), detail=readMealDay(chosen||today,undefined,PLANS);
+  const max=Math.max(1,...chart.map(c=>c.value)), detail=readMealDay(chosen||today,localStorage,PLANS);
   return <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr]">
     <section className="ns-history-panel">
       <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="flex items-center gap-2 font-bold"><History size={18} style={{color:"var(--c-green)"}}/> Refeições registradas</h3><div className="flex rounded-xl bg-surface-2 p-1 text-xs">{periodOptions.map(p=><button key={p.id} aria-pressed={period===p.id} onClick={()=>setPeriod(p.id)} className={`rounded-lg px-2 py-2 sm:px-3 ${period===p.id?"bg-surface font-bold shadow-sm":"text-text-muted"}`}>{p.label}</button>)}</div></div>
@@ -114,6 +116,7 @@ type DifferentForm = {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AlimentacaoPage() {
+ const {storage:localStorage,example}=useHealthData();
   const today = getTodayDate();
 
   const [tab, setTab] = useState<Tab>("hoje");
@@ -186,7 +189,7 @@ export default function AlimentacaoPage() {
     const key=`alimentacao-log-${today}`,raw=JSON.stringify(mealLogs);
     if(localStorage.getItem(key)!==raw&&(Object.keys(mealLogs).length>0||localStorage.getItem(key)!==null)){
       localStorage.setItem(key,raw);
-      window.dispatchEvent(new CustomEvent("health-data-change",{detail:{area:"nutrition",date:today}}));
+      if(!example)window.dispatchEvent(new CustomEvent("health-data-change",{detail:{area:"nutrition",date:today}}));
       setHistoryRevision(r=>r+1);
     }
   }, [mealLogs, today,loadedDay]);
@@ -424,7 +427,7 @@ export default function AlimentacaoPage() {
   const featuredMeal=meals.find(m=>m.id===expanded)??meals.find(m=>m.id==="almoco")??meals[0];
   const mealsOnly=meals.filter(m=>m.id!=="suplementacao");
   const loggedPlanned=mealsOnly.filter(m=>mealLogs[m.id]?.done).length;
-  const weekly=loadedDay===today?healthDates("week",today).map(date=>date===today&&Object.keys(mealLogs).length?todayStats:readMealDay(date,undefined,PLANS)):[];
+  const weekly=loadedDay===today?healthDates("week",today).map(date=>date===today&&Object.keys(mealLogs).length?todayStats:readMealDay(date,localStorage,PLANS)):[];
   const weeklyCount=weekly.reduce((sum,d)=>sum+d.completedMeals,0);
   const weekMax=Math.max(6,...weekly.map(d=>d.completedMeals));
   const chooseMeal=(id:string)=>{playHealthFeedback(expanded===id?"close":"select");setExpanded(expanded===id?null:id);setDifferentMode(null)};

@@ -714,3 +714,9 @@
  .health-r6-dashboard .r6-metric-main p{overflow-wrap:anywhere}
  .health-r6-dashboard .r6-metric>.r3-mini-curve{flex-shrink:0}
 }
+.health-r6-shell>.health-example-toolbar{margin:0!important;padding:2px 0 3px}
+.health-r6-shell[data-demo=true]>.health-example-toolbar{padding:9px 12px;background:var(--r6-blue-pale);border-radius:13px}
+.health-r6-shell>.health-example-toolbar+.sb-sector-section{margin-top:8px!important}
+.health-r6-shell>.health-example-toolbar{position:sticky;top:126px;z-index:19;background:var(--r6-panel);padding:3px 0 5px;border-radius:10px;min-height:32px}
+.health-r6-shell[data-demo=true]>.health-example-toolbar{box-shadow:0 5px 16px var(--r6-shadow);padding:6px 9px}
+@media(max-width:700px){.health-r6-shell>.health-example-toolbar{top:121px}}

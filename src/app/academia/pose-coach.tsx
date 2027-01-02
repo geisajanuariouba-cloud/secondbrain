@@ -1,4 +1,5 @@
 "use client";
+import {useHealthData} from "@/lib/health-example";
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -54,6 +55,7 @@ function validTargets(candidate:CoachTargets|undefined,profile:ExerciseProfile):
  return {sets:profile.sets,reps:profile.reps,rest:45};
 }
 export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initialPlan,initialCategory,onManualExercise}:PoseCoachProps){
+ const {example,storage}=useHealthData();
  const [unsupported,setUnsupported]=useState<string|null>(()=>initialExercise&&!COACH_PROFILES.some(p=>p.name===initialExercise)?initialExercise:null);
  const [profile,setProfile]=useState<ExerciseProfile>(()=>COACH_PROFILES.find(p=>p.name===initialExercise)??COACH_PROFILES.find(p=>p.name===initialPlan?.[0]?.name)??COACH_PROFILES[0]);
  const [targets,setTargets]=useState(()=>validTargets(initialTargets??initialPlan?.find(e=>e.name===initialExercise),profile));
@@ -92,7 +94,7 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
  const liveProfile=useRef(profile),goal=useRef(targets),lastMessage=useRef(""),hintSince=useRef(0),lastSpoken=useRef(0),lastFrame=useRef(0),lastVideo=useRef(-1);
  const persist=useRef(onSave);persist.current=onSave;
  function state(s:Stage){stageRef.current=s;setStage(s);}
- function say(text:string,priority=true){if(!priority&&(speakingRef.current||listeningRef.current))return;setSpoken(text);if(!listeningRef.current){const run=++speechRun.current;speakingRef.current=false;setSpeaking(false);speak(text,voiceRef.current,v=>{if(speechRun.current===run){speakingRef.current=v;setSpeaking(v);}});}}
+ function say(text:string,priority=true){if(example){setSpoken(text);return;}if(!priority&&(speakingRef.current||listeningRef.current))return;setSpoken(text);if(!listeningRef.current){const run=++speechRun.current;speakingRef.current=false;setSpeaking(false);speak(text,voiceRef.current,v=>{if(speechRun.current===run){speakingRef.current=v;setSpeaking(v);}});}}
  function stopListening(){micGeneration.current++;const current=mic.current;mic.current=null;listeningRef.current=false;setMicPending(false);setListening(false);try{current?.abort();}catch{}}
  function feedback(kind:Parameters<typeof playHealthFeedback>[0]){if(!speakingRef.current&&!listeningRef.current)playHealthFeedback(kind);}
  function userFeedback(kind:Parameters<typeof playHealthFeedback>[0]){feedback(kind);}
@@ -113,7 +115,7 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
   const checkVoices=()=>{if("speechSynthesis" in window)setVoiceAvailable(window.speechSynthesis.getVoices().some(v=>v.localService&&v.lang.toLowerCase().startsWith("pt")));};
   checkVoices();window.speechSynthesis?.addEventListener("voiceschanged",checkVoices);
   let mounted=true;
-  (async()=>{try{const ctor=localRecognitionConstructor();const available=ctor?.available;if(!ctor||typeof available!=="function"||!("processLocally" in new ctor())){if(mounted)setMicStatus("unavailable");return;}const result=await ctor.available!({langs:["pt-BR"],processLocally:true});if(mounted)setMicStatus(result==="available"?"ready":"unavailable");}catch{if(mounted)setMicStatus("unavailable");}})();
+  (async()=>{if(example){setMicStatus("unavailable");return;}try{const ctor=localRecognitionConstructor();const available=ctor?.available;if(!ctor||typeof available!=="function"||!("processLocally" in new ctor())){if(mounted)setMicStatus("unavailable");return;}const result=await ctor.available!({langs:["pt-BR"],processLocally:true});if(mounted)setMicStatus(result==="available"?"ready":"unavailable");}catch{if(mounted)setMicStatus("unavailable");}})();
   return()=>{mounted=false;window.clearTimeout(f);document.body.style.overflow=overflow;document.removeEventListener("keydown",key);window.speechSynthesis?.removeEventListener("voiceschanged",checkVoices);try{previous?.focus({preventScroll:true});}catch{}};
  },[]);
  useEffect(()=>{if(stage!=="active"&&stage!=="rest")return;let last=performance.now();const t=window.setInterval(()=>{const now=performance.now(),seconds=Math.floor((now-last)/1000);if(seconds>0){last+=seconds*1000;setElapsed(v=>v+seconds);}},250);return()=>window.clearInterval(t);},[stage]);
@@ -207,6 +209,10 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
  }
  async function start(){
   if(unsupported)return;
+  if(example){
+   const preview:CoachSession={id:"example-preview-"+Date.now(),date:todayLocalISO(),exercise:profile.name,category:initialCategory??profile.category,targets:{sets:targets.sets,reps:targets.reps},sets:Array.from({length:targets.sets},(_,i)=>({number:i+1,reps:targets.reps,completed:true})),finished:true};
+   setSaved(preview);setCompletedExercises(previous=>upsertLocal(previous,preview));setElapsed(245);setSeries(targets.sets);setRepCount(targets.reps);setSpoken("Sessão fictícia concluída. Nenhuma câmera ou microfone foi ativado.");setHint("Demonstração do registro automático, sem detectar movimentos reais.");state("done");feedback("success");return;
+  }
   if(!navigator.mediaDevices?.getUserMedia){stopListening();setSpeaking(false);setError("Este navegador não disponibiliza câmera segura.");state("error");return;}
   stopListening();setSpeaking(false);release(); const current=++generation.current;setError("");setSaveError(false);state("loading");setHint("Ativando câmera e carregando a análise local.");
   liveProfile.current=profile;goal.current=targets;
@@ -245,7 +251,7 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
   say("Vamos continuar, sem pressa.");
  }
  function close(){stopListening();if(session.current&&!session.current.finished){if(!finish())return;}else if(saveError&&session.current?.sets.length){if(!record(session.current))return;}else release();release();feedback("close");onClose();}
- function changeExercise(kind:string){const p=COACH_PROFILES.find(x=>x.kind===kind);if(!p)return;feedback("select");stopListening();setSpeaking(false);release();session.current=null;setUnsupported(null);setProfile(p);setTargets(validTargets((initialPlan??readPlans().find(x=>x.id===p.category)?.exercises)?.find(e=>e.name===p.name),p));setSaved(null);setError("");setSaveError(false);setElapsed(0);setRepCount(0);setSeries(1);setLeft(0);setTracked(false);setLastQuestion("");state("setup");setHint("Posicione a câmera de acordo com o exercício.");setSpoken(`Próximo exercício: ${p.name}. Quando estiver pronta, ative a câmera.`);}
+ function changeExercise(kind:string){const p=COACH_PROFILES.find(x=>x.kind===kind);if(!p)return;feedback("select");stopListening();setSpeaking(false);release();session.current=null;setUnsupported(null);setProfile(p);setTargets(validTargets((initialPlan??readPlans(storage).find(x=>x.id===p.category)?.exercises)?.find(e=>e.name===p.name),p));setSaved(null);setError("");setSaveError(false);setElapsed(0);setRepCount(0);setSeries(1);setLeft(0);setTracked(false);setLastQuestion("");state("setup");setHint("Posicione a câmera de acordo com o exercício.");setSpoken(`Próximo exercício: ${p.name}. Quando estiver pronta, ative a câmera.`);}
  function answerIntent(intent:CoachIntent){
   if(intent!=="pause"&&intent!=="resume"&&intent!=="next")feedback("tap");
   if(unsupported){setLastQuestion("Como posso registrar este exercício?");say(`${unsupported} ainda não possui contagem pela câmera. Use o registro manual ou escolha um exercício compatível.`);return;}
@@ -260,9 +266,10 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
   }
  }
  dialogueRef.current=answerIntent;screenActions.current={pause,close};
- function selectSetupProfile(kind:string){const p=COACH_PROFILES.find(x=>x.kind===kind);if(!p)return;feedback("select");setUnsupported(null);setProfile(p);setTargets(validTargets((initialPlan??readPlans().find(x=>x.id===p.category)?.exercises)?.find(e=>e.name===p.name),p));setSpoken(`Exercício selecionado: ${p.name}. ${p.camera}`);}
+ function selectSetupProfile(kind:string){const p=COACH_PROFILES.find(x=>x.kind===kind);if(!p)return;feedback("select");setUnsupported(null);setProfile(p);setTargets(validTargets((initialPlan??readPlans(storage).find(x=>x.id===p.category)?.exercises)?.find(e=>e.name===p.name),p));setSpoken(`Exercício selecionado: ${p.name}. ${p.camera}`);}
  function manualExercise(name:string){if(saveError)return;release();onClose();onManualExercise?.(name);}
  async function listen(){
+  if(example){setMicMessage("Microfone desativado no modo exemplo.");return;}
   if(listeningRef.current){stopListening();return;}
   if(micStatus!=="ready")return;
   const attempt=++micGeneration.current;
@@ -278,7 +285,7 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
    recognition.onresult=event=>{if(mic.current!==recognition)return;mic.current=null;listeningRef.current=false;setMicPending(false);setListening(false);setMicMessage("");const input=event.results[0]?.[0]?.transcript??"";dialogueRef.current(parseCoachIntent(input));};
    recognition.onerror=()=>{if(mic.current!==recognition)return;mic.current=null;listeningRef.current=false;setMicPending(false);setListening(false);setMicMessage("Não consegui ouvir. Você pode usar os atalhos abaixo.");};
    recognition.onend=()=>{if(mic.current===recognition){mic.current=null;listeningRef.current=false;setMicPending(false);setListening(false);setMicMessage("");}};
-   recognition.start();
+   if(!example)recognition.start();
   }catch{if(attempt!==micGeneration.current)return;stopListening();setMicStatus("unavailable");setMicMessage("O reconhecimento local não está disponível neste aparelho. Use os controles.");}
  }
  const running=["loading","active","rest","paused"].includes(stage);
@@ -288,8 +295,8 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
  const recordedReps=recorded.reduce((n,s)=>n+s.reps,0);
  const liveReps=stage==="active"||stage==="paused"&&pausedFrom.current==="active"?repCount:0;
  const totalCurrentReps=recordedReps+liveReps;
- const stateLabel=stage==="active"?"ACOMPANHANDO":stage==="rest"?"DESCANSO":stage==="paused"?"PAUSADO":stage==="done"?"SESSÃO ENCERRADA":stage==="loading"?"PREPARANDO":"PREPARAÇÃO";
- const fallbackPlans=readPlans();
+ const stateLabel=example?"MODO EXEMPLO":stage==="active"?"ACOMPANHANDO":stage==="rest"?"DESCANSO":stage==="paused"?"PAUSADO":stage==="done"?"SESSÃO ENCERRADA":stage==="loading"?"PREPARANDO":"PREPARAÇÃO";
+ const fallbackPlans=readPlans(storage);
  const currentPlan=initialPlan??(fallbackPlans.find(p=>p.id===profile.category&&p.exercises.some(e=>e.name===profile.name))??fallbackPlans.find(p=>p.exercises.some(e=>e.name===profile.name)))?.exercises??[];
  const displayName=unsupported??profile.name;
  const planIndex=currentPlan.findIndex(e=>e.name===displayName);
@@ -359,7 +366,7 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
   </div>
   <footer className={styles.focusFooter}>
    <div className={styles.privacy}><ShieldCheck size={17}/><span>Vídeo analisado no próprio aparelho; não gravamos nem enviamos imagens. A análise é aproximada. Em caso de dor, tontura ou desconforto, pare.</span></div>
-   {configured?<div className={styles.actions}><button type="button" className={styles.secondary} onClick={close}>Voltar à academia</button>{unsupported?<button type="button" className={styles.primary} onClick={()=>manualExercise(unsupported)}><ArrowLeft size={18}/> Registrar manualmente</button>:<button type="button" className={styles.primary} onClick={()=>{userFeedback("tap");void start();}}><Camera size={18}/> Ativar câmera e iniciar</button>}</div>:stage==="done"?<button type="button" className={styles.primary} onClick={close}><CheckCircle2 size={18}/> Fechar treino</button>:stage==="loading"?<button type="button" className={styles.secondary} onClick={close}>Cancelar</button>:<div className={styles.actions}><button type="button" className={styles.secondary} onClick={stage==="paused"?resume:pause}>{stage==="paused"?<Play size={19}/>:<Pause size={19}/>} {stage==="paused"?"Retomar":"Pausar"}</button><button type="button" className={styles.primary} onClick={finish}>Encerrar e salvar <CheckCircle2 size={19}/></button></div>}
+   {configured?<div className={styles.actions}><button type="button" className={styles.secondary} onClick={close}>Voltar à academia</button>{unsupported?<button type="button" className={styles.primary} onClick={()=>manualExercise(unsupported)}><ArrowLeft size={18}/> Registrar manualmente</button>:<button type="button" className={styles.primary} onClick={()=>{userFeedback("tap");void start();}}><Camera size={18}/> {example?"Ver sessão de exemplo":"Ativar câmera e iniciar"}</button>}</div>:stage==="done"?<button type="button" className={styles.primary} onClick={close}><CheckCircle2 size={18}/> Fechar treino</button>:stage==="loading"?<button type="button" className={styles.secondary} onClick={close}>Cancelar</button>:<div className={styles.actions}><button type="button" className={styles.secondary} onClick={stage==="paused"?resume:pause}>{stage==="paused"?<Play size={19}/>:<Pause size={19}/>} {stage==="paused"?"Retomar":"Pausar"}</button><button type="button" className={styles.primary} onClick={finish}>Encerrar e salvar <CheckCircle2 size={19}/></button></div>}
   </footer>
  </section></div>,document.body);
 }

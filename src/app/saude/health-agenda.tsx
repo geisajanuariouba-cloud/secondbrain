@@ -1,4 +1,5 @@
 "use client";
+import {useHealthData} from "@/lib/health-example";
 import {useEffect,useMemo,useState} from "react";
 import {motion,AnimatePresence} from "framer-motion";
 import {CalendarDays,Check,Clock,Plus,Stethoscope,Target,Trash2,X,ChevronLeft,ChevronRight,Pencil,MapPin,ArrowUpRight} from "lucide-react";
@@ -16,12 +17,13 @@ function monthDates(month:string){const base=new Date(month+"-01T12:00:00");cons
 function shiftMonth(month:string,delta:number){const d=new Date(month+"-01T12:00:00");d.setMonth(d.getMonth()+delta);return dateISO(d).slice(0,7)}
 const formatted=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short",day:"numeric",month:"short"});
 export default function HealthAgenda(){
+ const {storage:localStorage,example}=useHealthData();
  const reduced=useHealthReducedMotion();
  const [appointments,setAppointments]=useState<Appointment[]>([]),[goals,setGoals]=useState<Milestone[]>([]),[mode,setMode]=useState<"appointment"|"goal"|null>(null),[form,setForm]=useState(initialForm(todayLocalISO())),[steps,setSteps]=useState(""),[editing,setEditing]=useState<string|null>(null),[month,setMonth]=useState(todayLocalISO().slice(0,7)),[selected,setSelected]=useState(todayLocalISO),[filter,setFilter]=useState<"pending"|"done"|"all">("pending"),[openGoal,setOpenGoal]=useState<string|null>(null),[toast,setToast]=useState("");
  useEffect(()=>{setAppointments(parseArray<Appointment>(localStorage.getItem(APPT)));setGoals(parseArray<Milestone>(localStorage.getItem(GOAL)));const today=todayLocalISO();setMonth(today.slice(0,7));setSelected(today)},[]);
  function notify(value:string){if(!value.startsWith("Não foi possível"))playHealthFeedback("success");setToast(value);setTimeout(()=>setToast(""),2600)}
- function updateA(next:Appointment[]){try{localStorage.setItem(APPT,JSON.stringify(next));setAppointments(next);window.dispatchEvent(new CustomEvent("health-data-change"));return true}catch{notify("Não foi possível salvar. Tente novamente.");return false}}
- function updateG(next:Milestone[]){try{localStorage.setItem(GOAL,JSON.stringify(next));setGoals(next);window.dispatchEvent(new CustomEvent("health-data-change"));return true}catch{notify("Não foi possível salvar. Tente novamente.");return false}}
+ function updateA(next:Appointment[]){try{localStorage.setItem(APPT,JSON.stringify(next));setAppointments(next);if(!example)window.dispatchEvent(new CustomEvent("health-data-change"));return true}catch{notify("Não foi possível salvar. Tente novamente.");return false}}
+ function updateG(next:Milestone[]){try{localStorage.setItem(GOAL,JSON.stringify(next));setGoals(next);if(!example)window.dispatchEvent(new CustomEvent("health-data-change"));return true}catch{notify("Não foi possível salvar. Tente novamente.");return false}}
  function open(m:"appointment"|"goal",id?:string){setEditing(id??null);if(m==="appointment"){const a=appointments.find(x=>x.id===id);setForm(a?{title:a.title,date:a.date,time:a.time,location:a.location,note:a.note}:initialForm(selected))}else{const g=goals.find(x=>x.id===id);setForm({...initialForm(selected),title:g?.title??""});setSteps(g?.steps.map(s=>s.title).join("\n")??"")}setMode(m)}
  function add(){if(!form.title.trim())return;let ok=false;if(mode==="appointment"){if(!form.date)return;
    const prior=appointments.find(a=>a.id===editing);const next={...form,title:form.title.trim(),id:prior?.id??crypto.randomUUID(),done:prior?.done??false};

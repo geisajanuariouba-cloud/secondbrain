@@ -1,4 +1,5 @@
 "use client";
+import {useHealthData} from "@/lib/health-example";
 import "./hydration-studio.css";
 import "./hydration-optimio.css";
 import {playHealthFeedback} from "@/lib/health-feedback";
@@ -79,6 +80,7 @@ function VolumetricVessel({ratio,pouring}:{ratio:number;pouring:boolean}){
   </svg>
 }
 export default function AguaContent() {
+ const {storage,example}=useHealthData();
   const [date,setDate]=useState("");
   const [period,setPeriod]=useState<HealthPeriod>("week");
   const [revision,setRevision]=useState(0);
@@ -90,15 +92,15 @@ export default function AguaContent() {
   useEffect(()=>{
     setDate(todayLocalISO());
     const refresh=()=>setRevision(v=>v+1);
-    window.addEventListener("storage",refresh);window.addEventListener("health-data-change",refresh);window.addEventListener("focus",refresh);
-    return()=>{window.removeEventListener("storage",refresh);window.removeEventListener("health-data-change",refresh);window.removeEventListener("focus",refresh)};
+    window.addEventListener("storage",refresh);window.addEventListener("health-data-change",refresh);window.addEventListener("health-example-change",refresh);window.addEventListener("focus",refresh);
+    return()=>{window.removeEventListener("storage",refresh);window.removeEventListener("health-data-change",refresh);window.removeEventListener("health-example-change",refresh);window.removeEventListener("focus",refresh)};
   },[]);
   const today=todayLocalISO();
-  const day=useMemo(()=>date?readWaterDay(date):emptyDay(""),[date,revision]);
+  const day=useMemo(()=>date?readWaterDay(date,storage):emptyDay(""),[date,revision]);
   const history=useMemo(()=>{
     if(!date)return [];
-    const keys=storedHealthDates(["agua-","health-water-"]);
-    return healthDates(period,date,keys[0]).map(d=>readWaterDay(d));
+    const keys=storedHealthDates(["agua-","health-water-"],storage);
+    return healthDates(period,date,keys[0]).map(d=>readWaterDay(d,storage));
   },[date,period,revision]);
   const recorded=history.filter(d=>d.recorded);
   const mean=recorded.length?Math.round(recorded.reduce((acc,d)=>acc+d.totalMl,0)/recorded.length):null;
@@ -113,12 +115,12 @@ export default function AguaContent() {
   const max=Math.max(WATER_GOAL_ML,...chart.map(c=>c.amount));
   const pct=Math.round(day.totalMl/WATER_GOAL_ML*100);
   function commit(next:WaterDay){
-    if(!next.date||!writeWaterDay(next)){setError("Não foi possível salvar. Tente novamente.");return false}
+    if(!next.date||!writeWaterDay(next,storage,!example)){setError("Não foi possível salvar. Tente novamente.");return false}
     setRevision(i=>i+1);setError("");return true;
   }
   function add(ml:number){
     if(!date||!Number.isInteger(ml)||ml<=0||ml>5000){setError("Informe uma porção válida em ml.");return}
-    if(commit(addWaterPortion(readWaterDay(date),ml))){setCustom("");setEditing(null);playHealthFeedback("water");setPour({id:String(Date.now())+"-"+ml,ml,date})}
+    if(commit(addWaterPortion(readWaterDay(date,storage),ml))){setCustom("");setEditing(null);playHealthFeedback("water");setPour({id:String(Date.now())+"-"+ml,ml,date})}
   }
   const pouring=!!pour&&pour.date===date;
   const lastPortion=[...day.entries].reverse().find(e=>e.source==="portion");
@@ -176,7 +178,7 @@ export default function AguaContent() {
         <header><h3>Porções</h3><small>{date?shortDate(date):""}</small></header>
         <div className="h6-ledger-list"><AnimatePresence initial={false}>{[...day.entries].reverse().map(entry=><motion.div key={entry.id} layout={!reduced} initial={{opacity:0,y:6,scale:.95}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,x:8,scale:.95}} className="h6-entry">
           <span className="h6-entry-icon"><Droplets size={17}/></span><b>{entry.ml<0?"−":""}{fmt(Math.abs(entry.ml))}</b><small>{entry.time?new Date(entry.time).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):entry.source==="legacy"?"Anterior":"Ajuste"}</small>
-          {entry.source==="portion"&&(editing===entry.id?<><button className="!w-auto text-danger underline" onClick={()=>{const next=adjustWaterPortion(readWaterDay(date),entry.id);if(commit(next))playHealthFeedback("tap");setEditing(null)}}>Remover</button><button aria-label="Cancelar remoção" onClick={()=>{playHealthFeedback("close");setEditing(null)}}><X size={15}/></button></>:<button aria-label={"Remover porção de "+entry.ml+" ml"} onClick={()=>{playHealthFeedback("tap");setEditing(entry.id)}}><X size={15}/></button>)}
+          {entry.source==="portion"&&(editing===entry.id?<><button className="!w-auto text-danger underline" onClick={()=>{const next=adjustWaterPortion(readWaterDay(date,storage),entry.id);if(commit(next))playHealthFeedback("tap");setEditing(null)}}>Remover</button><button aria-label="Cancelar remoção" onClick={()=>{playHealthFeedback("close");setEditing(null)}}><X size={15}/></button></>:<button aria-label={"Remover porção de "+entry.ml+" ml"} onClick={()=>{playHealthFeedback("tap");setEditing(entry.id)}}><X size={15}/></button>)}
         </motion.div>)}</AnimatePresence>{day.entries.length===0&&<p className="py-3 text-xs text-text-muted">Nenhuma porção registrada.</p>}</div>
       </section>
     </div>

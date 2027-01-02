@@ -1,4 +1,5 @@
 "use client";
+import {useHealthData} from "@/lib/health-example";
 
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -44,19 +45,19 @@ function getTime() {
   return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-function loadHistory(personaId: Persona): Message[] {
+function loadHistory(personaId: Persona,storage:Pick<Storage,"getItem">): Message[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(`consultas-${personaId}`);
+    const raw = storage.getItem(`consultas-${personaId}`);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 }
 
-function saveHistory(personaId: Persona, messages: Message[]) {
+function saveHistory(personaId: Persona, messages: Message[],storage:Pick<Storage,"setItem">) {
   try {
-    localStorage.setItem(`consultas-${personaId}`, JSON.stringify(messages));
+    storage.setItem(`consultas-${personaId}`, JSON.stringify(messages));
   } catch {
     // ignore quota errors
   }
@@ -71,6 +72,7 @@ const EMPTY_SESSIONS: Record<Persona, Message[]> = {
 };
 
 export default function ConsultationSection({ personas, title, variant }: { personas: Persona[]; title: string; variant?: "health" }) {
+ const {storage,example}=useHealthData();
   const health = variant === "health";
   const visiblePersonas = PERSONAS.filter(p => personas.includes(p.id));
   const recentSessions = CONSULTATION_SESSIONS.filter(s => personas.includes(s.persona));
@@ -83,14 +85,14 @@ export default function ConsultationSection({ personas, title, variant }: { pers
 
   const persona = PERSONAS.find((p) => p.id === activePersona);
   const messages = activePersona ? sessions[activePersona] : [];
-  useEffect(()=>{if(health)setSessions(prev=>({...prev,...Object.fromEntries(personas.map(id=>[id,loadHistory(id)]))}))},[health]);
+  useEffect(()=>{if(health)setSessions(prev=>({...prev,...Object.fromEntries(personas.map(id=>[id,loadHistory(id,storage)]))}))},[health]);
 
   // Load history from localStorage when selecting a persona
   const handleSelectPersona = (id: Persona) => {
     if (!personas.includes(id)) return;
     setSessions((prev) => ({
       ...prev,
-      [id]: loadHistory(id),
+      [id]: loadHistory(id,storage),
     }));
     setActivePersona(id);
   };
@@ -113,8 +115,11 @@ export default function ConsultationSection({ personas, title, variant }: { pers
     const userMsg: Message = { role: "user", content: msg, time: getTime() };
     const updatedWithUser = [...sessions[activePersona], userMsg];
     setSessions((prev) => ({ ...prev, [activePersona]: updatedWithUser }));
+    if(example&&health){
+      const demoReply:Message={role:"ai",content:"Resposta ilustrativa do modo exemplo. Nenhuma pergunta foi enviada a um serviço de IA, e esta conversa será descartada ao sair.",time:getTime()};
+      const next=[...updatedWithUser,demoReply];setSessions(prev=>({...prev,[activePersona]:next}));saveHistory(activePersona,next,storage);return;
+    }
     setLoading(true);
-
     try {
       // Convert to API format (role: "user" | "assistant")
       const apiMessages = updatedWithUser.map((m) => ({
@@ -136,12 +141,12 @@ export default function ConsultationSection({ personas, title, variant }: { pers
       const aiMsg: Message = { role: "ai", content: aiText, time: getTime() };
       const updatedWithAi = [...updatedWithUser, aiMsg];
       setSessions((prev) => ({ ...prev, [activePersona]: updatedWithAi }));
-      saveHistory(activePersona, updatedWithAi);
+      saveHistory(activePersona, updatedWithAi,storage);
     } catch {
       const errMsg: Message = { role: "ai", content: "Erro de conexão. Tente novamente.", time: getTime() };
       const updatedWithErr = [...updatedWithUser, errMsg];
       setSessions((prev) => ({ ...prev, [activePersona]: updatedWithErr }));
-      saveHistory(activePersona, updatedWithErr);
+      saveHistory(activePersona, updatedWithErr,storage);
     } finally {
       setLoading(false);
     }
