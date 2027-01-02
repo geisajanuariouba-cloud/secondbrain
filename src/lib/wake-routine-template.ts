@@ -1,4 +1,4 @@
-import { validateAdaptiveConfig } from "../../public/rotina-ui/wake-adaptive.mjs";
+import { validateAdaptiveConfig, validateOpeningConfig } from "../../public/rotina-ui/wake-adaptive.mjs";
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 type RoutineSpec={key:string;title:string;area:string;duration:number};
 const valid=(s:unknown):s is RoutineSpec=>record(s)&&
@@ -16,7 +16,7 @@ function insert(items:RoutineSpec[],addon:unknown):RoutineSpec[]|null{
 }
 // Owner's original private template is kept intact. The versioned private
 // addon adds slots without copying either configuration into public assets.
-export function wakeTemplateFor(userId: string, raw: string | undefined, addonRaw: string | undefined, titleOverridesRaw?: string, adaptiveRaw?:string) {
+export function wakeTemplateFor(userId: string, raw: string | undefined, addonRaw: string | undefined, titleOverridesRaw?: string, adaptiveRaw?:string, openingRaw?:string) {
   try {
     const config: unknown = JSON.parse(raw ?? "null");
     const addon:unknown=JSON.parse(addonRaw??"null");
@@ -47,7 +47,9 @@ export function wakeTemplateFor(userId: string, raw: string | undefined, addonRa
         const a=JSON.parse(adaptiveRaw);
         if(validateAdaptiveConfig(a,morningV2,all.map(x=>x.key))){
           const t=a.timing,w=a.water;
-          const adaptive={version:3,coffeeIndex:a.coffeeIndex,brushIndex:a.brushIndex,coffeeTitle:a.coffeeTitle,coffeeDuration:a.coffeeDuration,
+          let opening:unknown=null;try{opening=JSON.parse(openingRaw??"null");}catch{/* ignore invalid optional opening */}
+          const optional=record(opening)&&validateOpeningConfig(opening,[...all.map(x=>x.key),a.breakfast.key,a.morningSnack.key,a.afternoonSnack.key,a.dinner.key,a.eveningSnack.key,...w.portions.map((_:unknown,i:number)=>"water-"+(i+1))])&&valid(opening.first)&&valid(opening.beforeMeal)&&valid(opening.early)&&(opening.night===undefined||valid(opening.night))?{opening:{version:1,first:clean(opening.first),beforeMeal:clean(opening.beforeMeal),early:clean(opening.early),...(valid(opening.night)?{night:clean(opening.night)}:{})}}:{};
+          const adaptive={...optional,version:3,coffeeIndex:a.coffeeIndex,brushIndex:a.brushIndex,coffeeTitle:a.coffeeTitle,coffeeDuration:a.coffeeDuration,
             breakfast:clean(a.breakfast),morningSnack:clean(a.morningSnack),afternoonSnack:clean(a.afternoonSnack),dinner:clean(a.dinner),eveningSnack:clean(a.eveningSnack),
             timing:{breakfastDelay:t.breakfastDelay,breakfastLatest:t.breakfastLatest,fruitLatest:t.fruitLatest,mealInterval:t.mealInterval,afterLunchInterval:t.afterLunchInterval??240,snackMinGap:t.snackMinGap,latestMealEnd:t.latestMealEnd,
               lunch:{early:t.lunch.early,normal:t.lunch.normal,late:t.lunch.late},lateWakeDelay:{early:t.lateWakeDelay.early,normal:t.lateWakeDelay.normal,late:t.lateWakeDelay.late}},
