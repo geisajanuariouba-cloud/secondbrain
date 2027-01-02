@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {motion} from "framer-motion";
-import {Activity,CalendarDays,Dumbbell,Layers3,Repeat2,Scale,ArrowLeftRight,Info} from "lucide-react";
+import {Activity,Dumbbell,Layers3,Repeat2,Scale,ArrowLeftRight,Info} from "lucide-react";
 import {useHealthData} from "@/lib/health-example";
 import {playHealthFeedback} from "@/lib/health-feedback";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
@@ -27,15 +27,24 @@ function totalPairs(a:TrainingData,b:TrainingData){
  const aSeriesDays=a.days.filter(d=>d.sets>0).length,bSeriesDays=b.days.filter(d=>d.sets>0).length;
  return {workouts:recordedDifference(a.total.workouts,b.total.workouts,aDays,bDays,a.total.workouts>=2&&b.total.workouts>=2),sets:recordedDifference(a.total.sets||null,b.total.sets||null,aSeriesDays,bSeriesDays),reps:recordedDifference(a.total.sets?a.total.reps:null,b.total.sets?b.total.reps:null,aSeriesDays,bSeriesDays),volume:recordedDifference(a.total.loadedSets?a.total.load:null,b.total.loadedSets?b.total.load:null,aSeriesDays,bSeriesDays,a.total.loadedSets===a.total.sets&&b.total.loadedSets===b.total.sets&&a.total.loadedSets>0&&b.total.loadedSets>0)};
 }
-function PairedMeter({metric,label,unit="",coverage,icon}:{metric:MetricPair;label:string;unit?:string;coverage?:string;icon?:React.ReactNode}){
+function PairedMeter({metric,label,unit="",coverage,icon,tone="blue"}:{metric:MetricPair;label:string;unit?:string;coverage?:string;icon?:React.ReactNode;tone?:"blue"|"amber"|"mint"|"violet"}){
  const reduced=useHealthReducedMotion();
  const max=Math.max(1,metric.a??0,metric.b??0);
- return <div className="ev-meter" aria-label={label}>
+ return <div className="ev-meter" data-tone={tone} aria-label={label}>
   <header>{icon}<span>{label}</span></header>
-  <div className="ev-meter-tracks">
-   {(["a","b"] as const).map(k=><div key={k} className={"ev-meter-track ev-meter-"+k}><span>{k.toUpperCase()}</span><div><motion.i initial={false} animate={{width:(metric[k]===null?0:100*metric[k]!/max)+"%"}} transition={{duration:reduced?0:.4}}/></div><strong>{num(metric[k],unit)}</strong></div>)}
+  <div className={"ev-metric-viz ev-viz-"+tone}>
+   {(["a","b"] as const).map(k=>{
+    const value=metric[k],fraction=value===null?0:Math.min(1,Math.max(0,value/max));
+    return <div key={k} className={"ev-metric-mark ev-mark-"+k} data-missing={value===null}>
+     <span>{k.toUpperCase()}</span>
+     {tone==="amber"?<div className="ev-segment-track" aria-hidden="true"><motion.i initial={false} animate={{width:fraction*100+"%"}} transition={{duration:reduced?0:.4}}/></div>:
+      tone==="mint"?<div className="ev-dot-track" aria-hidden="true">{value!==null&&<motion.i initial={false} animate={{left:fraction*100+"%"}} transition={{duration:reduced?0:.4}}/>}</div>:
+      tone==="violet"?<div className="ev-column-track" aria-hidden="true"><motion.i initial={false} animate={{height:fraction*100+"%"}} transition={{duration:reduced?0:.4}}/></div>:null}
+     <strong>{num(value,unit)}</strong>
+    </div>;
+   })}
   </div>
-  <div className="ev-meter-footer"><span>Variação</span><b>{deltaLabel(metric.delta,unit)}</b></div>{coverage&&<small>{coverage}</small>}
+  <div className="ev-meter-footer"><span>Variação</span><b title={deltaLabel(metric.delta,unit)} aria-label={deltaLabel(metric.delta,unit)}>{metric.delta===null?"—":deltaLabel(metric.delta,unit)}</b>{coverage&&<span className="ev-coverage" title={coverage} tabIndex={0} aria-label={coverage}><Info size={13}/><span>{coverage}</span></span>}</div>
  </div>;
 }
 export default function EvolutionTraining(){
@@ -68,42 +77,42 @@ export default function EvolutionTraining(){
  const group=data?groupPair(data.a,data.b,selected):null,total=data?totalPairs(data.a,data.b):null;
  return <section className="ev-training" aria-label="Evolução dos registros de treino">
   <header className="ev-period-bar">
-   <div className="ev-period-title"><span className="ev-orb"><Activity size={21}/></span><div><h3>Comparar períodos</h3><p>{example?"Dados fictícios de demonstração":"Dados dos treinos registrados"}</p></div></div>
+   <div className="ev-period-title"><div><h3>Mapa muscular</h3><p>{example?"Exemplo · séries registradas":"Séries registradas"}</p></div></div>
    <div className="ev-period-controls">
     <div role="group" aria-label="Duração da comparação" className="ev-segment">{([["week","1 semana"],["month","1 mês"],["custom","Personalizado"]] as const).map(([value,label])=><button type="button" key={value} aria-pressed={mode===value} onClick={()=>changePeriod(value)}>{label}</button>)}</div>
     <div className="ev-dates">{mode==="custom"&&<label><span>Início B</span><input aria-label="Início do período B" type="date" value={start} max={end||todayLocalISO()} onChange={e=>{setStart(e.target.value);playHealthFeedback("select")}}/></label>}<label><span>Fim B</span><input aria-label="Fim do período B" type="date" value={end} max={todayLocalISO()} onChange={e=>{setEnd(e.target.value);playHealthFeedback("select")}}/></label></div>
    </div>
   </header>
   {!pair||!data||!group||!total?<p role="status" className="ev-no-data">Selecione um intervalo válido, sem datas futuras.</p>:<>
+   <div className="ev-anatomy">
+    <div className="ev-atlas-wrap">
+     <div className="ev-atlas-head"><span>Período no mapa</span><div role="group" aria-label="Período do atlas" className="ev-segment"><button type="button" aria-pressed={atlasPeriod==="a"} onClick={()=>{setAtlasPeriod("a");playHealthFeedback("select")}}>A</button><button type="button" aria-pressed={atlasPeriod==="b"} onClick={()=>{setAtlasPeriod("b");playHealthFeedback("select")}}>B</button></div></div>
+     <div className="ev-atlas-stage"><div className="ev-atlas-grid" aria-hidden="true"/><div className="ev-atlas-axis" aria-hidden="true"/><MuscleAtlas stats={data[atlasPeriod].muscles} selected={selected} onSelect={selectMuscle}/></div>
+     <div className="ev-atlas-caption"><span><i/>Sem série registrada</span><span><i/>Grupo com séries registradas</span></div>
+    </div>
+    <motion.aside className="ev-muscle-data" key={selected} initial={reduced?false:{opacity:.65,y:5}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
+     <div className="ev-muscle-title"><span><Activity size={15}/> GRUPO SELECIONADO</span><h3>{selected}</h3><p>A · {data.a.muscles[selected].days} dias &nbsp; / &nbsp; B · {data.b.muscles[selected].days} dias</p></div>
+     <PairedMeter metric={group.sets} label="Séries concluídas" tone="amber" icon={<Layers3 size={15}/>}/>
+     <PairedMeter metric={group.reps} label="Repetições registradas" tone="mint" icon={<Repeat2 size={15}/>}/>
+     <PairedMeter metric={group.volume} label="Volume registrado" tone="violet" unit=" kg" icon={<Dumbbell size={15}/>} coverage={`Carga informada: A ${data.a.muscles[selected].loadedSets}/${data.a.muscles[selected].sets} séries · B ${data.b.muscles[selected].loadedSets}/${data.b.muscles[selected].sets}`}/>
+     <div className="ev-muscle-selector" role="group" aria-label="Grupo muscular selecionado">{MUSCLES.map(m=><button type="button" key={m} aria-pressed={m===selected} onClick={()=>selectMuscle(m)}>{m}</button>)}</div>
+    </motion.aside>
+   </div>
    <div className="ev-comparison-dates">
     <div className="ev-period-card ev-a"><span className="ev-period-index">A</span><div><small>Período anterior</small><strong>{dateRange(pair.a)}</strong><span>{data.a.total.workouts} treinos · {pair.a.days} {pair.a.days===1?"dia":"dias"} no período</span></div></div>
     <span className="ev-date-arrow" aria-hidden="true"><ArrowLeftRight size={17}/></span>
     <div className="ev-period-card ev-b"><span className="ev-period-index">B</span><div><small>Período escolhido</small><strong>{dateRange(pair.b)}</strong><span>{data.b.total.workouts} treinos · {pair.b.days} {pair.b.days===1?"dia":"dias"} no período</span></div></div>
    </div>
-   <div className="ev-anatomy">
-    <div className="ev-atlas-wrap">
-     <div className="ev-atlas-head"><div><h3>Mapa muscular</h3><span>Séries registradas · período {atlasPeriod.toUpperCase()}</span></div><div role="group" aria-label="Período do atlas" className="ev-segment"><button type="button" aria-pressed={atlasPeriod==="a"} onClick={()=>{setAtlasPeriod("a");playHealthFeedback("select")}}>A</button><button type="button" aria-pressed={atlasPeriod==="b"} onClick={()=>{setAtlasPeriod("b");playHealthFeedback("select")}}>B</button></div></div>
-     <div className="ev-atlas-stage"><div className="ev-atlas-grid" aria-hidden="true"/><div className="ev-atlas-axis" aria-hidden="true"/><MuscleAtlas stats={data[atlasPeriod].muscles} selected={selected} onSelect={selectMuscle}/></div>
-     <div className="ev-atlas-caption"><span><i/>Sem série registrada</span><span><i/>Grupo com séries registradas</span></div>
-    </div>
-    <motion.aside className="ev-muscle-data" key={selected} initial={reduced?false:{opacity:.65,y:5}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
-     <div className="ev-muscle-title"><span><Activity size={15}/> GRUPO MUSCULAR</span><h3>{selected}</h3><p>{data.a.muscles[selected].days} dias com séries em A · {data.b.muscles[selected].days} em B</p></div>
-     <PairedMeter metric={group.sets} label="Séries concluídas" icon={<Layers3 size={15}/>}/>
-     <PairedMeter metric={group.reps} label="Repetições registradas" icon={<Repeat2 size={15}/>}/>
-     <PairedMeter metric={group.volume} label="Volume registrado" unit=" kg" icon={<Dumbbell size={15}/>} coverage={`Carga informada: A ${data.a.muscles[selected].loadedSets}/${data.a.muscles[selected].sets} séries · B ${data.b.muscles[selected].loadedSets}/${data.b.muscles[selected].sets}`}/>
-     <div className="ev-muscle-selector" role="group" aria-label="Grupo muscular selecionado">{MUSCLES.map(m=><button type="button" key={m} aria-pressed={m===selected} onClick={()=>selectMuscle(m)}>{m}</button>)}</div>
-    </motion.aside>
-   </div>
    <div className="ev-total-ledger">
-    <div className="ev-total-heading"><h3>Registros de ambos os períodos</h3><span>A / B · {pair.b.days} {pair.b.days===1?"dia":"dias"} cada</span></div>
+    <div className="ev-total-heading"><h3>Resumo do treino</h3><span>A / B · {pair.b.days} {pair.b.days===1?"dia":"dias"} cada</span></div>
     <div className="ev-overall-grid">
      <PairedMeter metric={total.workouts} label="Treinos registrados" icon={<Dumbbell size={15}/>} coverage={`A ${data.a.days.filter(d=>d.workouts>0).length} dias com treino · B ${data.b.days.filter(d=>d.workouts>0).length}`}/>
-     <PairedMeter metric={total.sets} label="Séries concluídas" icon={<Layers3 size={15}/>}/>
-     <PairedMeter metric={total.reps} label="Repetições registradas" icon={<Repeat2 size={15}/>}/>
-     <PairedMeter metric={total.volume} label="Volume registrado" unit={units.volume} icon={<Scale size={15}/>} coverage={`Carga informada: A ${data.a.total.loadedSets}/${data.a.total.sets} séries · B ${data.b.total.loadedSets}/${data.b.total.sets}`}/>
+     <PairedMeter metric={total.sets} label="Séries concluídas" tone="amber" icon={<Layers3 size={15}/>}/>
+     <PairedMeter metric={total.reps} label="Repetições registradas" tone="mint" icon={<Repeat2 size={15}/>}/>
+     <PairedMeter metric={total.volume} label="Volume registrado" tone="violet" unit={units.volume} icon={<Scale size={15}/>} coverage={`Carga informada: A ${data.a.total.loadedSets}/${data.a.total.sets} séries · B ${data.b.total.loadedSets}/${data.b.total.sets}`}/>
     </div>
    </div>
-   <p className="ev-source-note"><Info size={14}/> A/B compara registros de treino, não crescimento muscular ou composição corporal. As variações só aparecem quando há registros suficientes nos dois períodos; volume = carga informada × repetições.</p>
+   <p className="ev-source-note"><Info size={14}/> A/B compara os registros, não crescimento muscular. Variação exige dados suficientes; volume = carga × repetições.</p>
   </>}
  </section>;
 }

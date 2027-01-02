@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { Camera, CameraOff, CheckCircle2, ChevronRight, Clock3, Dumbbell, Pause, Play, ShieldCheck, Volume2, VolumeX, X, ArrowLeft, Mic, MicOff, MessageCircle, RotateCcw, Activity, Target, Layers, Zap, AudioLines, ScanLine } from "lucide-react";
+import {exercisePhoto} from "./training-overview";
 import { todayLocalISO } from "@/lib/date-utils";
-import { readPlans } from "@/lib/health-training";
+import { catalogItem,readPlans } from "@/lib/health-training";
 import { playHealthFeedback } from "@/lib/health-feedback";
 import { COACH_PROFILES, POSE_CONNECTIONS, advanceRep, freshRepState, observePose, setResult, visible, type CoachSession, type ExerciseProfile, type Landmark } from "./pose-coach-model";
 import styles from "./pose-coach.module.css";
@@ -317,7 +318,8 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
     <div className={styles.cameraBox} data-stage={stage} style={{aspectRatio:aspect}}>
      <video ref={video} muted playsInline autoPlay className={camera==="user"?styles.mirror:""}/>
      <canvas ref={canvas} className={camera==="user"?styles.mirror:""} aria-hidden/>
-     {!running&&<div className={styles.cameraEmpty}><div className={styles.cameraLens} aria-hidden="true"><i/><i/><i/><span><CameraOff size={35}/></span></div><strong>Câmera desligada</strong><small>{stage==="done"?"Seu registro permanece abaixo.":"Somente você decide quando ativar."}</small></div>}
+     {!running&&example&&<div className={styles.exampleCamera}><img src={exercisePhoto(catalogItem(displayName)?.motion??"squat")} alt="Imagem editorial de exemplo; não é câmera real"/><span><CameraOff size={15}/> Exemplo de câmera · imagem ilustrativa</span></div>}
+     {!running&&!example&&<div className={styles.cameraEmpty}><div className={styles.cameraLens} aria-hidden="true"><i/><i/><i/><span><CameraOff size={35}/></span></div><strong>Câmera desligada</strong><small>{stage==="done"?"Seu registro permanece abaixo.":"Somente você decide quando ativar."}</small></div>}
      {stage==="loading"&&<div className={styles.cameraEmpty}><div className={styles.cameraLens} data-loading="true" aria-hidden="true"><i/><i/><i/><span><ScanLine size={35}/></span></div><strong>Preparando análise local</strong><small>Pode levar alguns segundos na primeira vez.</small></div>}
      {["active","rest","paused"].includes(stage)&&<><span className={styles.liveBadge}><i className={tracked?styles.greenDot:styles.amberDot}/>{stage==="rest"?"DESCANSO":stage==="paused"?"PAUSADO":tracked?"MOVIMENTO DETECTADO":"AJUSTE O ENQUADRAMENTO"}</span><div className={styles.cameraCorners} aria-hidden/></>}
      {["active","rest","paused"].includes(stage)&&<div className={styles.cameraCount}><div><span>SÉRIE</span><strong key={series} className={styles.counterTick}>{series}<i>/{targets.sets}</i></strong></div><div className={styles.cameraRep}><span>{stage==="rest"?"DESCANSO":"REPETIÇÕES"}</span><strong key={stage==="rest"?"rest":repCount} className={stage==="rest"?"":styles.counterTick}>{stage==="rest"?clockLabel(left):repCount}<i>{stage!=="rest"?`/${targets.reps}`:""}</i></strong></div></div>}
@@ -333,7 +335,7 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
     {completedExercises.length>0&&<div className={styles.exerciseHistory}><div className={styles.ledgerHeader}><h3>Exercícios registrados nesta abertura</h3><CheckCircle2 size={20}/></div>{completedExercises.map(s=><div key={s.id}><span>{s.exercise}</span><strong>{s.sets.filter(x=>x.completed).length} séries · {s.sets.reduce((n,x)=>n+x.reps,0)} reps</strong></div>)}</div>}
    </main>
    <aside className={styles.coachColumn} aria-label="Conversa e controles">
-    <div className={styles.dialogueCard}><div className={styles.voiceInstrument} data-mode={orbMode}><div className={styles.orbBackdrop} aria-hidden="true"><div className={styles.orbOrbit}/><div className={styles.orbTicks}/><div className={styles.orb}><i/><i/><i/><i/><span>{listening?<Mic size={26}/>:<AudioLines size={28}/>}</span></div><div className={styles.orbHorizon}/></div><div className={styles.orbHeading}><span><Zap size={13}/> PERSONAL IA</span><strong>{speaking?"Falando":listening?"Ouvindo":micPending?"Preparando":voice&&voiceAvailable?"Pronta para orientar":"Orientação em texto"}</strong><div className={styles.orbWave} data-active={speaking||listening} aria-hidden="true">{Array.from({length:23},(_,i)=><b key={i} style={{"--wave-delay":`${i*.043}s`,"--wave-size":`${[5,8,17,7,24,11,15,32,19,28,43,25,40,21,31,15,21,25,11,16,7,12,5][i]}px`} as React.CSSProperties}/>)}</div></div></div>
+    <div className={styles.dialogueCard}><div className={styles.voiceInstrument} data-mode={orbMode}><div className={styles.personalPortrait}><img src="/health/exercises/editorial-personal.webp" alt="Avatar ilustrativo do Personal"/><span data-speaking={speaking||listening} /></div><div className={styles.orbHeading}><span><Zap size={13}/> PERSONAL IA</span><strong>{speaking?"Falando":listening?"Ouvindo":micPending?"Preparando":voice&&voiceAvailable?"Pronta para orientar":"Orientação em texto"}</strong><div className={styles.orbWave} data-active={speaking||listening} aria-hidden="true">{Array.from({length:23},(_,i)=><b key={i} style={{"--wave-delay":`${i*.043}s`,"--wave-size":`${[5,8,17,7,24,11,15,32,19,28,43,25,40,21,31,15,21,25,11,16,7,12,5][i]}px`} as React.CSSProperties}/>)}</div></div></div>
      {lastQuestion&&<div className={styles.questionBubble}>{lastQuestion}</div>}
      <div className={styles.speechBubble} role="status"><span><MessageCircle size={14}/> ORIENTAÇÃO ATUAL</span><p>{spoken}</p></div>
      {!configured&&stage!=="loading"&&<div className={styles.focusHint}><span>OBSERVAÇÃO ATUAL</span><p>{hint}</p></div>}
@@ -360,6 +362,7 @@ export function PoseCoach({onSave,onClose,initialExercise,initialTargets,initial
       {stage==="done"&&nextItem&&!nextProfile&&<div className={styles.focusHint}><span>PRÓXIMO EXERCÍCIO · REGISTRO MANUAL</span><p>{nextItem.name} não possui acompanhamento por câmera nesta versão.</p><button type="button" className={styles.secondary} disabled={saveError} onClick={()=>manualExercise(nextItem.name)}>Registrar {nextItem.name} manualmente <ChevronRight size={16}/></button></div>}
       {stage==="done"&&<label>Escolher outro exercício<select aria-label="Próximo exercício" disabled={saveError} value="" onChange={e=>changeExercise(e.target.value)}><option value="">Selecionar exercício</option>{COACH_PROFILES.map(p=><option key={p.kind} value={p.kind}>{p.name}</option>)}</select></label>}
      </>}
+     {currentPlan.length>0&&<section className={styles.sessionExercises} aria-label="Exercícios da sessão"><h3>Exercícios da sessão</h3><div>{currentPlan.map((item,i)=>{const completed=completedExercises.some(x=>x.exercise===item.name&&x.sets.filter(s=>s.completed).length===x.targets.sets);return <article key={item.name} data-current={item.name===displayName} data-completed={completed}><img loading="lazy" src={exercisePhoto(catalogItem(item.name)?.motion??"squat")} alt=""/><span>{completed?<CheckCircle2 size={14}/>:<b/>}{i+1}. {item.name}</span></article>})}</div></section>}
      {saveError&&<p role="alert" className={styles.error}>O histórico ainda não foi salvo. <button type="button" onClick={()=>session.current&&record(session.current)}>Tentar salvar</button></p>}
     </div>
    </aside>

@@ -20,3 +20,94 @@
 @media(max-width:1050px){.ev-anatomy{grid-template-columns:minmax(0,1.3fr) minmax(235px,1fr);gap:9px}.ev-atlas-stage{min-height:350px}.ev-atlas-stage .r3-anatomy{max-height:350px}.ev-atlas-stage .r3-anatomy-single{max-width:200px}}
 @media(max-width:760px){.ev-training{gap:10px}.ev-period-bar{padding:9px;gap:9px}.ev-period-controls{width:100%;gap:7px}.ev-period-controls>.ev-segment{width:100%;justify-content:space-between}.ev-segment button{flex:1;padding:6px;min-height:44px;font-size:11px}.ev-dates{width:100%;display:flex}.ev-dates label{flex:1}.ev-dates input{max-width:none;min-height:34px}.ev-comparison-dates{grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:4px}.ev-date-arrow{width:24px;height:24px}.ev-period-card{padding:7px;gap:5px;align-items:flex-start}.ev-period-index{width:27px;height:27px;font-size:15px;border-radius:6px}.ev-period-card strong{font-size:10px}.ev-period-card small{font-size:8px}.ev-period-card>div>span{font-size:9px}.ev-anatomy{grid-template-columns:1fr;gap:10px}.ev-atlas-wrap{padding:10px;gap:6px}.ev-atlas-stage{min-height:0;padding:3px 0 6px}.ev-atlas-stage .r3-anatomy{max-height:345px;width:100%}.ev-atlas-stage .r3-anatomy-single{max-width:178px}.ev-atlas-head .ev-segment button{min-height:36px}.ev-atlas-stage .r3-atlas-selection{bottom:46px}.ev-atlas-stage .r3-view-switch button{min-height:36px}.ev-muscle-data{padding:10px;gap:8px}.ev-muscle-selector button{min-height:36px}.ev-overall-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.ev-meter{padding:8px}.ev-meter-track{grid-template-columns:9px minmax(12px,1fr) auto;gap:3px}.ev-meter-track strong{font-size:10px}.ev-meter-footer b{font-size:9px}.ev-source-note{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.ev-training *,.ev-training *::before,.ev-training *::after{animation:none!important;transition:none!important}}
+
+/* R8: anatomy is the canvas, not one tile in a dashboard. */
+.ev-training{gap:18px;--ev-bg:#f6f8fb}
+.ev-period-bar{padding:0 2px;border:0;border-radius:0;background:none;box-shadow:none;gap:13px}
+.ev-period-title h3{font-size:clamp(21px,2.7vw,33px);letter-spacing:-.055em}
+.ev-period-title p{font-size:10px;letter-spacing:.09em;text-transform:uppercase;font-weight:650;margin-top:5px}
+.ev-period-controls .ev-segment{border-radius:30px;padding:4px;background:var(--ev-bg);border:none;box-shadow:inset 0 1px 5px var(--ev-shadow)}
+.ev-period-controls .ev-segment button{border-radius:25px;padding-inline:13px}
+.ev-dates label{border:none;background:var(--ev-bg);border-radius:10px}
+.ev-anatomy{position:relative;isolation:isolate;grid-template-columns:minmax(0,2.3fr) minmax(235px,.85fr);gap:0;align-items:stretch;background:linear-gradient(140deg,#fff 12%,#f3f7fe 66%,#fff);border:1px solid #dce7f6;border-radius:28px;overflow:hidden;box-shadow:0 9px 36px #3a5c9820}
+.dark .ev-anatomy{background:linear-gradient(145deg,#10141a,#151e2a 67%,#0e1117);border-color:#26384e;box-shadow:0 12px 34px #0006}
+.ev-atlas-wrap{position:relative;border:0;background:none;box-shadow:none;border-radius:0;padding:0 0 16px;gap:0}
+.ev-atlas-head{position:absolute;z-index:3;left:19px;top:16px;display:grid;justify-items:start;gap:5px}
+.ev-atlas-head>span{color:var(--ev-muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em;font-weight:750}
+.ev-atlas-head .ev-segment{border:0;border-radius:25px}
+.ev-atlas-head .ev-segment button{border-radius:20px;min-width:34px}
+.ev-atlas-stage{border-radius:0;background:radial-gradient(ellipse at 50% 49%,#d7e8ff 0%,#e8f0fc99 36%,transparent 75%);min-height:540px;padding:26px 3px 0;overflow:visible}
+.dark .ev-atlas-stage{background:radial-gradient(ellipse at 50% 49%,#253e63 0%,#18253890 43%,transparent 76%)}
+.ev-atlas-grid{background-size:36px 36px;mask-image:radial-gradient(ellipse,#000 5%,transparent 77%)}
+.ev-atlas-axis{inset:9% 9% 14%;border-color:#6ea0f229}
+.ev-atlas-axis::after,.ev-atlas-axis::before{content:"";position:absolute;inset:11%;border-radius:50%;border:1px dashed #84a6d72e}
+.ev-atlas-axis::after{inset:23%}
+.ev-atlas-stage .r3-anatomy{max-width:850px;max-height:510px;filter:drop-shadow(0 14px 20px #264b7940)}
+.ev-atlas-stage .r3-anatomy-single{max-width:270px}
+.ev-atlas-stage .r3-atlas-selection{bottom:46px;left:50%;translate:none;transform:translateX(-50%)}
+.ev-atlas-stage .r3-view-switch{border-radius:30px;padding:4px}.ev-atlas-stage .r3-view-switch button{border-radius:24px}
+.ev-atlas-caption{font-size:9px;margin-top:13px}
+.ev-muscle-data{position:relative;gap:18px;border:0;border-left:1px solid var(--ev-line);background:none;box-shadow:none;border-radius:0;padding:26px 20px;align-content:center}
+.ev-muscle-title>span{color:var(--ev-muted);font-size:9px;letter-spacing:.12em}
+.ev-muscle-title h3{font-size:clamp(24px,3vw,36px);letter-spacing:-.055em;overflow-wrap:anywhere}
+.ev-muscle-title p{font-size:10px}
+.ev-meter{--ev-tone:#397de9;--ev-tint:#b3d0ff;display:grid;gap:8px;padding:0 0 13px;background:none;border:0;border-bottom:1px solid var(--ev-line);border-radius:0;box-shadow:none}
+.ev-meter[data-tone=amber]{--ev-tone:#d99a25;--ev-tint:#ffe2a1}.ev-meter[data-tone=mint]{--ev-tone:#119d88;--ev-tint:#afe9d9}.ev-meter[data-tone=violet]{--ev-tone:#8a68d9;--ev-tint:#dac9ff}
+.dark .ev-meter[data-tone=amber]{--ev-tone:#f8bc52;--ev-tint:#ffd888}.dark .ev-meter[data-tone=mint]{--ev-tone:#45d1b6;--ev-tint:#a7f4df}.dark .ev-meter[data-tone=violet]{--ev-tone:#b695ff;--ev-tint:#dfceff}
+.ev-meter header{font-size:12px;gap:6px}.ev-meter header svg{color:var(--ev-tone)}
+.ev-meter-track>div{height:10px;background:color-mix(in srgb,var(--ev-tone) 9%,transparent);border-radius:2px}
+.ev-meter-track i{border-radius:2px;background:var(--ev-a)}
+.ev-meter-b i{background:linear-gradient(90deg,var(--ev-tone),var(--ev-tint))}
+.ev-meter-track strong{font-size:15px;letter-spacing:-.04em}
+.ev-meter-footer{justify-content:flex-start;gap:5px;margin-top:0}.ev-meter-footer b{font-size:11px}.ev-coverage{position:relative;margin-left:auto;display:flex;align-items:center;cursor:help}
+.ev-coverage>span{display:none;position:absolute;right:0;bottom:100%;width:max-content;max-width:215px;background:var(--ev-surface);border:1px solid var(--ev-line);padding:8px;box-shadow:0 3px 10px var(--ev-shadow);border-radius:8px;z-index:5;line-height:1.4;font-size:10px}
+.ev-coverage:hover>span,.ev-coverage:focus>span{display:block}
+.ev-muscle-selector{gap:5px}
+.ev-muscle-selector button{border:none;border-radius:20px;background:var(--ev-bg);font-size:10px;padding:5px 9px}
+.ev-muscle-selector button[aria-pressed=true]{background:var(--ev-blue-soft);color:var(--ev-blue)}
+.ev-comparison-dates{gap:15px;max-width:900px;width:100%;margin:0 auto}
+.ev-period-card{border:0;box-shadow:none;background:none;gap:8px;padding:0}
+.ev-period-card small{letter-spacing:.08em;font-size:9px}.ev-period-card strong{font-size:14px}
+.ev-period-index{width:34px;height:34px;font-size:16px;border-radius:50%;box-shadow:none}
+.ev-date-arrow{background:transparent}
+.ev-total-ledger{padding:15px 0 0;border-top:1px solid var(--ev-line);gap:12px}
+.ev-total-heading h3{font-size:17px;letter-spacing:-.03em}
+.ev-overall-grid{gap:20px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.ev-overall-grid .ev-meter{padding:0 13px 0 0;border:0;border-right:1px solid var(--ev-line)}
+.ev-overall-grid .ev-meter:last-child{border-right:0;padding-right:0}
+.ev-overall-grid .ev-meter-track strong{font-size:18px}
+.ev-source-note{font-size:10px;padding:0 1px}
+@media(max-width:1050px){.ev-anatomy{grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr)}.ev-atlas-stage{min-height:440px}.ev-atlas-stage .r3-anatomy{max-height:435px}.ev-atlas-stage .r3-anatomy-single{max-width:225px}}
+@media(max-width:760px){.ev-training{gap:13px}.ev-period-bar{gap:10px}.ev-period-title h3{font-size:23px}.ev-period-controls .ev-segment{width:100%}.ev-period-controls .ev-segment button{padding-inline:6px}.ev-anatomy{grid-template-columns:1fr;border-radius:19px}.ev-atlas-wrap{padding-bottom:11px}.ev-atlas-head{top:12px;left:12px}.ev-atlas-head>span{font-size:8px}.ev-atlas-stage{min-height:0;padding-top:50px}.ev-atlas-stage .r3-anatomy{max-height:390px}.ev-atlas-stage .r3-anatomy-single{max-width:185px}.ev-muscle-data{border-left:0;border-top:1px solid var(--ev-line);padding:17px 14px;gap:12px}.ev-muscle-title h3{font-size:28px}.ev-muscle-selector button{min-height:34px}.ev-comparison-dates{gap:6px}.ev-period-card strong{font-size:11px}.ev-period-index{width:28px;height:28px}.ev-overall-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 10px}.ev-overall-grid .ev-meter{padding:0 7px 0 0}.ev-overall-grid .ev-meter:nth-child(even){border:0;padding-right:0}.ev-overall-grid .ev-meter-track strong{font-size:14px}.ev-meter-track strong{font-size:14px}}
+
+/* R8 · distinct visual grammars: counters, segmented scales, dots and columns.
+   All graphical marks use only the two recorded totals; no fabricated trend. */
+.ev-metric-viz{font-variant-numeric:tabular-nums;min-width:0}
+.ev-metric-mark{--ev-mark:var(--ev-a);min-width:0;color:var(--ev-text)}
+.ev-mark-b{--ev-mark:var(--ev-tone)}
+.ev-metric-mark>span{font-size:10px;font-weight:750;color:var(--ev-muted)}
+.ev-metric-mark strong{font-size:15px;letter-spacing:-.035em;line-height:1.2;font-weight:750;white-space:nowrap}
+.ev-viz-blue{display:flex;align-items:center;gap:20px}
+.ev-viz-blue .ev-metric-mark{display:grid;gap:3px;justify-items:start}
+.ev-viz-blue .ev-metric-mark strong{font-size:32px;color:var(--ev-mark);line-height:1}
+.ev-viz-amber,.ev-viz-mint{display:grid;gap:8px}
+.ev-viz-amber .ev-metric-mark,.ev-viz-mint .ev-metric-mark{display:grid;grid-template-columns:10px minmax(0,1fr) minmax(30px,auto);gap:7px;align-items:center}
+.ev-viz-amber .ev-metric-mark strong,.ev-viz-mint .ev-metric-mark strong{text-align:right}
+.ev-segment-track{position:relative;height:13px;background:color-mix(in srgb,var(--ev-tone) 12%,transparent);mask-image:repeating-linear-gradient(90deg,#000 0,#000 calc(12.5% - 3px),transparent calc(12.5% - 3px),transparent 12.5%);overflow:hidden;border-radius:2px}
+.ev-segment-track i{display:block;height:100%;background:var(--ev-mark);border-radius:2px}
+.ev-dot-track{position:relative;height:2px;background:color-mix(in srgb,var(--ev-tone) 25%,var(--ev-line));margin:0 7px}
+.ev-dot-track::before,.ev-dot-track::after{content:"";width:3px;height:7px;border-radius:2px;position:absolute;top:50%;transform:translateY(-50%);background:var(--ev-muted);opacity:.4}
+.ev-dot-track::before{left:0}.ev-dot-track::after{right:0}
+.ev-dot-track i{position:absolute;top:50%;width:11px;height:11px;transform:translate(-50%,-50%);border-radius:50%;background:var(--ev-mark);box-shadow:0 0 0 3px color-mix(in srgb,var(--ev-mark) 19%,transparent)}
+.ev-viz-violet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ev-viz-violet .ev-metric-mark{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 44px auto;gap:4px;justify-items:start}
+.ev-column-track{height:44px;width:100%;display:flex;align-items:flex-end;border-bottom:1px solid var(--ev-line)}
+.ev-column-track i{display:block;width:clamp(20px,45%,43px);background:linear-gradient(0deg,var(--ev-mark),color-mix(in srgb,var(--ev-mark) 58%,transparent));border-radius:5px 5px 0 0}
+.ev-viz-violet .ev-metric-mark strong{font-size:13px}
+.ev-overall-grid .ev-metric-viz{min-height:70px;align-content:start}
+.ev-overall-grid .ev-viz-violet .ev-metric-mark{grid-template-rows:auto 28px auto}
+.ev-overall-grid .ev-viz-violet .ev-column-track{height:28px}
+.ev-overall-grid .ev-viz-violet .ev-metric-mark strong{font-size:clamp(11px,1.3vw,17px)}
+.ev-overall-grid .ev-viz-blue .ev-metric-mark strong{font-size:30px}
+.ev-muscle-data{gap:12px}
+@media(max-width:760px){.ev-metric-mark strong{font-size:14px}.ev-overall-grid .ev-viz-violet .ev-metric-mark strong{font-size:12px}.ev-viz-blue .ev-metric-mark strong,.ev-overall-grid .ev-viz-blue .ev-metric-mark strong{font-size:24px}.ev-overall-grid .ev-metric-viz{min-height:59px}.ev-viz-violet{gap:7px}.ev-viz-violet .ev-metric-mark{grid-template-rows:auto 39px auto}.ev-column-track{height:39px}.ev-muscle-data{gap:10px}}

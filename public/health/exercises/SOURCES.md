@@ -17,3 +17,7 @@ Educational reference clips; not a guarantee of safe or correct personal techniq
 | row.mp4/webp | [Goulart/wger – Bent Over Dumbbell Rows (Single Arm)](https://wger.de/media/exercise-video/81/e77555c7-8165-44c9-904d-2007471d8232.mp4) | CC BY-SA 4.0, trimmed (4–11 seconds), resized/reencoded and poster extracted; derivative remains CC BY-SA 4.0 |
 | jack.mp4/webp | [Taco Fleur – Jumping jacks and burpees, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Jumping_jacks_and_burpees.webm) | CC BY-SA 4.0, trimmed 0–2.75 seconds to show jacks only, removed audio, reencoded; derivative remains CC BY-SA 4.0 |
 | pushup.webp and pushup-end.webp | [Open Exercise Illustrations – Knee Push-Up](https://github.com/hitmanrepo/open-exercise-illustrations/tree/main/images/knee-push-up) | CC0 1.0, synthetic series of two still positions, not a continuous video. On-demand link to official StrengthLog demonstration instead of redistributing an unlicensed clip. |
+
+## Editorial illustrations R8
+The six `editorial-*.webp` portraits are original generated photographic-style editorial artwork, not photographs of the user or instructional footage. Used decoratively on workout family cards and matching exercise list thumbnails; actual demonstrations remain credited separately above.
+Avatar `editorial-personal.webp`: original generated illustrative portrait for the digital Personal, not a human trainer assigned to this account.

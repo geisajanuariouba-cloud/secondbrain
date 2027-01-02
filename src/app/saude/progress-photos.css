@@ -440,3 +440,11 @@
 @media(max-width:760px){
  .pp-evolution{gap:10px}.pp-evolution-tabs button{padding:7px 5px;font-size:11px;white-space:normal;line-height:1.2;gap:4px}.pp-evolution-tabs svg{flex-shrink:0;width:15px;height:15px}.pp-mode-tabs button{white-space:normal;line-height:1.15;padding:6px;font-size:10px;gap:4px}.pp-mode-tabs button svg{flex-shrink:0}.pp-mode-tabs{flex-wrap:wrap}.pp-photo-period{width:100%;justify-content:space-between}.pp-photo-period button{flex:1;min-height:39px}.pp-pair-controls{justify-content:space-between}.pp-pair-date{flex:1}.pp-pair-date select{width:100%}.pp-original-pair .pp-stage{min-height:0}.pp-selected-print .pp-icon-btn{min-width:44px;min-height:44px}
 }
+
+/* R8 · editorial navigation, without an extra panel around the experience. */
+.pp-evolution-tabs{border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;box-shadow:none;padding:0;gap:30px;justify-content:flex-start}
+.pp-evolution-tabs button{position:relative;border:0;border-radius:0;flex:0 1 auto;padding:11px 1px;font-size:13px;min-height:42px;background:transparent;box-shadow:none}
+.pp-evolution-tabs button[aria-selected=true]{border:0;box-shadow:none;background:transparent}
+.pp-evolution-tabs button[aria-selected=true]::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:3px 3px 0 0;background:#3777eb}
+.dark .pp-evolution-tabs button[aria-selected=true]::after{background:#8caeff}
+@media(max-width:760px){.pp-evolution-tabs{gap:12px;justify-content:space-between}.pp-evolution-tabs button{font-size:11px;padding:7px 1px;flex:1}}
