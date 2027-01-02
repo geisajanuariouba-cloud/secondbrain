@@ -86,22 +86,33 @@ export default function AguaContent() {
     <div className="hs-layout">
       <section className="hs-panel" aria-label="Registro de água">
         <div className="hs-heading">
-          <h3>{date===today?"Hoje":date?shortDate(date):"Carregando…"}</h3>
+          <div><span className="hs-label">HIDRATAÇÃO DIÁRIA</span><h3>{date===today?"Hoje":date?shortDate(date):"Carregando…"}</h3></div>
           <div className="hs-date">
             <button aria-label="Dia anterior" disabled={!date} onClick={()=>setDate(shiftHealthDate(date,-1))}><ChevronLeft size={17}/></button>
             <label className="flex items-center gap-1"><CalendarDays size={14} aria-hidden="true"/><input aria-label="Data do registro de água" type="date" value={date} max={today} onChange={e=>e.target.value&&setDate(e.target.value)}/></label>
             <button aria-label="Próximo dia" disabled={!date||date>=today} onClick={()=>setDate(shiftHealthDate(date,1))}><ChevronRight size={17}/></button>
           </div>
         </div>
-        <div className="hs-main">
-          <motion.div className="min-w-0" key={date} initial={{opacity:0,x:-6}} animate={{opacity:1,x:0}} transition={{duration:reduced?0:.25}}>
-            <span className="hs-label">Volume registrado</span>
+        <div className="hs-main hs-orbit-instrument">
+          <div className="hs-orbit-stage">
+            <svg viewBox="0 0 320 320" aria-hidden="true" className="hs-dial">
+              <defs><linearGradient id="hsdialblue" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#c2e9ff"/><stop offset=".5" stopColor="#479ee6"/><stop offset="1" stopColor="#2264bb"/></linearGradient></defs>
+              <circle cx="160" cy="160" r="142" stroke="currentColor" strokeOpacity=".06" fill="none"/>
+              <circle cx="160" cy="160" r="124" stroke="currentColor" strokeOpacity=".085" strokeWidth="12" fill="none"/>
+              {Array.from({length:64},(_,i)=>{const a=(i*360/64-90)*Math.PI/180, r1=i%8===0?130:136;return <line key={i} x1={(160+Math.cos(a)*r1).toFixed(3)} y1={(160+Math.sin(a)*r1).toFixed(3)} x2={(160+Math.cos(a)*141).toFixed(3)} y2={(160+Math.sin(a)*141).toFixed(3)} stroke="currentColor" strokeOpacity={i%8===0?.38:.16} strokeWidth={i%8===0?1.8:.9}/>})}
+              <motion.circle cx="160" cy="160" r="124" fill="none" stroke="url(#hsdialblue)" strokeWidth="12" strokeLinecap="round" transform="rotate(-90 160 160)" strokeDasharray={(2*Math.PI*124).toFixed(3)} initial={false} animate={{strokeDashoffset:2*Math.PI*124*(1-Math.max(0,Math.min(1,day.totalMl/WATER_GOAL_ML)))}} transition={{duration:reduced?0:.65}}/>
+              <circle cx="160" cy="160" r="103" stroke="currentColor" strokeOpacity=".1" strokeDasharray="2 6" fill="none"/>
+            </svg>
+            <div className="hs-orbit-glass"><LiquidGlass ratio={day.totalMl/WATER_GOAL_ML} large/></div>
+            <motion.div key={revision} className="hs-ripple" initial={{opacity:.4,scale:.75}} animate={{opacity:0,scale:1.1}} transition={{duration:reduced?0:1}}/>
+            <span className="hs-dial-scale scale-top">2 L</span><span className="hs-dial-scale scale-left">1.500</span><span className="hs-dial-scale scale-right">500</span><span className="hs-dial-scale scale-bottom">1 L</span>
+          </div>
+          <motion.div className="hs-orbit-readout" key={date} initial={{opacity:0,x:-5}} animate={{opacity:1,x:0}} transition={{duration:reduced?0:.3}}>
+            <span className="hs-label">VOLUME REGISTRADO</span>
             <p className="hs-volume">{fmt(day.totalMl)}</p>
-            <p className="text-xs text-text-muted">Meta pessoal · 2 L</p>
-            <div className="hs-track"><motion.div initial={false} animate={{width:Math.min(100,pct)+"%"}} transition={{duration:reduced?0:.6}}/></div>
-            <p className="flex items-center gap-1 text-xs text-text-muted">{pct}% {day.totalMl>=WATER_GOAL_ML&&<Check size={14} className="text-success"/>}</p>
+            <div className="hs-orbit-percent"><span>{pct}%</span><small>da meta pessoal · 2 L</small>{day.totalMl>=WATER_GOAL_ML&&<Check size={16} className="text-success"/>}</div>
+            <span className="hs-orbit-meta"><Droplets size={15}/> {day.entries.filter(e=>e.source==="portion").length} {day.entries.filter(e=>e.source==="portion").length===1?"porção registrada":"porções registradas"}</span>
           </motion.div>
-          <div className="hs-glass-stage"><LiquidGlass ratio={day.totalMl/WATER_GOAL_ML} large/></div>
         </div>
         <div className="hs-cups" aria-label="Oito copos de 250 ml">
           {Array.from({length:8},(_,i)=><div key={i}><LiquidGlass ratio={(day.totalMl-i*250)/250}/><span>{(i+1)*250}</span></div>)}
@@ -116,7 +127,7 @@ export default function AguaContent() {
         {error&&<p className="mt-2 text-xs text-danger" role="alert">{error}</p>}
       </section>
       <section className="hs-panel">
-        <div className="hs-heading"><h3>Histórico</h3><div className="hs-period">{periods.map(p=><button key={p.id} onClick={()=>setPeriod(p.id)} aria-pressed={period===p.id}>{p.label}</button>)}</div></div>
+        <div className="hs-heading"><div><span className="hs-label">SEU RITMO</span><h3>Histórico</h3></div><div className="hs-period">{periods.map(p=><button key={p.id} onClick={()=>setPeriod(p.id)} aria-pressed={period===p.id}>{p.label}</button>)}</div></div>
         <div className="hs-statstrip">
           {[{title:"Volume",value:fmt(total)},{title:"Média registrada",value:mean===null?"—":fmt(mean)},{title:"Dias com dados",value:String(recorded.length)}].map(k=><div key={k.title}><p>{k.title}</p><b>{k.value}</b></div>)}
         </div>

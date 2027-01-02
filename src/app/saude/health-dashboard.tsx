@@ -82,18 +82,18 @@ export default function HealthDashboard(){
  function save(){const entry=readCheckin(draft,day);localStorage.setItem(CHECKIN_KEY,JSON.stringify(upsertCheckin(parseArray<CheckIn>(localStorage.getItem(CHECKIN_KEY)),entry)));setTick(t=>t+1);setEditor(false);setSaved(true);setTimeout(()=>setSaved(false),2300)}
  const dayStrip=Array.from({length:28},(_,i)=>shiftDay(day,i-27));const workoutDates=new Map(all.days.filter(d=>d.workouts>0).map(d=>[d.date,d.workouts])); const milestone=[1,5,10,25,50,100].find(n=>all.total.workouts<n)??100;
  return <div className="health-hub">
- <div className="health-analysis-top">
+ <div className="health-analysis-top"><div className="health-period-context"><span className="health-period-indicator"/><span>{short(start)} – {short(end)}</span><small>Dados registrados</small></div>
  <div className="health-control-strip"><div className="health-date"><CalendarDays size={17}/><input aria-label="Dia selecionado" type="date" max={todayLocalISO()} value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/></div><div className="health-segment" role="group" aria-label="Período">{(Object.keys(periodLabels) as Period[]).map(p=><button aria-pressed={p===period} key={p} onClick={()=>setPeriod(p)}>{periodLabels[p]}{p===period&&<motion.span layoutId="health-period-selected"/>}</button>)}</div></div>
  </div>
  <div className="health-metric-ribbon" aria-label="Indicadores do período">
  {[
- {label:"Treinos",v:training.total.workouts,unit:"",color:"#536edc",icon:Dumbbell,series:trainingSeries,caption:short(start)+" a "+short(end)},
- {label:"Repetições",v:training.total.reps,unit:"",color:"#8669e1",icon:Check,series:repetitionSeries,caption:training.total.sets+(training.total.sets===1?" série":" séries")},
+ {label:"Treinos",v:training.total.workouts,unit:"",color:"#367bae",icon:Dumbbell,series:trainingSeries,caption:short(start)+" a "+short(end)},
+ {label:"Repetições",v:training.total.reps,unit:"",color:"#6999bd",icon:Check,series:repetitionSeries,caption:training.total.sets+(training.total.sets===1?" série":" séries")},
  {label:"Volume de treino",v:training.total.loadedSets?fmt(training.total.load,1):"—",unit:training.total.loadedSets?"kg":"",color:"#ce9a47",icon:Activity,series:volumeSeries,caption:"Carga × repetições"},
  {label:"Tempo de treino",v:training.total.minutesKnown?fmt(training.total.seconds/60,1):"—",unit:training.total.minutesKnown?"min":"",color:"#718ba9",icon:Timer,series:durationSeries,caption:"Duração registrada"},
  {label:"Água média",v:waterHistory.length?fmt(waterHistory.reduce((n,x)=>n+x.totalMl,0)/waterHistory.length/1000,2):"—",unit:waterHistory.length?"L/dia":"",color:"#259ede",icon:Droplets,series:waterSeries,caption:waterHistory.length+(waterHistory.length===1?" dia registrado":" dias registrados")},
  {label:"Refeições",v:mealHistory.length?mealHistory.reduce((n,x)=>n+x.completedMeals,0):"—",unit:"",color:"#39a878",icon:Utensils,series:mealSeries,caption:mealHistory.length+(mealHistory.length===1?" dia registrado":" dias registrados")},
- ].map(({label,v,unit,color,icon:Icon,caption,series})=><div className="health-metric" key={label}><span className="metric-label"><Icon size={17} style={{color}}/>{label}</span><motion.div key={String(v)} initial={reduce?false:{opacity:.4,y:4}} animate={{opacity:1,y:0}}><strong>{v}</strong><small>{unit}</small></motion.div><div className="r3-metric-bottom"><p>{caption}</p><MiniCurve points={series} color={color}/></div></div>)}
+ ].map(({label,v,unit,color,icon:Icon,caption,series})=><div className="health-metric" data-metric={label} key={label}><span className="metric-label"><Icon size={17} style={{color}}/>{label}</span><motion.div key={String(v)} initial={reduce?false:{opacity:.4,y:4}} animate={{opacity:1,y:0}}><strong>{v}</strong><small>{unit}</small></motion.div><div className="r3-metric-bottom"><p>{caption}</p><MiniCurve points={series} color={color}/></div></div>)}
  </div>
  <div className="r3-wellness-rail" aria-label="Médias dos registros de bem-estar no período">{statsFields.map(({key,label,unit,icon:Icon,color})=>{const v=average(checkins.map(c=>c[key]));return <a key={key} href="#bem-estar" title={label+" · média dos registros manuais"}><Icon size={16} style={{color}}/><span>{label}</span><b>{v===null?"—":fmt(v,1)}{v!==null&&unit?<small>{unit}</small>:null}</b></a>})}</div>
  <div className="health-instrument" aria-label="Análise muscular">

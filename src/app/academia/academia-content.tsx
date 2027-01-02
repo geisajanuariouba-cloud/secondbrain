@@ -32,6 +32,8 @@ function todayISO() {
   return todayLocalISO();
 }
 
+type CoachEntryOptions={exercise?:string;targets?:{sets:number;reps:number;rest:number};plan?:Array<{name:string;sets:number;reps:number;rest:number}>;category?:string};
+
 export default function AcademiaPage() {
   const categories = Array.from(new Set(EXERCISES.map((e) => e.category)));
   const [showForm, setShowForm] = useState(false);
@@ -39,7 +41,8 @@ export default function AcademiaPage() {
   const [form, setForm] = useState({ treino: "A", notes: "" });
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [coachOpen, setCoachOpen] = useState(false);
-  const [coachExercise, setCoachExercise] = useState<string | undefined>();
+  const [coachEntry,setCoachEntry]=useState<CoachEntryOptions>({});
+  const [manualSelection,setManualSelection]=useState<{name:string;category?:string;nonce:number}|null>(null);
   const [coachSessions, setCoachSessions] = useState<CoachSession[]>([]);
 
   function refreshHistory() {
@@ -72,8 +75,8 @@ export default function AcademiaPage() {
     localStorage.setItem(`academia-checked-${todayISO()}`, JSON.stringify(next));
   };
 
-  function openCoach(exercise?: string) {
-    setCoachExercise(exercise);
+  function openCoach(exercise?: string,options?:Omit<CoachEntryOptions,"exercise">) {
+    setCoachEntry({exercise,...options});
     setCoachOpen(true);
     setShowForm(false);
   }
@@ -124,21 +127,7 @@ export default function AcademiaPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
-      <PageHeader
-        headingLevel={2}
-        title="Academia"
-        subtitle="Treinos, fichas e evolução"
-        icon={<Dumbbell size={24} />}
-        accent="var(--c-rose)"
-        action={
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => openCoach()} className="flex items-center gap-2 rounded-xl border border-c-rose/40 bg-surface-2 px-4 py-2.5 text-sm font-bold text-c-rose transition-transform hover:scale-[1.03]"><Camera size={16}/> Treino com IA</button>
-            <button onClick={() => setShowForm((v) => !v)} className="flex items-center gap-2 rounded-xl bg-c-rose px-4 py-2.5 text-sm font-bold text-white shadow-[var(--shadow-glow)] transition-transform hover:scale-[1.03]"><Plus size={16}/> Registrar treino</button>
-          </div>
-        }
-      />
-
-      {coachOpen && <PoseCoach key={coachExercise ?? "free"} initialExercise={coachExercise} onSave={saveCoach} onClose={() => setCoachOpen(false)}/>}
+      {coachOpen && <PoseCoach key={coachEntry.exercise ?? "free"} initialExercise={coachEntry.exercise} initialTargets={coachEntry.targets} initialPlan={coachEntry.plan} initialCategory={coachEntry.category} onSave={saveCoach} onClose={() => setCoachOpen(false)} onManualExercise={(name)=>{setCoachOpen(false);setManualSelection({name,category:coachEntry.category,nonce:Date.now()});}}/>}
 
       {/* Modal de registro */}
       <AnimatePresence>
@@ -203,14 +192,14 @@ export default function AcademiaPage() {
         )}
       </AnimatePresence>
 
-      <TrainingStudio onCoach={openCoach} onHistoryChange={refreshHistory} coachNames={COACH_PROFILES.map(p=>p.name)} />
+      <TrainingStudio onCoach={openCoach} onHistoryChange={refreshHistory} coachNames={COACH_PROFILES.map(p=>p.name)} onQuickLog={()=>setShowForm(v=>!v)} manualSelection={manualSelection} />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <details className="group"><summary className="mb-3 cursor-pointer text-sm font-semibold text-text-secondary">Indicadores das fichas anteriores</summary><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard index={0} label="Treinos no mês" value={thisMonthLogs.length} icon={<Dumbbell size={18} />} accent="var(--c-rose)" />
         <StatCard index={1} label="Sequência" value={`${streak} dia${streak !== 1 ? "s" : ""}`} icon={<Flame size={18} />} accent="var(--warning)" />
         <StatCard index={2} label="Fichas ativas" value={categories.length} icon={<Dumbbell size={18} />} accent="var(--secondary)" />
         <StatCard index={3} label="Exercícios" value={EXERCISES.length} icon={<Dumbbell size={18} />} accent="var(--primary)" />
-      </div>
+      </div></details>
 
       {coachSessions.length > 0 && <Card>
         <SectionTitle>Histórico do personal IA</SectionTitle>

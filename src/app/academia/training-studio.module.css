@@ -87,3 +87,50 @@
 @media(prefers-reduced-motion:reduce){.studio *{animation:none!important;transition:none!important}}
 
 .listPanel,.detailPanel,.activityPanel,.historyPanel{box-shadow:0 5px 20px #15334208}.metricGrid>div{border:1px solid color-mix(in srgb,var(--gym-tag-border) 50%,transparent)}.studio input::placeholder{color:var(--gym-muted);opacity:.85}.studio select{color-scheme:light}:global(.dark) .studio select{color-scheme:dark}.exerciseRow:focus-within{border-color:var(--gym-accent)}@media(max-width:500px){.categoryBar{grid-template-columns:repeat(2,minmax(0,1fr))}.categoryToken{width:30px;height:30px}.category,.activeCategory{font-size:12px}.exerciseSelect small,.libraryItem span,.listFoot,.exerciseFacts,.targetGrid span,.metricGrid span{font-size:12px}.editControls{flex-wrap:wrap}}
+
+/* Performance studio: film-first, blue signature, continuous editorial surface. */
+.studio{--gym-halo:#e8f3fb;--gym-accent:#376f9f;--gym-primary:#245c89;--gym-glow:#7db4e0;--gym-button-shadow:#245c8925;--gym-button-hover:#1e4f79;--gym-selected:#e9f4ff;--gym-tag:#e9f3ffec;--gym-tag-border:#a8c9e5;--gym-tag-ink:#285b84;--gym-main:#142a3e;--gym-muted:#536e83;--gym-dim:#e6eff7;--gym-metric-start:#f5faff;--gym-metric-end:#e7f2fa;background:var(--gym-bg);padding:0;border:0;border-radius:0;box-shadow:none;gap:20px}
+:global(.dark) .studio{--gym-bg:#121c26;--gym-halo:#1d364a;--gym-accent:#8bc8f4;--gym-primary:#8ac7f3;--gym-glow:#68c2fa;--gym-button-shadow:#8ac7f325;--gym-button-hover:#a6d7fa;--gym-button-ink:#10283c;--gym-selected:#23425a;--gym-tag:#1b3b53e8;--gym-tag-border:#536f85;--gym-tag-ink:#d8edff;--gym-dim:#20384d;--gym-metric-start:#1b344b;--gym-metric-end:#172737}
+.headline{padding:2px 0 14px;border-bottom:1px solid var(--gym-track)}
+.kicker{font-size:12px;letter-spacing:0;text-transform:none;font-weight:600}.kicker span{height:6px;width:6px}
+.headline h3{font-size:clamp(22px,2.8vw,35px);margin:7px 0 0;letter-spacing:-.065em;font-weight:750}
+.headActions .primary,.headActions .secondary{padding:12px 20px;border-radius:999px}.headActions .secondary{background:var(--gym-selected);color:var(--gym-accent);border:0}
+.categoryBar{display:flex;gap:0;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--gym-track);padding-bottom:3px}
+.category,.activeCategory{flex:1;min-width:130px;background:transparent;border:0;border-radius:0;padding:12px 10px 16px;position:relative}.activeCategory{background:transparent;color:var(--gym-accent);box-shadow:inset 0 -3px 0 var(--gym-accent)}
+.categoryToken{background:var(--gym-selected);border-radius:50%;color:var(--gym-accent);height:36px;width:36px}.activeCategory .categoryToken{background:var(--gym-primary);color:var(--gym-button-ink)}
+.cockpit{grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);grid-template-areas:"film list";align-items:start;gap:32px}
+.detailPanel{grid-area:film}.listPanel{grid-area:list}
+.detailPanel,.listPanel,.activityPanel,.historyPanel{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0}
+.listPanel{position:relative;padding-left:24px;border-left:1px solid var(--gym-track);min-height:100%}
+.cardHeader h4{font-size:clamp(19px,2vw,27px);letter-spacing:-.045em}
+.detailBadge{font-size:11px;font-weight:600;letter-spacing:0;text-transform:none}
+.exerciseRow{border:0;border-bottom:1px solid var(--gym-track);border-radius:0;background:transparent;padding:4px 0}
+.exerciseSelected{background:var(--gym-selected);border-radius:12px;box-shadow:none;border-bottom-color:transparent}
+.exerciseSelect{grid-template-columns:76px minmax(0,1fr) 20px;padding:10px;gap:14px}.thumbnail{height:64px;border-radius:8px}
+.exerciseSelect strong{font-size:14px}.setDots span{height:5px;width:19px}
+.visualStage{height:clamp(280px,39vw,500px);border:0;border-radius:22px;background:linear-gradient(125deg,#ecf3f8,#e4edf5);box-shadow:0 12px 30px #284a6820}
+:global(.dark) .visualStage{background:#0d171f;box-shadow:0 12px 30px #0003}
+.visualStage>div:first-child{width:100%;height:100%;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.exerciseVideo{width:100%;height:100%;display:block;object-fit:contain;object-position:center}
+.videoThumb{width:100%;height:100%;display:block;object-fit:cover;object-position:center}
+.stageTags{top:14px;left:14px;right:14px}.stageTags span{border:0;background:#fffdf4;box-shadow:0 5px 12px #0002;color:#254a69;padding:8px 11px;font-size:11px}
+.stageTags span .muscleDot{background:#307aa9;box-shadow:none}.stageTags button{background:#fff;color:#254a69;box-shadow:0 6px 16px #0003;border:0}
+.stageInfo{bottom:12px;pointer-events:none;left:12px;right:12px;justify-content:flex-start}
+.stageInfo span{background:#f6faffeb;color:#254a69;font-weight:600;font-size:11px;padding:7px 10px}
+.mediaCredit{display:flex;flex-wrap:wrap;gap:3px;font-size:10px;color:var(--gym-muted);padding:8px 2px;line-height:1.45;align-items:center}
+.mediaCredit a{color:var(--gym-accent);text-decoration:underline;text-underline-offset:2px;display:inline-flex;align-items:center;gap:3px}
+.kneeSequence{width:100%;height:100%;display:grid;grid-template-columns:1fr;align-content:center;gap:5px;padding:12px;background:#182330;color:#e9f3ff;overflow:auto}
+.kneeSequence figure{margin:0;display:flex;flex-direction:column;gap:2px;align-items:center;min-height:0}.kneeSequence img{max-height:clamp(70px,11vw,170px);width:100%;object-fit:contain}.kneeSequence figcaption{font-size:10px}.kneeSequence small{text-align:center;color:#b1c8e1;font-size:11px}
+.mediaFallback{height:100%;width:100%;display:grid;place-items:center;align-content:center;gap:8px;color:var(--gym-muted);text-align:center}.mediaFallback img{height:70%;max-width:100%;object-fit:contain}
+.exerciseFacts{margin:4px 0 15px;padding-bottom:14px;border-bottom:1px solid var(--gym-track);font-size:12px}
+.setBox{background:transparent;padding:0;gap:15px}
+.targetGrid,.metricGrid{gap:0}.targetGrid>div,.metricGrid>div{background:transparent;border:0;border-left:1px solid var(--gym-track);border-radius:0;padding:12px 18px}.targetGrid>div:first-child,.metricGrid>div:first-child{border-left:0;padding-left:0}
+.targetGrid strong{font-size:34px;letter-spacing:-.07em}
+.metrics{border-top:1px solid var(--gym-track);padding-top:22px;gap:25px}
+.historyPanel{border-left:1px solid var(--gym-track);padding-left:24px}
+.recentList>div{background:transparent;border-bottom:1px solid var(--gym-track);border-radius:0}
+@media(max-width:900px){.cockpit{grid-template-columns:minmax(0,1fr);grid-template-areas:"film" "list";gap:22px}.listPanel,.historyPanel{border-left:0;padding-left:0;border-top:1px solid var(--gym-track);padding-top:16px}.visualStage{height:clamp(240px,64vw,420px)}.exerciseSelect{grid-template-columns:65px minmax(0,1fr) 18px;padding:8px}.headline h3{font-size:25px}.stageTags{top:8px;left:8px;right:8px}.stageTags span{font-size:10px}.stageInfo{bottom:7px}.stageInfo span{font-size:10px}.kneeSequence img{max-height:90px}.metricGrid>div{padding-left:12px}.categoryBar{display:flex}.category,.activeCategory{min-width:140px}}
+.quickLog{font-size:12px;color:var(--gym-accent);display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:5px 12px;border-radius:999px}
+.quickLog:hover{background:var(--gym-selected)}
+@media(max-width:600px){.headActions .primary,.headActions .secondary{padding:10px 12px;font-size:11px;flex:1 1 145px;white-space:normal}.headActions .quickLog{min-width:110px}}
+.visualStage:has(video[controls]) .stageInfo{bottom:50px}

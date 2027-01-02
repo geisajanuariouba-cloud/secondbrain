@@ -33,8 +33,15 @@ const mealVisuals = {
   "ceia": {icon:Apple, color:"#957259",background:"#f6e6d7"},
 };
 type ExtendedMealLog = MealLogEntry & { stockDebits?: Record<string,number>; legacyStockHandled?: boolean };
-function MealArt({id}:{id:string}) {
+const mealPhotoPositions: Record<string,string> = {
+  "cafe-manha":"0% 0%", "lanche-manha":"100% 0%", "almoco":"0% 50%",
+  "cafe-tarde":"100% 50%", "jantar":"0% 100%", "pre-treino":"100% 100%", "ceia":"100% 0%",
+};
+function MealArt({id,feature=false}:{id:string;feature?:boolean}) {
   const imageId=Object.hasOwn(mealVisuals,id)?id:"almoco";
+  if(mealPhotoPositions[imageId]){
+    return <div aria-hidden="true" className={`ns-photo-art ${feature?"ns-photo-feature":""}`} style={{backgroundImage:`url(/health/food-r5-${imageId==="ceia"?"lanche-manha":imageId}.webp)`}}/>;
+  }
   return <img src={`/health/food-${imageId}.svg`} alt="" aria-hidden="true" loading="lazy" decoding="async" width={400} height={348}/>;
 }
 function MealHistory({today,revision,period,setPeriod}:{today:string;revision:number;period:HealthPeriod;setPeriod:(p:HealthPeriod)=>void}) {
@@ -408,6 +415,10 @@ export default function AlimentacaoPage() {
   const todayMeasurement = measurements.find((m) => m.date === today);
   const meals = isTrainingDay ? MEAL_PLAN : MEAL_PLAN.filter((m) => !m.onlyTraining);
 
+  const featuredMeal=meals.find(m=>m.id===expanded)??meals.find(m=>m.id==="almoco")??meals[0];
+  const mealsOnly=meals.filter(m=>m.id!=="suplementacao");
+  const loggedPlanned=mealsOnly.filter(m=>mealLogs[m.id]?.done).length;
+
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
@@ -417,9 +428,9 @@ export default function AlimentacaoPage() {
         title="Alimentação"
         subtitle="Plano, diário e estoque integrados"
         icon={<Utensils size={24} />}
-        accent="var(--c-green)"
+        accent="var(--c-blue)"
         action={
-          <Badge color="var(--c-green)">{todayStats.completedMeals} refeições registradas</Badge>
+          <Badge color="var(--c-blue)">{todayStats.completedMeals} refeições registradas</Badge>
         }
       />
 
@@ -452,14 +463,12 @@ export default function AlimentacaoPage() {
       {/* ─── HOJE ───────────────────────────────────────────────────────────── */}
       {tab === "hoje" && (
         <>
-          <section className="ns-hero" aria-label="Resumo alimentar">
-            <div>
-              <span className="ns-kicker">DIÁRIO · {new Date(today+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</span>
-              <h3>Seu dia à mesa.</h3>
-              <div className="ns-record"><motion.strong key={todayStats.completedMeals} initial={{opacity:0,y:5}} animate={{opacity:1,y:0}}>{todayStats.completedMeals}</motion.strong><span>refeições registradas</span></div>
-              <div className="ns-meal-progress" aria-label="Refeições do plano">
-                {meals.filter(m=>m.id!=="suplementacao").map(m=>{const Icon=mealVisuals[m.id as keyof typeof mealVisuals]?.icon??Utensils;const done=!!mealLogs[m.id]?.done;return <motion.button key={m.id} title={m.name} aria-label={m.name+" — "+(done?"registrado":"não registrado")} aria-pressed={done} onClick={()=>{setExpanded(m.id);document.getElementById("meal-"+m.id)?.scrollIntoView({behavior:reduced?"instant":"smooth",block:"nearest"})}} className="ns-step" whileTap={reduced?undefined:{scale:.94}}><Icon size={17}/>{done&&<Check size={12}/>}</motion.button>})}
-              </div>
+          <section className="ns-hero ns-editorial" aria-label="Resumo alimentar">
+            <div className="ns-hero-copy">
+              <span className="ns-kicker">DIÁRIO ALIMENTAR / {new Date(today+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</span>
+              <h3>À mesa.<br/><span>Hoje.</span></h3>
+              <div className="ns-record"><motion.strong key={todayStats.completedMeals} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}}>{todayStats.completedMeals}</motion.strong><span>refeições<br/>registradas</span></div>
+              <div className="ns-hero-ruler" aria-label={`${loggedPlanned} refeições do plano registradas`}>{mealsOnly.map(m=><i key={m.id} className={mealLogs[m.id]?.done?"done":""}/>)}</div>
               <div className="ns-action-row">
                 <button className="ns-action" onClick={()=>{setIsTrainingDay(!isTrainingDay);localStorage.setItem(`alimentacao-training-${today}`,String(!isTrainingDay))}} aria-pressed={isTrainingDay}><Dumbbell size={15}/>{isTrainingDay?"Dia de treino ativo":"Dia de treino"}{isTrainingDay&&<Check size={14}/>}</button>
                 <button onClick={()=>setShowNutrition(v=>!v)} aria-expanded={showNutrition} className="ns-action"><BookOpen size={15}/> Nutrição</button>
@@ -467,48 +476,46 @@ export default function AlimentacaoPage() {
               </div>
               <AnimatePresence>{showNutrition&&<motion.div initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}} className="overflow-hidden">
                 <div className="ns-nutrients">{[{label:"Energia declarada",value:consumedMacros.kcal,unit:"kcal"},{label:"Proteína",value:consumedMacros.p,unit:"g"},{label:"Carboidrato",value:consumedMacros.c,unit:"g"},{label:"Gordura",value:consumedMacros.g,unit:"g"}].map(v=><div key={v.label}><small>{v.label}</small><b>{todayStats.macroKnownCount?v.value:"—"} {v.unit}</b></div>)}</div>
-                <p className="mt-2 text-xs text-text-muted">Valores do plano ou informados por você. Entradas sem dados não são estimadas.</p>
+                <p className="mt-2 text-xs text-text-muted">Valores do plano ou informados por você.</p>
               </motion.div>}</AnimatePresence>
             </div>
-            <div className="ns-art-stage"><MealArt id={expanded??"almoco"}/><p>Ilustração do plano</p></div>
+            <div className="ns-hero-visual">
+              <AnimatePresence mode="wait" initial={false}><motion.div key={featuredMeal?.id} initial={{opacity:0,scale:.98}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:1.02}} transition={{duration:reduced?0:.25}} className="ns-visual-image"><MealArt id={featuredMeal?.id??"almoco"} feature/></motion.div></AnimatePresence>
+              <div className="ns-visual-caption"><span>NO SEU PLANO</span><strong>{featuredMeal?.name}</strong><small>Imagem ilustrativa</small></div>
+            </div>
           </section>
-          <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold tracking-tight">Seu plano e diário</h3><span className="text-xs text-text-muted">Registre de acordo com sua rotina.</span></div>
-          <div className="ns-list">
+          <div className="ns-rail-heading"><div><span className="ns-kicker">SEU PLANO</span><h3>Refeições do dia</h3></div><small>Deslize para explorar</small></div>
+          <div className="ns-meal-rail" aria-label="Refeições do dia">
             {meals.map((meal,i)=>{
-              const log=mealLogs[meal.id], isDone=!!log?.done, isExpanded=expanded===meal.id, isDifferent=differentMode===meal.id;
-              const form=differentForms[meal.id]??{description:"",kcal:"",p:"",c:"",g:""};
-              return <motion.article id={"meal-"+meal.id} layout={!reduced} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{delay:reduced?0:i*.03}} key={meal.id} className="ns-meal-row">
-                <div className="ns-meal-main">
-                  <button className="ns-meal-illustration" onClick={()=>setExpanded(isExpanded?null:meal.id)} aria-expanded={isExpanded} aria-label={meal.name+" — detalhes"}><MealArt id={meal.id}/></button>
-                  <div className="min-w-0">
-                    <button className="ns-meal-name" onClick={()=>setExpanded(isExpanded?null:meal.id)}>{meal.name}</button>
-                    <p className="ns-meal-description">{isDone&&!log.usedPlan&&log.customDescription?log.customDescription:meal.items.slice(0,3).map(item=>item.name).join(" · ")}</p>
-                    <span className={`ns-meal-status ${isDone?"done":""}`}>{isDone?<><Check size={13}/> Registrado {log.doneAt?new Date(log.doneAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}</>:meal.optional?"Opcional":meal.onlyTraining?"Plano de treino":"Plano salvo"}</span>
-                  </div>
+              const log=mealLogs[meal.id], isDone=!!log?.done, active=expanded===meal.id;
+              return <motion.article id={"meal-"+meal.id} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{delay:reduced?0:i*.03}} key={meal.id} className={`ns-rail-card ${active?"active":""}`}>
+                <button className="ns-rail-image" onClick={()=>setExpanded(active?null:meal.id)} aria-expanded={active} aria-label={meal.name+" — detalhes"}><MealArt id={meal.id}/><span className="ns-rail-index">{String(i+1).padStart(2,"0")}</span></button>
+                <div className="ns-rail-text"><button className="ns-meal-name" onClick={()=>setExpanded(active?null:meal.id)}>{meal.name}</button>
                   <motion.button whileTap={reduced?undefined:{scale:.9}} onClick={()=>markDone(meal.id)} aria-label={isDone?"Desfazer "+meal.name:"Registrar "+meal.name} aria-pressed={isDone} className="ns-log"><Check size={19} strokeWidth={isDone?2.7:1.6}/></motion.button>
                 </div>
-                <div className="ns-row-actions">
-                  <button onClick={()=>setExpanded(isExpanded?null:meal.id)}>{isExpanded?"Fechar":"Ingredientes"}{isExpanded?<ChevronUp size={14}/>:<ChevronDown size={14}/>}</button>
-                  <button onClick={()=>{setExpanded(meal.id);setDifferentMode(meal.id)}}>Comi diferente</button>
-                </div>
-                <AnimatePresence>{isExpanded&&<motion.div initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}} className="overflow-hidden">
-                  <div className="mt-3 rounded-xl bg-surface-2 p-2">
-                    <p className="px-1 text-xs font-semibold text-text-muted">Itens do plano existente</p>
-                    <div className="mt-1 space-y-1">{meal.items.map(item=><div key={item.name} className="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-surface px-2 py-2 text-xs"><span className="min-w-0">{item.name}</span><span className="text-text-muted">{item.qty}</span></div>)}</div>
-                  </div>
-                  {isDifferent&&<div className="mt-3 space-y-2 rounded-xl border border-border p-3">
-                    <p className="text-xs font-semibold">O que você comeu?</p>
-                    <textarea aria-label="Descrição da refeição" autoFocus rows={2} placeholder="Descreva sua refeição" value={form.description} onChange={e=>setDifferentForms(p=>({...p,[meal.id]:{...form,description:e.target.value}}))} className="w-full resize-none rounded-lg bg-surface-2 p-3 text-sm outline-none"/>
-                    <details className="text-xs"><summary className="cursor-pointer text-text-muted">Informações nutricionais (opcional)</summary><div className="grid grid-cols-2 gap-2 mt-2">{[{key:"kcal",label:"kcal"},{key:"p",label:"Proteína (g)"},{key:"c",label:"Carboidratos (g)"},{key:"g",label:"Gordura (g)"}].map(({key,label})=><label key={key} className="text-text-muted">{label}<input min={0} type="number" step="any" value={(form as Record<string,string>)[key]} onChange={e=>setDifferentForms(p=>({...p,[meal.id]:{...form,[key]:e.target.value}}))} className="mt-1 w-full rounded-lg bg-surface-2 p-2 text-text"/></label>)}</div><p className="mt-1">Sem dados completos, o registro fica apenas descritivo.</p></details>
-                    <div className="flex gap-2"><button onClick={()=>saveDifferent(meal.id)} disabled={!form.description.trim()} className="flex-1 min-h-10 rounded-xl bg-[#c1dfc8] text-[#214834] text-sm font-bold disabled:opacity-40">Salvar registro</button><button aria-label="Cancelar refeição personalizada" onClick={()=>setDifferentMode(null)} className="grid w-10 place-items-center rounded-xl bg-surface-2"><X size={16}/></button></div>
-                  </div>}
-                </motion.div>}</AnimatePresence>
+                <p className="ns-meal-description">{isDone&&!log.usedPlan&&log.customDescription?log.customDescription:meal.items.slice(0,2).map(item=>item.name).join(" · ")}</p>
+                <span className={`ns-meal-status ${isDone?"done":""}`}>{isDone?<><Check size={13}/> {log.doneAt?new Date(log.doneAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Registrado"}</>:meal.optional?"Opcional":meal.onlyTraining?"Plano de treino":"Plano salvo"}</span>
+                <div className="ns-row-actions"><button onClick={()=>setExpanded(active?null:meal.id)}>{active?"Fechar":"Ingredientes"}{active?<ChevronUp size={14}/>:<ChevronDown size={14}/>}</button><button onClick={()=>{setExpanded(meal.id);setDifferentMode(meal.id)}}>Comi diferente</button></div>
               </motion.article>
             })}
           </div>
+          <AnimatePresence>{expanded&&featuredMeal&&meals.some(m=>m.id===expanded)&&(()=>{
+            const meal=featuredMeal, isDifferent=differentMode===meal.id, form=differentForms[meal.id]??{description:"",kcal:"",p:"",c:"",g:""};
+            return <motion.section key={meal.id} id="ns-meal-details" className="ns-detail-sheet" initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}}>
+              <div className="ns-detail-heading"><div><span className="ns-kicker">ITENS DO PLANO</span><h3>{meal.name}</h3></div><button onClick={()=>{setExpanded(null);setDifferentMode(null)}} aria-label="Fechar detalhes da refeição"><X size={19}/></button></div>
+              <div className="ns-ingredient-list">{meal.items.map(item=><div key={item.name}><span>{item.name}</span><b>{item.qty}</b></div>)}</div>
+              {!isDifferent&&<button className="ns-action" onClick={()=>setDifferentMode(meal.id)}>Comi diferente</button>}
+              {isDifferent&&<div className="mt-3 space-y-2 rounded-xl border border-border p-3">
+                <p className="text-xs font-semibold">O que você comeu?</p>
+                <textarea aria-label="Descrição da refeição" autoFocus rows={2} placeholder="Descreva sua refeição" value={form.description} onChange={e=>setDifferentForms(p=>({...p,[meal.id]:{...form,description:e.target.value}}))} className="w-full resize-none rounded-lg bg-surface-2 p-3 text-sm outline-none"/>
+                <details className="text-xs"><summary className="cursor-pointer text-text-muted">Informações nutricionais (opcional)</summary><div className="grid grid-cols-2 gap-2 mt-2">{[{key:"kcal",label:"kcal"},{key:"p",label:"Proteína (g)"},{key:"c",label:"Carboidratos (g)"},{key:"g",label:"Gordura (g)"}].map(({key,label})=><label key={key} className="text-text-muted">{label}<input min={0} type="number" step="any" value={(form as Record<string,string>)[key]} onChange={e=>setDifferentForms(p=>({...p,[meal.id]:{...form,[key]:e.target.value}}))} className="mt-1 w-full rounded-lg bg-surface-2 p-2 text-text"/></label>)}</div><p className="mt-1">Sem dados completos, o registro fica apenas descritivo.</p></details>
+                <div className="flex gap-2"><button onClick={()=>saveDifferent(meal.id)} disabled={!form.description.trim()} className="ns-action ns-action-primary flex-1 disabled:opacity-40">Salvar registro</button><button aria-label="Cancelar refeição personalizada" onClick={()=>setDifferentMode(null)} className="grid w-10 place-items-center rounded-xl bg-surface-2"><X size={16}/></button></div>
+              </div>}
+            </motion.section>
+          })()}</AnimatePresence>
           <section className="ns-free">
             <h3 className="font-bold">Refeições livres</h3>
-            <form className="mt-3 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();addFreeMeal()}}><input aria-label="Outra refeição" placeholder="Ex.: café com leite" value={freeMeal} onChange={e=>setFreeMeal(e.target.value)} className="min-w-[140px] flex-1 rounded-xl bg-surface-2 p-3 text-sm outline-none"/><button disabled={!freeMeal.trim()} className="flex min-h-11 items-center gap-2 rounded-xl bg-[#c1dfc8] px-4 text-sm font-semibold text-[#214834] disabled:opacity-40"><Plus size={15}/> Registrar</button></form>
+            <form className="mt-3 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();addFreeMeal()}}><input aria-label="Outra refeição" placeholder="Ex.: café com leite" value={freeMeal} onChange={e=>setFreeMeal(e.target.value)} className="min-w-[140px] flex-1 rounded-xl bg-surface-2 p-3 text-sm outline-none"/><button disabled={!freeMeal.trim()} className="ns-action ns-action-primary disabled:opacity-40"><Plus size={15}/> Registrar</button></form>
             <div className="mt-3 grid gap-2 md:grid-cols-2">{Object.entries(mealLogs).filter(([id,l])=>!MEAL_PLAN.some(m=>m.id===id)&&l.done).map(([id,log])=><div key={id} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3"><Coffee size={17}/><p className="flex-1 text-sm break-words">{log.customDescription??"Refeição"}</p><button aria-label="Desfazer refeição livre" className="grid h-9 w-9 place-items-center rounded-lg" onClick={()=>resetMeal(id)}><X size={15}/></button></div>)}</div>
           </section>
         </>
@@ -525,7 +532,7 @@ export default function AlimentacaoPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="ns-pantry">
             {stock.map((s) => {
               const isLow = s.current <= s.alertAt;
               const isEditing = editingStock === s.id;
@@ -533,9 +540,9 @@ export default function AlimentacaoPage() {
               const alreadyInList = shopping.some((i) => i.stockId === s.id && !i.done);
 
               return (
-                <Card key={s.id} className={isLow ? "border-warning/40" : ""}>
+                <Card key={s.id} className={`ns-stock-row ${isLow?"low":""}`}>
                   <div className="flex items-start gap-2">
-                    <span className="text-xl">{s.emoji}</span>
+                    <span className="ns-stock-food">{s.emoji}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1">
                         <p className="truncate text-sm font-semibold">{s.name}</p>
@@ -575,7 +582,7 @@ export default function AlimentacaoPage() {
                       )}
 
                       <div className="mt-1.5">
-                        <ProgressBar value={pctFull} color={isLow ? "var(--warning)" : "var(--c-green)"} />
+                        <ProgressBar value={pctFull} color={isLow ? "var(--warning)" : "var(--c-blue)"} />
                       </div>
 
                       {s.alertAt > 0 && (

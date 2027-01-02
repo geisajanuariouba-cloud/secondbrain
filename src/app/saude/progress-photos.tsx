@@ -1,10 +1,10 @@
 "use client";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import "./progress-photos.css";
 import { AnimatePresence, motion } from "framer-motion";
-import { Camera, Image as ImageIcon, ScanLine, ShieldCheck, CalendarDays, Plus, ArrowLeftRight, Eye, Trash2, Pencil, X, ChevronRight, LoaderCircle, Download } from "lucide-react";
+import { Camera, Image as ImageIcon, ScanLine, ShieldCheck, CalendarDays, Plus, ArrowLeftRight, Eye, Columns2, Grid2X2, Aperture, ArrowUpRight, Trash2, Pencil, X, ChevronRight, LoaderCircle, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { todayLocalISO } from "@/lib/date-utils";
 import { comparablePair, deleteHealthPhoto, getHealthPhotos, isAcceptedPhoto, PHOTO_ANGLES, photoToSilhouette, photoWeeks, putHealthPhoto, type HealthPhoto, type PhotoAngle, validPhotoDate } from "@/lib/health-photos";
@@ -19,24 +19,44 @@ function useObjectUrl(blob?:Blob|null){
   },[blob]);
   return entry&&entry.blob===blob?entry.url:"";
 }
-/** A neutral placeholder symbol, never a representation or measurement of the user. */
+/** Optical motif for empty photo slots. Decorative, never a person or body measurement. */
 function EmptyPhotoMark(){
-  return <svg className="pp-empty-mark" width="120" height="178" viewBox="0 0 120 178" aria-hidden="true" fill="none">
-    <ellipse className="pp-placeholder-orbit" cx="60" cy="159" rx="45" ry="14" stroke="currentColor" strokeWidth=".7"/>
-    <ellipse className="pp-placeholder-orbit" cx="60" cy="159" rx="32" ry="10" stroke="currentColor" strokeWidth=".7" strokeDasharray="2 4"/>
-    <path d="M60 9v150M14 87h92" stroke="currentColor" strokeWidth=".6" strokeDasharray="2 5" opacity=".42"/>
-    <circle cx="60" cy="27" r="15" fill="currentColor" fillOpacity=".09" stroke="currentColor" strokeWidth="1"/>
-    <path d="M39 49Q60 39 81 49L86 82 92 103Q94 111 86 112Q83 112 81 107L71 83L74 97L73 145Q73 155 66 155L60 107 54 155Q47 155 47 145L46 97 49 83 39 107Q37 112 34 112Q26 111 28 103L34 82Z" fill="currentColor" fillOpacity=".08" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round"/>
-    <path d="M10 28V12h16m84 16V12H94M10 140v18h16m84-18v18H94" stroke="currentColor" strokeWidth=".9" strokeLinecap="round" opacity=".55"/>
+  const id=useId().replace(/:/g,"");
+  return <svg className="pp-empty-mark" width="250" height="250" viewBox="0 0 260 260" aria-hidden="true" fill="none">
+    <defs>
+      <radialGradient id={id+"halo"}><stop stopColor="var(--pp-lens-lit)" stopOpacity=".96"/><stop offset=".55" stopColor="var(--pp-lens-lit)" stopOpacity=".32"/><stop offset="1" stopColor="var(--pp-lens-lit)" stopOpacity="0"/></radialGradient>
+      <linearGradient id={id+"rim"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#f5fbff"/><stop offset=".26" stopColor="#a2c5e7"/><stop offset=".56" stopColor="#416b9d"/><stop offset="1" stopColor="#162d53"/></linearGradient>
+      <radialGradient id={id+"glass"} cx=".37" cy=".28"><stop stopColor="#c9e1fa" stopOpacity=".8"/><stop offset=".42" stopColor="#699acf" stopOpacity=".8"/><stop offset=".76" stopColor="#214b85"/><stop offset="1" stopColor="#132d54"/></radialGradient>
+      <linearGradient id={id+"blade"} x1=".1" y1="0" x2=".84" y2="1"><stop stopColor="#709fce"/><stop offset=".5" stopColor="#345d91"/><stop offset="1" stopColor="#19365d"/></linearGradient>
+      <linearGradient id={id+"shine"}><stop stopColor="white" stopOpacity=".75"/><stop offset="1" stopColor="#c5ddfa" stopOpacity="0"/></linearGradient>
+      <filter id={id+"shadow"} x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="12" stdDeviation="13" floodColor="#0e2d54" floodOpacity=".28"/></filter>
+    </defs>
+    <circle cx="130" cy="130" r="128" fill={`url(#${id}halo)`}/>
+    <circle cx="130" cy="130" r="116" stroke="currentColor" strokeWidth=".5" opacity=".36"/>
+    <circle className="pp-optical-ticks" cx="130" cy="130" r="108" stroke="currentColor" strokeDasharray="1 8" strokeWidth="2" opacity=".6"/>
+    <path d="M130 8v21m0 202v21M8 130h21m202 0h21" stroke="currentColor" strokeWidth=".7" opacity=".55"/>
+    <g filter={`url(#${id}shadow)`}>
+      <circle cx="130" cy="130" r="92" fill={`url(#${id}rim)`} stroke="#9bbfe3" strokeWidth="1.6"/>
+      <circle cx="130" cy="130" r="84" fill="#203d66"/>
+      <circle cx="130" cy="130" r="76" fill={`url(#${id}glass)`} stroke="#b5d0ed" strokeWidth=".6"/>
+      <circle cx="130" cy="130" r="68" fill="#0a1f3e" stroke="#87b1dd" strokeWidth="1" opacity=".96"/>
+      <g className="pp-aperture-blades">
+        {Array.from({length:6},(_,i)=><path key={i} transform={`rotate(${i*60} 130 130)`} d="M130 66Q172 66 187 101L146 131 107 104Z" fill={`url(#${id}blade)`} stroke="#8cb8e0" strokeOpacity=".38" strokeWidth=".8"/>)}
+      </g>
+      <path d="M130 105 152 117 152 143 130 156 108 143 108 117Z" fill="#102742" stroke="#4477ae" strokeWidth="1.2"/>
+      <path d="M73 99Q107 51 162 75" stroke={`url(#${id}shine)`} strokeWidth="4" strokeLinecap="round"/>
+      <circle cx="104" cy="98" r="13" fill="#92c7ed" opacity=".16"/>
+      <circle cx="155" cy="161" r="6" fill="#aacdf4" opacity=".25"/>
+    </g>
   </svg>;
 }
 function PhotoFrame({photo,original,title}:{photo?:HealthPhoto;original:boolean;title:string}){
   const url=useObjectUrl(photo?(original?photo.original:photo.silhouette):null);
   const reduced=useHealthReducedMotion();
   return <figure className="pp-frame">
-    <figcaption className="pp-frame-caption"><span>{title}</span>{photo&&<time dateTime={photo.date}>{dateLabel(photo.date)}</time>}</figcaption>
+    <figcaption className="pp-frame-caption"><span><i>{title.endsWith("A")?"01":"02"}</i>{title}</span>{photo&&<time dateTime={photo.date}>{dateLabel(photo.date)}</time>}</figcaption>
     <div className={"pp-stage"+(url?" pp-stage-filled":"")}>
-      <span className="pp-corner pp-corner-tl"/><span className="pp-corner pp-corner-tr"/><span className="pp-corner pp-corner-bl"/><span className="pp-corner pp-corner-br"/>
+      <span className="pp-stage-grid" aria-hidden="true"/><span className="pp-corner pp-corner-tl"/><span className="pp-corner pp-corner-tr"/><span className="pp-corner pp-corner-bl"/><span className="pp-corner pp-corner-br"/>
       <AnimatePresence mode="wait">
         {url?<motion.div key={photo?.id+String(original)} initial={reduced?false:{opacity:0,scale:.985}} animate={{opacity:1,scale:1}} exit={{opacity:0}} transition={{duration:.24}} className="pp-image">
           {/* Object-URL only. Never send a photo to an image optimizer. */}
@@ -45,12 +65,25 @@ function PhotoFrame({photo,original,title}:{photo?:HealthPhoto;original:boolean;
         </motion.div>:<motion.div key="empty" initial={false} animate={{opacity:1}} className="pp-empty">
           {photo?<ScanLine size={38} strokeWidth={1.1}/>:<EmptyPhotoMark/>}
           <p>{photo?"Silhueta ainda não disponível":"Sem registro nesta data"}</p>
-          {!photo&&<small>Ilustração genérica</small>}
+          {!photo&&<small>Use uma foto do seu diário.</small>}
         </motion.div>}
       </AnimatePresence>
       {photo&&url&&<span className="pp-stage-index">{original?"ORIGINAL":"SILHUETA"}</span>}
     </div>
   </figure>;
+}
+function GalleryPhoto({photo,original,onSelect,onEdit,onDelete,onDownload}:{photo:HealthPhoto;original:boolean;onSelect:()=>void;onEdit:()=>void;onDelete:()=>void;onDownload:()=>void}){
+  const url=useObjectUrl(original?photo.original:photo.silhouette);
+  const reduced=useHealthReducedMotion();
+  return <motion.article className="pp-gallery-item" initial={reduced?false:{opacity:0,y:9}} animate={{opacity:1,y:0}} transition={{duration:.26}}>
+    <button type="button" className="pp-gallery-print" aria-label={`Comparar registro de ${dateLabel(photo.date)}`} onClick={onSelect}>
+      {url?// eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt={original?"Original do registro da galeria":"Silhueta do registro da galeria"} draggable={false} loading="lazy"/>:<span className="pp-gallery-missing"><ScanLine size={31} strokeWidth={1.3}/> Silhueta indisponível</span>}
+      <span className="pp-gallery-label">{PHOTO_ANGLES.find(a=>a.id===photo.angle)?.label}<ArrowUpRight size={16}/></span>
+    </button>
+    <div className="pp-gallery-caption"><time dateTime={photo.date}>{dateLabel(photo.date)}</time><div><IconButton label="Editar registro" onClick={onEdit}><Pencil size={15}/></IconButton>{url&&<IconButton label={original?"Baixar original":"Baixar silhueta"} onClick={onDownload}><Download size={15}/></IconButton>}<IconButton label="Remover registro" onClick={onDelete}><Trash2 size={15}/></IconButton></div></div>
+    {photo.notes&&<p>{photo.notes}</p>}
+  </motion.article>;
 }
 function IconButton({label,onClick,children}:{label:string;onClick:()=>void;children:React.ReactNode}){
   return <button title={label} aria-label={label} onClick={onClick} type="button" className="pp-icon-btn">{children}</button>;
@@ -58,6 +91,7 @@ function IconButton({label,onClick,children}:{label:string;onClick:()=>void;chil
 export default function ProgressPhotos(){
   const [rows,setRows]=useState<HealthPhoto[]>([]);
   const [angle,setAngle]=useState<PhotoAngle>("frente");
+  const [mode,setMode]=useState<"compare"|"gallery">("compare");
   const [before,setBefore]=useState("");
   const [after,setAfter]=useState("");
   const [original,setOriginal]=useState(false);
@@ -87,7 +121,7 @@ export default function ProgressPhotos(){
     alive.current=true;
     let disposed=false,version=0,timer:number|undefined;
     const reset=(reason="")=>{
-      accountRef.current=null;setAccount(null);setRows([]);setBefore("");setAfter("");setOriginal(false);setDraftFile(null);setDraftNotes("");setEditor(null);setRemove(null);setBusy(false);setMessage("");setError(reason);setLoaded(false);
+      accountRef.current=null;setAccount(null);setRows([]);setBefore("");setAfter("");setOriginal(false);setMode("compare");setDraftFile(null);setDraftNotes("");setEditor(null);setRemove(null);setBusy(false);setMessage("");setError(reason);setLoaded(false);
     };
     const fail=()=>{reset("Entre na sua conta para abrir este diário privado.");setLoaded(true);};
     try{
@@ -198,21 +232,32 @@ export default function ProgressPhotos(){
     anchor.href=url;anchor.download=`acompanhamento-${photo.date}-${photo.angle}.${original?(photo.original.type.split("/")[1]||"jpg"):"png"}`;
     anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),5000);
   };
+  const selectPhoto=(photo:HealthPhoto)=>{
+    setAngle(photo.angle);setAfter(photo.id);setBefore(rows.find(r=>r.angle===photo.angle&&r.date<photo.date)?.id??"");setMode("compare");
+  };
   return <section id="acompanhamento-fotos" className="pp-journal" aria-labelledby="pp-title">
     <header className="pp-header">
-      <div><p className="pp-kicker"><span className="pp-live-dot"/> DIÁRIO PRIVADO</p>
-      <h2 id="pp-title">Acompanhamento visual</h2><p className="pp-subtitle">Escolha duas datas para revisitar seus registros semanais.</p></div>
-      <button disabled={!loaded||!account||busy} type="button" onClick={()=>openEditor("new")} className="pp-primary"><Plus size={18}/> Novo registro</button>
+      <div className="pp-header-title"><p className="pp-kicker"><span className="pp-live-dot"/> DIÁRIO DE EVOLUÇÃO <span className="pp-kicker-divider"/> <ShieldCheck size={13}/> PRIVADO</p>
+      <h2 id="pp-title">Acompanhamento <span>visual</span></h2><p className="pp-subtitle">Cada semana, um novo registro da sua jornada.</p></div>
+      <div className="pp-header-action"><span><Aperture size={18} strokeWidth={1.4}/> REGISTROS DE IMAGEM</span><button disabled={!loaded||!account||busy} type="button" onClick={()=>openEditor("new")} className="pp-primary"><Plus size={18}/> Novo registro</button></div>
     </header>
-    <div className="pp-main">
-      <div className="pp-comparison">
+    <div className="pp-control-ribbon">
+      <div role="group" aria-label="Diário de imagens" className="pp-mode-tabs">
+        <button type="button" aria-pressed={mode==="compare"} onClick={()=>setMode("compare")}><Columns2 size={17}/> Comparar</button>
+        <button type="button" aria-pressed={mode==="gallery"} onClick={()=>setMode("gallery")}><Grid2X2 size={17}/> Galeria de registros</button>
+      </div>
+      <div role="group" aria-label="Modo de visualização" className="pp-segment pp-view-segment">
+        <button type="button" aria-pressed={!original} onClick={()=>setOriginal(false)}><ScanLine size={15}/> Silhueta</button>
+        <button type="button" aria-pressed={original} onClick={()=>setOriginal(true)}><Eye size={15}/> Original</button>
+      </div>
+    </div>
+    <div className="pp-main" data-mode={mode}>
+      <div className="pp-comparison" key={account??"unverified"}>
+        {mode==="compare"?<>
         <div className="pp-toolbar">
+          <div className="pp-toolbar-label"><span/><strong>COMPARAÇÃO DE DATAS</strong></div>
           <div role="group" aria-label="Posição da foto" className="pp-segment pp-pose-segment">
             {PHOTO_ANGLES.map(a=><button type="button" key={a.id} aria-pressed={angle===a.id} onClick={()=>{setAngle(a.id);const pair=comparablePair(rows,a.id);setBefore(pair[0]);setAfter(pair[1]);}}>{a.label}</button>)}
-          </div>
-          <div role="group" aria-label="Modo de visualização" className="pp-segment pp-view-segment">
-            <button type="button" aria-pressed={!original} onClick={()=>setOriginal(false)}><ScanLine size={15}/> Silhueta</button>
-            <button type="button" aria-pressed={original} onClick={()=>setOriginal(true)}><Eye size={15}/> Original</button>
           </div>
         </div>
         <div className="pp-stage-pair">
@@ -224,23 +269,26 @@ export default function ProgressPhotos(){
           <label>Data A<select value={before} onChange={e=>setBefore(e.target.value)}><option value="">Escolher data</option>{matching.map(r=><option key={r.id} value={r.id}>{dateLabel(r.date)}</option>)}</select></label>
           <label>Data B<select value={after} onChange={e=>setAfter(e.target.value)}><option value="">Escolher data</option>{matching.map(r=><option key={r.id} value={r.id}>{dateLabel(r.date)}</option>)}</select></label>
         </div>
+        </>:<div className="pp-gallery" aria-label="Galeria semanal">
+          {!weeks.length?<div className="pp-gallery-empty"><EmptyPhotoMark/><div><p className="pp-kicker">SEU ARQUIVO FOTOGRÁFICO</p><h3>A galeria começa com você.</h3><p>Adicione um registro de imagem quando quiser.</p>{account&&<button type="button" disabled={busy} onClick={()=>openEditor("new")} className="pp-primary"><Plus size={17}/> Adicionar primeiro registro</button>}</div></div>:weeks.map(week=><div key={week.date} className="pp-gallery-week" data-count={Math.min(3,week.photos.length)}><p className="pp-kicker"><CalendarDays size={14}/> SEMANA DE {dateLabel(week.date)}</p><div className="pp-gallery-grid">{week.photos.map(photo=><GalleryPhoto key={photo.id} photo={photo} original={original} onSelect={()=>selectPhoto(photo)} onEdit={()=>openEditor(photo)} onDownload={()=>download(photo)} onDelete={()=>{setError("");setRemove(photo.id);}}/>)}</div></div>)}
+        </div>}
         <p className="pp-legend"><ScanLine size={15}/> Silhueta meramente ilustrativa, gerada no aparelho; não mede músculos, gordura ou saúde.</p>
       </div>
       <aside className="pp-history">
-        <div className="pp-history-heading"><div><span className="pp-kicker"><CalendarDays size={12}/> SEU HISTÓRICO</span><h3>Linha do tempo</h3></div></div>
+        <div className="pp-history-heading"><div><span className="pp-kicker"><CalendarDays size={13}/> SEU HISTÓRICO</span><h3>Linha do tempo</h3></div><span className="pp-history-mark"><Aperture size={33} strokeWidth={1.1}/></span></div>
         <div className="pp-history-count" aria-label={`${weeks.length} semanas, ${rows.length} registros`}>
           <div><strong>{String(weeks.length).padStart(2,"0")}</strong><small>{weeks.length===1?"semana":"semanas"}</small></div>
           <div><strong>{String(rows.length).padStart(2,"0")}</strong><small>{rows.length===1?"registro":"registros"}</small></div>
         </div>
         <span className="sr-only">{weeks.length} {weeks.length===1?"semana":"semanas"} • {rows.length} {rows.length===1?"registro":"registros"}</span>
         {!loaded?<p className="pp-history-empty"><LoaderCircle className="animate-spin" size={20}/> Carregando registros…</p>:!weeks.length?<div className="pp-history-empty">
-          <div className="pp-empty-orbit"><ImageIcon size={25} strokeWidth={1.2}/></div>
-          <strong>Seu primeiro registro</strong><p>Adicione uma foto quando quiser acompanhar sua evolução.</p>
+          <div className="pp-filmstrip" aria-hidden="true"><span/><span><ImageIcon size={22} strokeWidth={1.2}/></span><span/></div>
+          <strong>Seu primeiro registro</strong><p>O espaço é seu. Tudo começa com uma imagem.</p>
           {account&&<button type="button" onClick={()=>openEditor("new")} disabled={busy} className="pp-text-btn">Adicionar foto <ChevronRight size={15}/></button>}
         </div>:<div className="pp-timeline">
           {weeks.map(week=><div key={week.date} className="pp-week"><div className="pp-week-heading"><span/> Semana de {dateLabel(week.date)}</div>
             {week.photos.map(photo=><motion.article layout={!reduced} key={photo.id} className="pp-record" data-active={photo.id===after}>
-              <button type="button" onClick={()=>{setAngle(photo.angle);setAfter(photo.id);setBefore(rows.find(r=>r.angle===photo.angle&&r.date<photo.date)?.id??"");}} className="pp-record-select" aria-pressed={photo.id===after}>
+              <button type="button" onClick={()=>selectPhoto(photo)} className="pp-record-select" aria-pressed={photo.id===after}>
                 <span><strong>{dateLabel(photo.date)}</strong><small>{PHOTO_ANGLES.find(a=>a.id===photo.angle)?.label} · {photo.silhouette?"silhueta pronta":"original guardado"}</small></span><ChevronRight size={16}/>
               </button>
               {photo.notes&&<p className="pp-record-notes">{photo.notes}</p>}

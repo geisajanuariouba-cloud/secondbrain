@@ -82,3 +82,30 @@
 .ha-step-done{text-decoration:line-through;color:var(--text-muted)!important}
 @media(max-width:900px){.ha-workspace{grid-template-columns:1fr;gap:20px}.ha-date{aspect-ratio:1.5}}
 @media(max-width:600px){.health-agenda{gap:16px}.ha-heading h2{font-size:1.25rem}.ha-heading p{font-size:11px}.ha-summary{grid-template-columns:repeat(3,1fr);row-gap:12px}.ha-summary>a{grid-column:span 3;padding-top:7px;border-top:1px solid var(--border)}.ha-summary>div{padding-left:12px}.ha-summary b{font-size:26px}.ha-calendar{padding:12px}.ha-calendar-grid{gap:3px}.ha-date{aspect-ratio:1.04}.ha-actions button{width:29px;height:35px}.ha-appointment{grid-template-columns:29px minmax(0,1fr) auto;gap:6px}.ha-event-mark{width:29px;height:29px}.ha-goal-empty{gap:9px;flex-wrap:wrap}.ha-goal-empty button{padding:6px 0}.ha-goal-steps{padding-left:45px}}
+
+/* R5: agenda as an open datebook, not a dashboard enclosed in cards. */
+.health-sector .ha-heading h2{font-size:25px;letter-spacing:-.055em}
+.health-sector .ha-heading p{font-size:11px}
+.health-sector .ha-summary{background:var(--health-wash,#eef5fa);border:0;border-radius:16px;padding:16px;gap:12px}
+.health-sector .ha-summary b{font-size:38px;color:var(--health-blue,#376f9f)}
+.health-sector .ha-summary>div{border-color:var(--health-rule,#dee7f1)}
+.health-sector .ha-workspace{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}
+.health-sector .ha-calendar{border:0;border-radius:0;padding:0;background:none;box-shadow:none}
+.health-sector .ha-calendar-heading h3{font-size:25px;margin-bottom:4px;letter-spacing:-.06em}
+.health-sector .ha-calendar-grid{gap:0;border-top:1px solid var(--health-rule,#dee7f1)}
+.health-sector .ha-weekday{padding:11px 0;font-size:12px;font-weight:650}
+.health-sector .ha-date{aspect-ratio:1.6;background:none;border-radius:0;border-bottom:1px solid var(--health-rule,#dee7f1);padding:9px 0;min-height:50px}
+.health-sector .ha-date b{font-size:17px;display:grid;place-items:center;width:37px;height:37px;border-radius:50%}
+.health-sector .ha-date[aria-pressed=true]{background:transparent;color:var(--health-blue,#376f9f);box-shadow:none;outline:0}
+.health-sector .ha-date[aria-pressed=true] b{background:#295e87;color:#fff;box-shadow:0 4px 14px #285f8b30}
+.dark .health-sector .ha-date[aria-pressed=true] b{background:#9ad0f8;color:#10293a}
+.health-sector .ha-date.today:not([aria-pressed=true]){outline:0;color:var(--health-blue,#376f9f)}
+.health-sector .ha-date.today:not([aria-pressed=true]) b{outline:1px solid var(--health-blue,#376f9f)}
+.health-sector .ha-date:hover{transform:none;background:var(--health-wash,#edf5fa)}
+.health-sector .ha-current{padding:12px 0 0 26px;border-left:1px solid var(--health-rule,#dee7f1)}
+.health-sector .ha-section-heading h3{font-size:25px}
+.health-sector .ha-empty{padding:34px 12px;border:0;border-top:1px dashed var(--health-rule,#dee7f1);border-bottom:1px dashed var(--health-rule,#dee7f1)}
+.health-sector .ha-goal-empty{background:none;border-radius:0;border-bottom:1px solid var(--health-rule,#dee7f1);padding:20px 0}
+.health-sector .ha-goal-empty>svg{color:var(--health-blue,#376f9f)}
+@media(max-width:900px){.health-sector .ha-workspace{grid-template-columns:1fr}.health-sector .ha-current{border-left:0;padding-left:0;border-top:1px solid var(--health-rule,#dee7f1);padding-top:18px}}
+@media(max-width:600px){.health-sector .ha-date{aspect-ratio:1;min-height:47px;padding:3px 0}.health-sector .ha-date b{width:27px;height:27px;font-size:14px}.health-sector .ha-summary b{font-size:30px}.health-sector .ha-calendar-heading h3,.health-sector .ha-section-heading h3{font-size:20px}}
