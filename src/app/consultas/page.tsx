@@ -1,3 +1,3 @@
 import { redirect } from "next/navigation";
 
-export default function LegacyPage() { redirect("/saude#consultas-saude"); }
+export default function LegacyPage() { redirect("/saude#alimentacao"); }

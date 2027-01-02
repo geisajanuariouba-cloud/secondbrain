@@ -1,11 +1,13 @@
 "use client";
 import {useHealthData,examplePhotoRows} from "@/lib/health-example";
+import {contourFromSilhouette} from "@/lib/health-evolution";
+import EvolutionTraining from "./evolution-training";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
 import { useEffect, useId, useRef, useState } from "react";
 import "./progress-photos.css";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { Camera, Image as ImageIcon, ScanLine, ShieldCheck, CalendarDays, Plus, ArrowLeftRight, Eye, Columns2, Grid2X2, Aperture, ChevronLeft, Trash2, Pencil, X, ChevronRight, LoaderCircle, Download } from "lucide-react";
+import { Camera, Image as ImageIcon, ScanLine, ShieldCheck, CalendarDays, Plus, ArrowLeftRight, Eye, Columns2, Grid2X2, Aperture, ChevronLeft, Activity, Ruler, Images, Trash2, Pencil, X, ChevronRight, LoaderCircle, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { playHealthFeedback } from "@/lib/health-feedback";
 import { todayLocalISO } from "@/lib/date-utils";
@@ -20,6 +22,20 @@ function useObjectUrl(blob?:Blob|null){
     return ()=>URL.revokeObjectURL(created);
   },[blob]);
   return entry&&entry.blob===blob?entry.url:"";
+}
+/** Only the existing derived mask is outlined. Never inspect the original's texture or infer anatomy. */
+function useVisualUrl(photo:HealthPhoto|undefined,original:boolean){
+  const source=original?null:photo?.silhouette??null;
+  const [entry,setEntry]=useState<{source:Blob;outline:Blob|null}|null>(null);
+  useEffect(()=>{
+    let alive=true;
+    if(!source){setEntry(null);return;}
+    void contourFromSilhouette(source).then(outline=>{if(alive)setEntry({source,outline});});
+    return()=>{alive=false;};
+  },[source]);
+  const prepared=!!source&&entry?.source===source;
+  const url=useObjectUrl(original?photo?.original??null:prepared?entry!.outline:null);
+  return {url,loading:!!source&&!prepared};
 }
 /** Optical motif for empty photo slots. Decorative, never a person or body measurement. */
 function EmptyPhotoMark(){
@@ -53,24 +69,24 @@ function EmptyPhotoMark(){
   </svg>;
 }
 function PhotoFrame({photo,original,title}:{photo?:HealthPhoto;original:boolean;title:string}){
-  const url=useObjectUrl(photo?(original?photo.original:photo.silhouette):null);
+  const {url,loading}=useVisualUrl(photo,original);
   const reduced=useHealthReducedMotion();
   return <figure className="pp-frame">
-    <figcaption className="pp-frame-caption"><span><i>{title.endsWith("A")?"01":"02"}</i>{title}</span>{photo&&<time dateTime={photo.date}>{dateLabel(photo.date)}</time>}</figcaption>
+    <figcaption className="pp-frame-caption"><span><i>{title.endsWith("A")||original&&title==="Foto original"?"01":"02"}</i>{title}</span>{photo&&<time dateTime={photo.date}>{dateLabel(photo.date)}</time>}</figcaption>
     <div className={"pp-stage"+(url?" pp-stage-filled":"")}>
       <span className="pp-stage-grid" aria-hidden="true"/><span className="pp-corner pp-corner-tl"/><span className="pp-corner pp-corner-tr"/><span className="pp-corner pp-corner-bl"/><span className="pp-corner pp-corner-br"/>
       <AnimatePresence mode="wait">
         {url?<motion.div key={photo?.id+String(original)} layoutId={!reduced&&photo&&title.endsWith("B")?`pp-photo-${photo.id}-${original}`:undefined} initial={reduced?false:{opacity:0,scale:.96,y:5}} animate={{opacity:1,scale:1,y:0}} exit={{opacity:0}} transition={{duration:.28}} className="pp-image">
           {/* Object-URL only. Never send a photo to an image optimizer. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt={original?"Foto de acompanhamento original":"Silhueta ilustrativa do registro"} draggable={false}/>
+          <img src={url} alt={original?"Foto de acompanhamento original":"Contorno visual do registro"} draggable={false}/>
         </motion.div>:<motion.div key="empty" initial={false} animate={{opacity:1}} className="pp-empty">
           {photo?<ScanLine size={38} strokeWidth={1.1}/>:<EmptyPhotoMark/>}
-          <p>{photo?"Silhueta ainda não disponível":"Sem registro nesta data"}</p>
+          <p>{loading?"Preparando contorno…":photo?"Contorno ainda não disponível":"Sem registro nesta data"}</p>
           {!photo&&<small>Use uma foto do seu diário.</small>}
         </motion.div>}
       </AnimatePresence>
-      {photo&&url&&<span className="pp-stage-index">{original?"ORIGINAL":"SILHUETA"}</span>}
+      {photo&&url&&<span className="pp-stage-index">{original?"ORIGINAL":"CONTORNO"}</span>}
     </div>
   </figure>;
 }
@@ -78,12 +94,12 @@ function offsetDate(date:string,days:number){
   const value=new Date(date+"T12:00:00Z");value.setUTCDate(value.getUTCDate()+days);return value.toISOString().slice(0,10);
 }
 function RollImage({photo,original,description}:{photo:HealthPhoto;original:boolean;description:string}){
-  const url=useObjectUrl(original?photo.original:photo.silhouette);
+  const {url,loading}=useVisualUrl(photo,original);
   return url?// eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={description} draggable={false} loading="lazy"/>:<span className="pp-roll-missing"><ScanLine size={24} strokeWidth={1.3}/><small>Sem silhueta</small></span>;
+    <img src={url} alt={description} draggable={false} loading="lazy"/>:<span className="pp-roll-missing"><ScanLine size={24} strokeWidth={1.3}/><small>{loading?"Preparando":"Sem contorno"}</small></span>;
 }
 function WeekMiniPhoto({photo,original}:{photo:HealthPhoto;original:boolean}){
-  const url=useObjectUrl(original?photo.original:photo.silhouette);
+  const {url,loading}=useVisualUrl(photo,original);
   return url?// eslint-disable-next-line @next/next/no-img-element
     <img src={url} alt="" aria-hidden="true" draggable={false} loading="lazy"/>:<ScanLine size={13} strokeWidth={1.5}/>;
 }
@@ -115,7 +131,7 @@ function CameraRoll({photos,original,focused,onFocus,onChoose,onEdit,onDelete,on
         const current=distance===0;const x=distance===0?0:distance*49;
         return <motion.button type="button" className="pp-roll-card" key={photo.id} layoutId={!reduced?`pp-photo-${photo.id}-${original}`:undefined} data-front={current} style={{zIndex:10-Math.abs(distance)}} aria-label={current?`Comparar registro de ${dateLabel(photo.date)}`:`Selecionar registro de ${dateLabel(photo.date)}`} onClick={()=>current?onChoose(photo):onFocus(photo)}
           initial={false} animate={{x:`${x}%`,scale:current?1:Math.abs(distance)===1?.76:.59,rotateY:reduced?0:distance<0?31:distance>0?-31:0,y:Math.abs(distance)*5,opacity:Math.abs(distance)===2?.67:1}} transition={reduced?{duration:0}:{type:"spring",stiffness:230,damping:26,mass:.72}}>
-          <div className="pp-roll-print" data-front={current}><RollImage photo={photo} original={original} description={original?"Original do registro da galeria":"Silhueta do registro da galeria"}/></div><span className="pp-roll-date"><strong>{dateLabel(photo.date)}</strong><small>{PHOTO_ANGLES.find(a=>a.id===photo.angle)?.label}</small></span>
+          <div className="pp-roll-print" data-front={current}><RollImage photo={photo} original={original} description={original?"Original do registro da galeria":"Contorno do registro da galeria"}/></div><span className="pp-roll-date"><strong>{dateLabel(photo.date)}</strong><small>{PHOTO_ANGLES.find(a=>a.id===photo.angle)?.label}</small></span>
         </motion.button>;
       })}
       <button className="pp-flow-arrow pp-flow-prev" type="button" disabled={index===0} aria-label="Registro anterior no rolo" onClick={()=>move(-1)}><ChevronLeft size={20}/></button>
@@ -123,7 +139,7 @@ function CameraRoll({photos,original,focused,onFocus,onChoose,onEdit,onDelete,on
     </div>
     <div className="pp-roll-current">
       <div><time dateTime={active.date}>{dateLabel(active.date)}</time><p>{active.notes||PHOTO_ANGLES.find(a=>a.id===active.angle)?.label}</p></div>
-      <div className="pp-roll-actions"><button type="button" className="pp-primary" onClick={()=>onChoose(active)}><ArrowLeftRight size={15}/> Comparar</button>{!example&&<><IconButton label="Editar registro" onClick={()=>onEdit(active)}><Pencil size={15}/></IconButton>{(original||active.silhouette)&&<IconButton label={original?"Baixar original":"Baixar silhueta"} onClick={()=>onDownload(active)}><Download size={15}/></IconButton>}<IconButton label="Remover registro" onClick={()=>onDelete(active)}><Trash2 size={15}/></IconButton></>}</div>
+      <div className="pp-roll-actions"><button type="button" className="pp-primary" onClick={()=>onChoose(active)}><ArrowLeftRight size={15}/> Comparar</button>{!example&&<><IconButton label="Editar registro" onClick={()=>onEdit(active)}><Pencil size={15}/></IconButton>{(original||active.silhouette)&&<IconButton label={original?"Baixar original":"Baixar contorno"} onClick={()=>onDownload(active)}><Download size={15}/></IconButton>}<IconButton label="Remover registro" onClick={()=>onDelete(active)}><Trash2 size={15}/></IconButton></>}</div>
     </div>
     <div className="pp-roll-rail" ref={rail} aria-label="Miniaturas dos registros">
       {photos.map(photo=><button key={photo.id} type="button" data-current={photo.id===active.id} aria-label={`Abrir registro de ${dateLabel(photo.date)} na comparação`} aria-pressed={photo.id===active.id} onClick={()=>onChoose(photo)}><RollImage photo={photo} original={original} description=""/><span>{new Date(photo.date+"T12:00:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}</span></button>)}
@@ -133,16 +149,17 @@ function CameraRoll({photos,original,focused,onFocus,onChoose,onEdit,onDelete,on
 function IconButton({label,onClick,children}:{label:string;onClick:()=>void;children:React.ReactNode}){
   return <button title={label} aria-label={label} onClick={onClick} type="button" className="pp-icon-btn">{children}</button>;
 }
-export default function ProgressPhotos(){
+function PhotoJournal(){
  const {example}=useHealthData();
   const [rows,setRows]=useState<HealthPhoto[]>([]);
   const [angle,setAngle]=useState<PhotoAngle>("frente");
-  const [mode,setMode]=useState<"compare"|"gallery">("compare");
+  const [mode,setMode]=useState<"compare"|"pair"|"gallery">("compare");
   const [rollFocus,setRollFocus]=useState("");
   const [calendarWeek,setCalendarWeek]=useState(()=>weekOf(todayLocalISO()));
   const [before,setBefore]=useState("");
   const [after,setAfter]=useState("");
   const [original,setOriginal]=useState(false);
+  const [photoPreset,setPhotoPreset]=useState<"week"|"month"|"custom">("custom");
   const [busy,setBusy]=useState(false);
   const [loaded,setLoaded]=useState(false);
   const [account,setAccount]=useState<string|null>(null);
@@ -170,7 +187,7 @@ export default function ProgressPhotos(){
     if(example){setAccount("example");accountRef.current="example";setRows(examplePhotoRows(todayLocalISO()));setLoaded(true);return()=>{alive.current=false;accountRef.current=null;};}
     let disposed=false,version=0,timer:number|undefined;
     const reset=(reason="")=>{
-      accountRef.current=null;setAccount(null);setRows([]);setBefore("");setAfter("");setOriginal(false);setMode("compare");setRollFocus("");setCalendarWeek(weekOf(todayLocalISO()));setDraftFile(null);setDraftNotes("");setEditor(null);setRemove(null);setBusy(false);setMessage("");setError(reason);setLoaded(false);
+      accountRef.current=null;setAccount(null);setRows([]);setBefore("");setAfter("");setOriginal(false);setPhotoPreset("custom");setMode("compare");setRollFocus("");setCalendarWeek(weekOf(todayLocalISO()));setDraftFile(null);setDraftNotes("");setEditor(null);setRemove(null);setBusy(false);setMessage("");setError(reason);setLoaded(false);
     };
     const fail=()=>{reset("Entre na sua conta para abrir este diário privado.");setLoaded(true);};
     try{
@@ -228,10 +245,20 @@ export default function ProgressPhotos(){
     if(!rows.some(r=>r.id===rollFocus))setRollFocus(rows.find(r=>r.id===after)?.id??rows[0]?.id??"");
   },[rows,rollFocus,after]);
   useEffect(()=>{
-    const focused=rows.find(r=>r.id===(mode==="compare"?after:rollFocus));
+    const focused=rows.find(r=>r.id===(mode==="gallery"?rollFocus:after));
     if(focused)setCalendarWeek(weekOf(focused.date));
   },[after,rollFocus,rows,mode]);
   const earlier=matching.find(r=>r.id===before),later=matching.find(r=>r.id===after);
+  const selectedPhoto=rows.find(r=>r.id===(mode==="gallery"?rollFocus:after));
+  const chooseEarlier=(photo:HealthPhoto,preset:"week"|"month")=>{
+    const target=offsetDate(photo.date,preset==="week"?-7:-30);
+    return matching.find(r=>r.id!==photo.id&&r.date<=target)?.id??"";
+  };
+  const dateGap=earlier&&later?Math.round((Date.parse(later.date+"T12:00:00Z")-Date.parse(earlier.date+"T12:00:00Z"))/86400000):null;
+  const setComparisonPreset=(preset:"week"|"month"|"custom")=>{
+    if(photoPreset!==preset)playHealthFeedback("select");setPhotoPreset(preset);
+    if(preset!=="custom"&&later)setBefore(chooseEarlier(later,preset));
+  };
   const closeEditor=()=>{if(busy)return;playHealthFeedback("close");setEditor(null);setDraftFile(null);setError("");};
   const openEditor=(photo:HealthPhoto|"new")=>{
     if(example){setMessage("Imagens fictícias: saia do exemplo para adicionar suas fotos.");return;}
@@ -270,9 +297,9 @@ export default function ProgressPhotos(){
       await putHealthPhoto(owner,photo);
       await refresh(owner);
       if(!alive.current||accountRef.current!==owner)return;
-      setAngle(photo.angle);setAfter(photo.id);setRollFocus(photo.id);setCalendarWeek(weekOf(photo.date));setOriginal(false);setEditor(null);setDraftFile(null);
+      setAngle(photo.angle);setAfter(photo.id);setRollFocus(photo.id);setCalendarWeek(weekOf(photo.date));setPhotoPreset("custom");setOriginal(false);setEditor(null);setDraftFile(null);
       playHealthFeedback("success");
-      setMessage(skipped?"Original guardado. Não foi possível gerar a silhueta; tente outra foto de corpo inteiro.":"Registro guardado neste dispositivo.");
+      setMessage(skipped?"Original guardado. Não foi possível gerar o contorno; tente outra foto de corpo inteiro.":"Registro guardado neste dispositivo.");
     }catch{if(alive.current&&accountRef.current===owner)setError("Não foi possível salvar a foto. Verifique o formato e o espaço no navegador.");}
     finally{if(alive.current&&accountRef.current===owner)setBusy(false);}
   };
@@ -284,44 +311,55 @@ export default function ProgressPhotos(){
     catch{if(alive.current&&accountRef.current===owner)setError("Não foi possível remover este registro.");}
     finally{if(alive.current&&accountRef.current===owner)setBusy(false);}
   };
-  const download=(photo:HealthPhoto)=>{
-    if(example)return;
-    const blob=original?photo.original:photo.silhouette;if(!blob)return;
+  const download=async(photo:HealthPhoto,kind:"original"|"outline"=original?"original":"outline")=>{
+    if(example||!account)return;
+    const owner=account;
+    const blob=kind==="original"?photo.original:photo.silhouette?await contourFromSilhouette(photo.silhouette):null;
+    if(!blob||!alive.current||accountRef.current!==owner)return;
     const url=URL.createObjectURL(blob),anchor=document.createElement("a");
-    anchor.href=url;anchor.download=`acompanhamento-${photo.date}-${photo.angle}.${original?(photo.original.type.split("/")[1]||"jpg"):"png"}`;
+    anchor.href=url;anchor.download=`acompanhamento-${photo.date}-${photo.angle}-${kind==="original"?"original":"contorno"}.${kind==="original"?(photo.original.type.split("/")[1]||"jpg"):"png"}`;
     anchor.click();playHealthFeedback("tap");window.setTimeout(()=>URL.revokeObjectURL(url),5000);
   };
   const selectPhoto=(photo:HealthPhoto)=>{
-    playHealthFeedback("select");setRollFocus(photo.id);setCalendarWeek(weekOf(photo.date));
-    setAngle(photo.angle);setAfter(photo.id);setBefore(rows.find(r=>r.angle===photo.angle&&r.date<photo.date)?.id??"");setMode("compare");
+    playHealthFeedback("select");setRollFocus(photo.id);setCalendarWeek(weekOf(photo.date));setPhotoPreset("custom");
+    setAngle(photo.angle);setAfter(photo.id);setBefore(rows.find(r=>r.angle===photo.angle&&r.date<photo.date)?.id??"");setMode(mode==="pair"?"pair":"compare");
   };
   const focusPhoto=(photo:HealthPhoto)=>{if(photo.id!==rollFocus){playHealthFeedback("select");setRollFocus(photo.id);setCalendarWeek(weekOf(photo.date));}};
-  const changeMode=(next:"compare"|"gallery")=>{if(next!==mode){playHealthFeedback("tap");if(next==="gallery")setRollFocus(after||rows[0]?.id||"");setMode(next);}};
-  const selectedRecord=mode==="compare"?after:rollFocus;
+  const changeMode=(next:"compare"|"pair"|"gallery")=>{
+    if(next!==mode){playHealthFeedback("tap");if(next==="gallery")setRollFocus(after||rows[0]?.id||"");
+      // Do not silently reveal any original when switching from the explicit pair view.
+      if(mode==="pair"||next==="pair")setOriginal(false);
+      setMode(next);
+    }
+  };
+  const selectedRecord=mode==="gallery"?rollFocus:after;
   return <section id="acompanhamento-fotos" className="pp-journal" aria-labelledby="pp-title">
     <header className="pp-header">
       <div className="pp-header-title"><div className="pp-camera-badge" aria-hidden="true"><Aperture size={25} strokeWidth={1.55}/></div><div><p className="pp-kicker"><span className="pp-live-dot"/> DIÁRIO DE EVOLUÇÃO <span className="pp-kicker-divider"/> <ShieldCheck size={12}/> {example?"EXEMPLO":"PRIVADO"}</p>
-      <h2 id="pp-title">Acompanhamento <span>visual</span></h2></div></div>
+      <h2 id="pp-title">Diário <span>fotográfico</span></h2></div></div>
       <div className="pp-header-action"><button disabled={example||!loaded||!account||busy} type="button" onClick={()=>openEditor("new")} className="pp-primary"><Plus size={18}/> Novo registro</button></div>
     </header>
     <div className="pp-control-ribbon">
       <div role="group" aria-label="Diário de imagens" className="pp-mode-tabs">
-        <button type="button" aria-pressed={mode==="compare"} onClick={()=>changeMode("compare")}><Columns2 size={17}/> Comparar</button>
+        <button type="button" aria-pressed={mode==="compare"} onClick={()=>changeMode("compare")}><Columns2 size={17}/> Comparar datas</button>
+        <button type="button" aria-pressed={mode==="pair"} onClick={()=>changeMode("pair")}><ScanLine size={16}/> Foto + contorno</button>
         <button type="button" aria-pressed={mode==="gallery"} onClick={()=>changeMode("gallery")}><Grid2X2 size={17}/> Galeria de registros</button>
       </div>
-      <div role="group" aria-label="Modo de visualização" className="pp-segment pp-view-segment">
-        <button type="button" aria-pressed={!original} onClick={()=>{if(original){playHealthFeedback("select");setOriginal(false);}}}><ScanLine size={15}/> Silhueta</button>
+      {mode!=="pair"&&<div role="group" aria-label="Modo de visualização" className="pp-segment pp-view-segment">
+        <button type="button" aria-pressed={!original} onClick={()=>{if(original){playHealthFeedback("select");setOriginal(false);}}}><ScanLine size={15}/> Contorno</button>
         <button type="button" aria-pressed={original} onClick={()=>{if(!original){playHealthFeedback("select");setOriginal(true);}}}><Eye size={15}/> Original</button>
-      </div>
+      </div>}
     </div>
     <div className="pp-main" data-mode={mode}>
       <div className="pp-comparison" key={account??"unverified"}>
         <LayoutGroup id={account??"unverified-roll"}>
         {mode==="compare"?<>
         <div className="pp-toolbar">
-          <div className="pp-toolbar-label"><span/><strong>COMPARAÇÃO DE DATAS</strong></div>
+          <div role="group" aria-label="Intervalo das fotos" className="pp-segment pp-photo-period">
+            {([["week","1 semana"],["month","1 mês"],["custom","Personalizado"]] as const).map(([p,label])=><button key={p} type="button" aria-pressed={photoPreset===p} onClick={()=>setComparisonPreset(p)}>{label}</button>)}
+          </div>
           <div role="group" aria-label="Posição da foto" className="pp-segment pp-pose-segment">
-            {PHOTO_ANGLES.map(a=><button type="button" key={a.id} aria-pressed={angle===a.id} onClick={()=>{if(angle!==a.id)playHealthFeedback("select");setAngle(a.id);const pair=comparablePair(rows,a.id);setBefore(pair[0]);setAfter(pair[1]);}}>{a.label}</button>)}
+            {PHOTO_ANGLES.map(a=><button type="button" key={a.id} aria-pressed={angle===a.id} onClick={()=>{if(angle!==a.id)playHealthFeedback("select");setAngle(a.id);setPhotoPreset("custom");const pair=comparablePair(rows,a.id);setBefore(pair[0]);setAfter(pair[1]);}}>{a.label}</button>)}
           </div>
         </div>
         <div className="pp-stage-pair">
@@ -330,17 +368,28 @@ export default function ProgressPhotos(){
           <span className="pp-compare-symbol" aria-hidden="true"><ArrowLeftRight size={17}/></span>
         </div>
         <div className="pp-date-grid">
-          <label>Data A<select value={before} onChange={e=>{playHealthFeedback("select");setBefore(e.target.value);}}><option value="">Escolher data</option>{matching.map(r=><option key={r.id} value={r.id}>{dateLabel(r.date)}</option>)}</select></label>
-          <label>Data B<select value={after} onChange={e=>{playHealthFeedback("select");setAfter(e.target.value);}}><option value="">Escolher data</option>{matching.map(r=><option key={r.id} value={r.id}>{dateLabel(r.date)}</option>)}</select></label>
+          <label>Data A<select value={before} onChange={e=>{playHealthFeedback("select");setBefore(e.target.value);setPhotoPreset("custom");}}><option value="">Escolher data</option>{matching.map(r=><option key={r.id} value={r.id}>{dateLabel(r.date)}</option>)}</select></label>
+          <label>Data B<select value={after} onChange={e=>{playHealthFeedback("select");setAfter(e.target.value);setPhotoPreset("custom");}}><option value="">Escolher data</option>{matching.map(r=><option key={r.id} value={r.id}>{dateLabel(r.date)}</option>)}</select></label>
         </div>
+        {dateGap!==null?<p className="pp-actual-gap">{Math.abs(dateGap)} {Math.abs(dateGap)===1?"dia":"dias"} entre as datas registradas.</p>:photoPreset!=="custom"&&<p className="pp-actual-gap">Sem registro anterior suficiente para esse intervalo.</p>}
+        </>:mode==="pair"?<>
+          <div className="pp-toolbar pp-pair-controls">
+            <div role="group" aria-label="Posição do contorno" className="pp-segment pp-pose-segment">{PHOTO_ANGLES.map(a=><button type="button" key={a.id} aria-pressed={angle===a.id} onClick={()=>{playHealthFeedback("select");setAngle(a.id);const [prev,next]=comparablePair(rows,a.id);setBefore(prev);setAfter(next);}}>{a.label}</button>)}</div>
+            <label className="pp-pair-date"><CalendarDays size={15}/><select aria-label="Data da foto e contorno" value={after} onChange={e=>{playHealthFeedback("select");setAfter(e.target.value);}}><option value="">Escolher registro</option>{matching.map(r=><option key={r.id} value={r.id}>{dateLabel(r.date)}</option>)}</select></label>
+          </div>
+          <div className="pp-stage-pair pp-original-pair">
+            <PhotoFrame key={(account??"none")+":original-pair"} photo={later} original={true} title="Foto original"/>
+            <PhotoFrame key={(account??"none")+":contour-pair"} photo={later} original={false} title="Contorno pessoal"/>
+          </div>
+          <p className="pp-actual-gap"><ShieldCheck size={14}/> A mesma imagem em duas visualizações. Nenhuma análise corporal automática.</p>
         </>:<div className="pp-gallery" aria-label="Galeria semanal">
           {!weeks.length?<div className="pp-gallery-empty"><EmptyPhotoMark/><div><p className="pp-kicker">ROLO VAZIO</p><h3>Seu primeiro registro.</h3><p>Adicione uma foto para iniciar o diário.</p>{account&&<button type="button" disabled={busy} onClick={()=>openEditor("new")} className="pp-primary"><Camera size={17}/> Adicionar primeiro registro</button>}</div></div>:<CameraRoll example={example} key={account??"unverified"} photos={rows} original={original} focused={rollFocus} onFocus={focusPhoto} onChoose={selectPhoto} onEdit={openEditor} onDownload={download} onDelete={photo=>{playHealthFeedback("open");setError("");setRemove(photo.id);}}/>}
         </div>}
         </LayoutGroup>
-        <p className="pp-legend"><ScanLine size={15}/> {example?"Figuras ilustrativas do exemplo, não fotografias reais nem evolução corporal.":"Silhueta meramente ilustrativa, gerada no aparelho; não mede músculos, gordura ou saúde."}</p>
+        <p className="pp-legend"><ScanLine size={15}/> {example?"Figuras ilustrativas do exemplo, não fotografias reais nem evolução corporal.":"Contorno visual gerado no aparelho a partir da imagem; não mede músculos, gordura ou saúde."}</p>
       </div>
       <aside className="pp-history">
-        <div className="pp-history-heading"><div><span className="pp-kicker"><CalendarDays size={13}/> SEU HISTÓRICO</span><h3>Linha do tempo</h3></div><span className="pp-history-mark"><Aperture size={33} strokeWidth={1.1}/></span></div>
+        <div className="pp-history-heading"><div><span className="pp-kicker"><CalendarDays size={13}/> SEU HISTÓRICO</span><h3>Calendário de fotos</h3></div><span className="pp-history-mark"><Aperture size={33} strokeWidth={1.1}/></span></div>
         <div className="pp-history-count" aria-label={`${weeks.length} semanas, ${rows.length} registros`}>
           <div><strong>{String(weeks.length).padStart(2,"0")}</strong><small>{weeks.length===1?"semana":"semanas"}</small></div>
           <div><strong>{String(rows.length).padStart(2,"0")}</strong><small>{rows.length===1?"registro":"registros"}</small></div>
@@ -351,21 +400,12 @@ export default function ProgressPhotos(){
           <div className="pp-filmstrip" aria-hidden="true"><span/><span><ImageIcon size={22} strokeWidth={1.2}/></span><span/></div>
           <strong>Seu primeiro registro</strong><p>O espaço é seu. Tudo começa com uma imagem.</p>
           {account&&<button type="button" onClick={()=>openEditor("new")} disabled={busy} className="pp-text-btn">Adicionar foto <ChevronRight size={15}/></button>}
-        </div>:<div className="pp-timeline">
-          {weeks.map(week=><div key={week.date} className="pp-week"><div className="pp-week-heading"><span/> Semana de {dateLabel(week.date)}</div>
-            {week.photos.map(photo=><motion.article layout={!reduced} key={photo.id} className="pp-record" data-active={photo.id===selectedRecord}>
-              <button type="button" onClick={()=>selectPhoto(photo)} className="pp-record-select" aria-pressed={photo.id===selectedRecord}>
-                <span><strong>{dateLabel(photo.date)}</strong><small>{PHOTO_ANGLES.find(a=>a.id===photo.angle)?.label} · {photo.silhouette?"silhueta pronta":"original guardado"}</small></span><ChevronRight size={16}/>
-              </button>
-              {photo.notes&&<p className="pp-record-notes">{photo.notes}</p>}
-              {!example&&<div className="pp-record-actions">
-                <IconButton label="Editar registro" onClick={()=>openEditor(photo)}><Pencil size={15}/></IconButton>
-                {(original||photo.silhouette)&&<IconButton label={original?"Baixar original":"Baixar silhueta"} onClick={()=>download(photo)}><Download size={16}/></IconButton>}
-                <IconButton label="Remover registro" onClick={()=>{playHealthFeedback("open");setError("");setRemove(photo.id);}}><Trash2 size={15}/></IconButton>
-              </div>}
-            </motion.article>)}
-          </div>)}
-        </div>}
+        </div>:selectedPhoto?<div className="pp-selected-print">
+          <p className="pp-kicker"><ImageIcon size={13}/> REGISTRO SELECIONADO</p>
+          <strong>{dateLabel(selectedPhoto.date)}</strong><span>{PHOTO_ANGLES.find(a=>a.id===selectedPhoto.angle)?.label} · {selectedPhoto.silhouette?"contorno disponível":"original guardado"}</span>
+          {selectedPhoto.notes&&<p>{selectedPhoto.notes}</p>}
+          {!example&&<div className="pp-record-actions"><IconButton label="Editar registro" onClick={()=>openEditor(selectedPhoto)}><Pencil size={15}/></IconButton>{mode==="pair"?<><IconButton label="Baixar original" onClick={()=>void download(selectedPhoto,"original")}><Download size={15}/></IconButton>{selectedPhoto.silhouette&&<IconButton label="Baixar contorno" onClick={()=>void download(selectedPhoto,"outline")}><ScanLine size={15}/></IconButton>}</>:((original||selectedPhoto.silhouette)&&<IconButton label={original?"Baixar original":"Baixar contorno"} onClick={()=>void download(selectedPhoto)}><Download size={15}/></IconButton>)}<IconButton label="Remover registro" onClick={()=>{playHealthFeedback("open");setError("");setRemove(selectedPhoto.id);}}><Trash2 size={15}/></IconButton></div>}
+        </div>:null}
         <div className="pp-privacy"><ShieldCheck size={19}/><div><strong>{example?"Galeria de demonstração":"Só neste dispositivo"}</strong><p>{example?"Figuras em memória, descartadas ao sair. Nenhuma foto pessoal foi acessada.":"Fotos e anotações ficam apenas nesta conta, navegador e endereço. Limpar os dados do navegador pode apagar os registros; faça uma cópia se quiser guardar."}</p></div></div>
       </aside>
     </div>
@@ -392,7 +432,7 @@ export default function ProgressPhotos(){
               <label>Data<input type="date" value={draftDate} disabled={busy} onChange={e=>setDraftDate(e.target.value)}/></label>
               <fieldset><legend>Posição</legend><div className="pp-segment pp-form-poses">{PHOTO_ANGLES.map(a=><button key={a.id} type="button" disabled={busy} aria-pressed={draftAngle===a.id} onClick={()=>setDraftAngle(a.id)}>{a.label}</button>)}</div></fieldset>
               <label>Anotações (opcional)<textarea value={draftNotes} disabled={busy} maxLength={600} onChange={e=>setDraftNotes(e.target.value)} placeholder="Como foi esta semana?" rows={4}/></label>
-              <p className="pp-small-note"><ShieldCheck size={15}/> A imagem fica privada neste navegador. A análise acontece aqui, sem enviar a foto.</p>{editor!=="new"&&!editor.silhouette&&<p className="pp-small-note"><ScanLine size={15}/> Ao salvar, tentaremos gerar a silhueta novamente usando o original guardado.</p>}
+              <p className="pp-small-note"><ShieldCheck size={15}/> A imagem fica privada neste navegador. A análise acontece aqui, sem enviar a foto.</p>{editor!=="new"&&!editor.silhouette&&<p className="pp-small-note"><ScanLine size={15}/> Ao salvar, tentaremos gerar novamente o contorno usando o original guardado.</p>}
             </div>
           </div>
           {error&&<p role="alert" className="pp-error">{error}</p>}
@@ -401,11 +441,32 @@ export default function ProgressPhotos(){
       </motion.div>}
       {remove&&<motion.div initial={reduced?false:{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="pp-modal-back pp-delete-back" onClick={()=>!busy&&setRemove(null)}>
         <div ref={deleteDialog} role="alertdialog" aria-modal="true" aria-label="Confirmar remoção" onClick={e=>e.stopPropagation()} className="pp-modal pp-delete">
-          <h3>Remover este registro?</h3><p>O original, a silhueta e as anotações escolhidas serão apagados deste dispositivo. Os demais registros ficam intactos.</p>
+          <h3>Remover este registro?</h3><p>O original, o contorno e as anotações escolhidas serão apagados deste dispositivo. Os demais registros ficam intactos.</p>
           {error&&<p role="alert" className="pp-error">{error}</p>}
           <div className="pp-delete-actions"><button type="button" onClick={()=>setRemove(null)} disabled={busy} className="pp-secondary">Cancelar</button><button type="button" onClick={confirmDelete} disabled={busy} className="pp-danger">Remover</button></div>
         </div>
       </motion.div>}
     </AnimatePresence>
   </section>;
+}
+
+
+export default function ProgressPhotos({measurements}:{measurements?:React.ReactNode}){
+ const {example}=useHealthData();
+ const [tab,setTab]=useState<"training"|"photos"|"measurements">("training");
+ const reduced=useHealthReducedMotion();
+ useEffect(()=>{
+   const legacy=()=>{if(measurements!==undefined&&["#health-legacy","#medidas"].includes(window.location.hash))setTab("measurements");};
+   legacy();window.addEventListener("hashchange",legacy);window.addEventListener("popstate",legacy);
+   return()=>{window.removeEventListener("hashchange",legacy);window.removeEventListener("popstate",legacy);};
+ },[measurements]);
+ const tabs=[{id:"training",label:"Evolução do treino",Icon:Activity},{id:"photos",label:"Fotos e contorno",Icon:Images},{id:"measurements",label:"Medidas",Icon:Ruler}] as const;
+ return <section className="pp-evolution" aria-label="Evolução">
+  <div className="pp-evolution-tabs" role="tablist" aria-label="Áreas da evolução">
+   {tabs.filter(t=>t.id!=="measurements"||measurements!==undefined).map(({id,label,Icon})=><button type="button" key={id} role="tab" id={"evolution-tab-"+id} aria-controls={"evolution-panel-"+id} aria-selected={tab===id} onClick={()=>{if(tab!==id){playHealthFeedback("select");setTab(id);}}}><Icon size={17}/>{label}</button>)}
+  </div>
+  <motion.div key={tab} id={"evolution-panel-"+tab} role="tabpanel" aria-labelledby={"evolution-tab-"+tab} initial={reduced?false:{opacity:.6,y:5}} animate={{opacity:1,y:0}} transition={{duration:.22}} className="pp-evolution-panel">
+   {tab==="training"?<EvolutionTraining/>:tab==="photos"?<PhotoJournal/>:<div className="pp-measurements">{measurements}</div>}
+  </motion.div>
+ </section>;
 }

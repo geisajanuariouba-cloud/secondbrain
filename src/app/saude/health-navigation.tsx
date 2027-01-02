@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
 import {motion} from "framer-motion";
-import {Activity,CalendarDays,Camera,Droplets,Dumbbell,Moon,Stethoscope,Utensils,Volume2,VolumeX,ChevronDown} from "lucide-react";
+import {Activity,Camera,Droplets,Dumbbell,Moon,Utensils,Volume2,VolumeX} from "lucide-react";
 import {healthFeedbackMuted,setHealthFeedbackMuted,playHealthFeedback} from "@/lib/health-feedback";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
 const links=[
@@ -11,17 +11,14 @@ const links=[
  {id:"alimentacao",label:"Alimentação",Icon:Utensils},
  {id:"agua",label:"Água",Icon:Droplets},
  {id:"bem-estar",label:"Bem-estar",Icon:Moon},
- {id:"agenda-saude",label:"Agenda",Icon:CalendarDays},
- {id:"consultas-saude",label:"Assistentes",Icon:Stethoscope},
- {id:"health-legacy",label:"Medidas",Icon:Activity},
 ];
 export default function HealthNavigation(){
  const [current,setCurrent]=useState("visao-saude"),[muted,setMuted]=useState(false);
  const nav=useRef<HTMLElement>(null),reduced=useHealthReducedMotion();
  const apply=(id:string,scroll=false)=>{
-  const next=links.some(l=>l.id===id)?id:"visao-saude";setCurrent(next);
+  const alias:Record<string,string>={"health-legacy":"evolucao","medidas":"evolucao","consultas-saude":"alimentacao","agenda-saude":"visao-saude"};const target=alias[id]??id;const next=links.some(l=>l.id===target)?target:"visao-saude";setCurrent(next);
   const sector=nav.current?.closest(".health-sector") as HTMLElement|null;
-  if(sector){sector.dataset.healthView=next;if(next==="health-legacy"){const details=sector.querySelector<HTMLDetailsElement>("#health-legacy");if(details)details.open=true;}if(scroll){requestAnimationFrame(()=>{sector.scrollIntoView({block:"start",behavior:"instant"});});}}
+  if(sector){sector.dataset.healthView=next;if(scroll){requestAnimationFrame(()=>{sector.scrollIntoView({block:"start",behavior:"instant"});});}}
  };
  useEffect(()=>{
   const update=()=>apply(window.location.hash.slice(1),true);

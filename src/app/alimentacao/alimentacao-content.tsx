@@ -2,15 +2,18 @@
 import {useHealthData} from "@/lib/health-example";
 import "./nutrition-studio.css";
 import "./nutrition-optimio.css";
+import "./nutrition-planner.css";
+import FoodAssistantPanel from "./food-assistant-panel";
+import {readFoodDrafts,saveFoodDrafts,validFoodTime,type FoodPlanDraft,type FoodPlanDrafts,type FoodDayDraftRow} from "@/lib/health-food-assistant";
 import { playHealthFeedback } from "@/lib/health-feedback";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Utensils, Flame, Package, ShoppingCart, Scale, Plus, X,
   Trash2, CheckCircle2, AlertTriangle, ChevronDown, ChevronUp,
-  Pencil, Save, Download, Dumbbell, RotateCcw, Coffee, Sun, Moon, Apple, Zap, Soup, Pill, CalendarDays, History, Check, BookOpen, ChevronLeft, ChevronRight, Activity,
+  Pencil, Save, Download, Dumbbell, RotateCcw, Coffee, Sun, Moon, Apple, Zap, Soup, Pill, CalendarDays, History, Check, BookOpen, ChevronLeft, ChevronRight, Activity, Clock,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
@@ -48,16 +51,17 @@ function MealArt({id,feature=false}:{id:string;feature?:boolean}) {
   return <img src={`/health/food-${imageId}.svg`} alt="" aria-hidden="true" loading="lazy" decoding="async" width={400} height={348}/>;
 }
 function MealHistory({today,revision,period,setPeriod}:{today:string;revision:number;period:HealthPeriod;setPeriod:(p:HealthPeriod)=>void}) {
- const {storage:localStorage}=useHealthData();
+  const {storage:localStorage}=useHealthData();
   const [end,setEnd]=useState(today);
   const [chosen,setChosen]=useState(today);
   const reduced=useHealthReducedMotion();
-  useEffect(()=>{ if(!end)setEnd(today); if(!chosen)setChosen(today) },[today,end,chosen]);
-  const daily=useMemo(()=>{
-    const dates=storedHealthDates(["alimentacao-log-"],localStorage);
-    return healthDates(period,end||today,dates[0]).map(d=>readMealDay(d,localStorage,PLANS));
-  },[period,end,today,revision]);
+  useEffect(()=>{if(!end)setEnd(today);if(!chosen)setChosen(today)},[today,end,chosen]);
+  const daily=useMemo(()=>{const dates=storedHealthDates(["alimentacao-log-"],localStorage);return healthDates(period,end||today,dates[0]).map(d=>readMealDay(d,localStorage,PLANS))},[period,end,today,revision,localStorage]);
   const days=daily.filter(d=>d.recorded), meals=days.reduce((a,b)=>a+b.completedMeals,0);
+  const hours=[{name:"Manhã",from:0,to:12,count:0},{name:"Tarde",from:12,to:18,count:0},{name:"Noite",from:18,to:24,count:0}];
+  const types=new Map<string,number>();
+  for(const day of days)for(const [id,entry] of Object.entries(day.logs)){if(!entry?.done||id==="suplementacao")continue;const type=entry.usedPlan?MEAL_PLAN.find(m=>m.id===id)?.name??"Outro registro":"Refeições livres";types.set(type,(types.get(type)??0)+1);if(entry.doneAt){const date=new Date(entry.doneAt);if(Number.isFinite(date.valueOf())){const h=date.getHours(),bucket=hours.find(g=>h>=g.from&&h<g.to);if(bucket)bucket.count++}}}
+  const timed=hours.reduce((sum,h)=>sum+h.count,0);
   const chart=useMemo(()=>{
     if(daily.length<=31)return daily.map(d=>({key:d.date,date:d.date,value:d.completedMeals,recorded:d.recorded,label:new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"short"})}));
     const groups=new Map<string,{count:number;known:number;date:string}>();
@@ -65,24 +69,27 @@ function MealHistory({today,revision,period,setPeriod}:{today:string;revision:nu
     return [...groups].map(([key,g])=>({key,date:g.date,value:g.count,recorded:g.known>0,label:key.length===4?key:new Date(key+"-01T12:00:00").toLocaleDateString("pt-BR",{month:"short"})}));
   },[daily]);
   const max=Math.max(1,...chart.map(c=>c.value)), detail=readMealDay(chosen||today,localStorage,PLANS);
-  return <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr]">
-    <section className="ns-history-panel">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="flex items-center gap-2 font-bold"><History size={18} style={{color:"var(--c-green)"}}/> Refeições registradas</h3><div className="flex rounded-xl bg-surface-2 p-1 text-xs">{periodOptions.map(p=><button key={p.id} aria-pressed={period===p.id} onClick={()=>setPeriod(p.id)} className={`rounded-lg px-2 py-2 sm:px-3 ${period===p.id?"bg-surface font-bold shadow-sm":"text-text-muted"}`}>{p.label}</button>)}</div></div>
-      <label className="mt-3 inline-flex items-center gap-2 text-xs text-text-muted"><CalendarDays size={16}/> Até <input type="date" aria-label="Data final do histórico" max={today} value={end} onChange={e=>{if(e.target.value){setEnd(e.target.value);setChosen(e.target.value)}}} className="rounded-xl bg-surface-2 px-2 py-2 text-text"/></label>
-      <div className="ns-history-metrics">{[{label:"Refeições",value:meals},{label:"Dias registrados",value:days.length},{label:"Média / dia",value:days.length?(meals/days.length).toFixed(1).replace(".",","):"—"}].map(k=><div key={k.label}><small>{k.label}</small><strong>{k.value}</strong></div>)}</div>
-      <div className="relative mt-6 h-[205px] overflow-x-auto"><div className="ns-chart flex h-full min-w-full items-end gap-1 pb-7" style={{minWidth:chart.length>16?chart.length*22:undefined}}>
-        {chart.map((d,i)=><button title={d.label+" · "+(d.recorded?d.value+" refeições":"sem registro")} aria-label={d.label+" · "+(d.recorded?d.value+" refeições":"sem registro")} onClick={()=>setChosen(d.date)} className="ns-chart-column group flex h-full flex-1 items-end" key={d.key}><motion.div initial={{height:0}} animate={{height:d.recorded?Math.max(2,d.value/max*100)+"%":"2px"}} transition={{duration:reduced?0:.48,delay:reduced?0:Math.min(i*.015,.15)}} className={`ns-chart-bar ${d.recorded?"":"missing"}`} style={{marginBottom:0}}/><span className="ns-chart-tooltip">{d.recorded?d.value+" registros":"Sem registro"}</span>{(chart.length<=16||i%5===0)&&<span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] whitespace-nowrap text-text-muted">{d.label}</span>}</button>)}
+  return <div className="fp-history-grid">
+    <section className="fp-history-tile">
+      <div className="fp-history-heading"><h3>Refeições registradas</h3><div className="fp-history-period">{periodOptions.map(p=><button key={p.id} aria-pressed={period===p.id} onClick={()=>{setPeriod(p.id);playHealthFeedback("select")}}>{p.label}</button>)}</div></div>
+      <label className="fp-history-date"><CalendarDays size={15}/> Até <input type="date" aria-label="Data final do histórico" max={today} value={end} onChange={e=>{if(e.target.value&&e.target.value<=today){setEnd(e.target.value);setChosen(e.target.value);playHealthFeedback("select")}}}/></label>
+      <div className="fp-history-ribbon">{[{label:"Refeições",value:meals},{label:"Dias registrados",value:days.length},{label:"Tipos no diário",value:types.size}].map(k=><div key={k.label}><small>{k.label}</small><strong>{k.value}</strong></div>)}</div>
+      <div className="fp-history-chart"><div className="fp-history-chart-inner" style={{minWidth:chart.length>16?chart.length*25:undefined}}>
+        {chart.map((d,i)=><button title={d.label+" · "+(d.recorded?d.value+" refeições":"sem registro")} aria-label={d.label+" · "+(d.recorded?d.value+" refeições":"sem registro")} aria-current={chosen===d.date} onClick={()=>{setChosen(d.date);playHealthFeedback("select")}} className="fp-history-column" key={d.key}><div className="fp-history-stack">{Array.from({length:8},(_,j)=>{const fraction=Math.max(0,Math.min(1,d.value/max*8-j));return <i key={j} className={d.recorded?"":"missing"}>{d.recorded&&<motion.span initial={{height:0}} animate={{height:fraction*100+"%"}} transition={{duration:reduced?0:.38,delay:reduced?0:Math.min(.15,(j+i)*.014)}}/>}</i>})}</div>{(chart.length<=16||i%5===0)&&<small>{d.label}</small>}</button>)}
       </div></div>
-      {days.length===0&&<p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-text-muted">Sem registros nesse período.</p>}
-      <p className="mt-2 text-xs text-text-muted">Selecione uma barra para abrir o diário. Períodos longos agrupam refeições por mês ou ano.</p>
+      <p className="text-xs text-text-muted">{days.length===0?"Sem registros nesse período.":daily.length>31?"Refeições agrupadas por mês ou ano.":"Selecione um dia para abrir o diário."} Escala até {max} registros.</p>
     </section>
-    <section className="ns-history-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Diário</h3><input type="date" aria-label="Data do diário de alimentação" value={chosen} max={today} onChange={e=>e.target.value&&setChosen(e.target.value)} className="rounded-xl bg-surface-2 px-3 py-2 text-xs"/></div>
-      <div className="mt-4 space-y-2">
-        {Object.entries(detail.logs).filter(([,log])=>log?.done).map(([id,log])=>{const meal=MEAL_PLAN.find(m=>m.id===id),icon=mealVisuals[id as keyof typeof mealVisuals]?.icon??Utensils,Icon=icon;return <motion.div layout={!reduced} key={id} className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-surface" style={{color:"var(--c-green)"}}><Icon size={18}/></span><div className="min-w-0 flex-1"><p className="font-semibold text-sm">{meal?.name??"Refeição livre"}</p><p className="truncate text-xs text-text-muted">{log.usedPlan?"Registro do plano":log.customDescription??"Registro personalizado"}</p></div><span className="text-xs text-text-muted">{log.doneAt?new Date(log.doneAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"—"}</span></motion.div>})}
-        {!detail.recordedMeals&&<p className="py-8 text-center text-sm text-text-muted">Nenhuma refeição registrada.</p>}
-      </div>
-      {detail.macroKnownCount>0&&<div className="mt-5 rounded-2xl bg-surface-2 p-4"><h4 className="text-xs font-semibold text-text-muted">Valores das refeições com informações nutricionais</h4><div className="mt-3 flex flex-wrap gap-2">{[{name:"Proteína",amount:detail.macros.p,color:"#7bb1cf"},{name:"Carboidratos",amount:detail.macros.c,color:"#d6b178"},{name:"Gordura",amount:detail.macros.g,color:"#aaa3d9"}].map(v=><div key={v.name} className="flex-1 min-w-[76px] rounded-xl bg-surface p-2"><div className="h-1.5 rounded-full" style={{background:v.color}}/><p className="mt-2 text-xs text-text-muted">{v.name}</p><p className="font-semibold">{v.amount} g</p></div>)}</div><p className="mt-3 text-xs text-text-muted">{detail.macros.kcal} kcal declaradas no diário · não inclui entradas sem dados.</p></div>}
+    <section className="fp-history-tile">
+      <div className="fp-history-heading"><h3>Horários registrados</h3><Clock size={17}/></div>
+      <div className="fp-history-times">{hours.map(h=><div key={h.name}><span>{h.name}</span><i><motion.b initial={{width:0}} animate={{width:(timed?h.count/timed*100:0)+"%"}} transition={{duration:reduced?0:.35}}/></i><strong>{timed?h.count:"—"}</strong></div>)}</div>
+      <p className="text-[10px] text-text-muted">A distribuição inclui apenas registros com horário; não é uma avaliação alimentar.</p>
+      <div className="fp-history-heading mt-2"><h3>Tipos de refeição</h3><span className="text-xs text-text-muted">{types.size}</span></div>
+      <div className="fp-history-type-list">{[...types].sort((a,b)=>b[1]-a[1]).map(([type,count])=><div key={type}><span>{type}</span><strong>{count}</strong></div>)}{!types.size&&<p className="text-xs text-text-muted">Sem registros neste período.</p>}</div>
+    </section>
+    <section className="fp-history-tile fp-history-diary">
+      <div className="fp-history-heading"><h3>Diário de refeições</h3><input aria-label="Data do diário de alimentação" value={chosen} type="date" max={today} onChange={e=>{if(e.target.value){setChosen(e.target.value);playHealthFeedback("select")}}}/></div>
+      <div className="fp-history-records">{Object.entries(detail.logs).filter(([,log])=>log?.done).map(([id,log])=>{const meal=MEAL_PLAN.find(m=>m.id===id);return <div key={id}><div className="fp-thumb"><MealArt id={id}/></div><div><b>{meal?.name??"Refeição livre"}</b><small>{log.usedPlan?"Registro do plano":log.customDescription??"Registro personalizado"}</small></div><span>{log.doneAt?new Date(log.doneAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"—"}</span></div>})}{!detail.recordedMeals&&<p className="text-sm text-text-muted">Nenhuma refeição registrada neste dia.</p>}</div>
+      {detail.macroKnownCount>0&&<details className="text-xs text-text-muted"><summary>Dados nutricionais já registrados neste dia</summary><p className="mt-2">{detail.macros.kcal} kcal · {detail.macros.p} g de proteína · {detail.macros.c} g de carboidratos · {detail.macros.g} g de gordura. Entradas sem dados não são estimadas.</p></details>}
     </section>
   </div>;
 }
@@ -103,7 +110,7 @@ function isSunday() {
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type Tab = "hoje" | "historico" | "estoque" | "compras" | "medidas";
+type Tab = "hoje" | "historico" | "estoque" | "compras";
 
 type DifferentForm = {
   description: string;
@@ -130,8 +137,14 @@ export default function AlimentacaoPage() {
   const [historyRevision,setHistoryRevision]=useState(0);
   const [period,setPeriod]=useState<HealthPeriod>("week");
   const [loadedDay,setLoadedDay]=useState("");
-  const [showNutrition,setShowNutrition]=useState(false);
+
   const [freeMeal,setFreeMeal]=useState("");
+  const [planDrafts,setPlanDrafts]=useState<FoodPlanDrafts>({});
+  const [editorDraft,setEditorDraft]=useState<{time:string;note:string}>({time:"",note:""});
+  const [stockConfirmed,setStockConfirmed]=useState(false);
+  const [planNotice,setPlanNotice]=useState("");
+  const [mealSaveError,setMealSaveError]=useState("");
+  const pendingFeedback=useRef<"success"|"tap"|null>(null);
   const reduced=useHealthReducedMotion();
 
   // ── Estoque ───────────────────────────────────────────────────────────────
@@ -150,17 +163,19 @@ export default function AlimentacaoPage() {
 
   // ── Medidas ───────────────────────────────────────────────────────────────
   const [measurements, setMeasurements] = useState<Measurements[]>([]);
-  const [newM, setNewM] = useState({ weight: "", waist: "", hip: "", arm: "", thigh: "" });
+
 
   // ─── Persist helpers ────────────────────────────────────────────────────────
 
   const saveStock = useCallback((s: StockItem[]) => {
     localStorage.setItem("alimentacao-stock", JSON.stringify(s));
-  }, []);
+    // Do not treat a template copied by automatic stock deduction as verified availability.
+    if(!stockConfirmed&&localStorage.getItem("health-food-stock-confirmed-v1")===null)localStorage.setItem("health-food-stock-confirmed-v1","false");
+  }, [localStorage,stockConfirmed]);
 
   const saveShopping = useCallback((s: FoodShoppingItem[]) => {
     localStorage.setItem("alimentacao-shopping", JSON.stringify(s));
-  }, []);
+  }, [localStorage]);
 
   // ─── Load state ────────────────────────────────────────────────────────────
 
@@ -171,6 +186,8 @@ export default function AlimentacaoPage() {
 
     const rawStock = localStorage.getItem("alimentacao-stock");
     setStock(rawStock ? JSON.parse(rawStock) : structuredClone(INITIAL_STOCK));
+    setStockConfirmed(!!rawStock&&localStorage.getItem("health-food-stock-confirmed-v1")!=="false");
+    setPlanDrafts(readFoodDrafts(today,localStorage));
 
     const rawShopping = localStorage.getItem("alimentacao-shopping");
     setShopping(rawShopping ? JSON.parse(rawShopping) : []);
@@ -188,16 +205,20 @@ export default function AlimentacaoPage() {
     if (loadedDay !== today) return;
     const key=`alimentacao-log-${today}`,raw=JSON.stringify(mealLogs);
     if(localStorage.getItem(key)!==raw&&(Object.keys(mealLogs).length>0||localStorage.getItem(key)!==null)){
-      localStorage.setItem(key,raw);
-      if(!example)window.dispatchEvent(new CustomEvent("health-data-change",{detail:{area:"nutrition",date:today}}));
-      setHistoryRevision(r=>r+1);
+      try{
+        localStorage.setItem(key,raw);
+        if(!example)window.dispatchEvent(new CustomEvent("health-data-change",{detail:{area:"nutrition",date:today}}));
+        setHistoryRevision(r=>r+1);setMealSaveError("");
+        if(pendingFeedback.current)playHealthFeedback(pendingFeedback.current);
+      }catch{setMealSaveError("Não foi possível salvar a refeição neste momento. Revise antes de continuar.")}
+      pendingFeedback.current=null;
     }
   }, [mealLogs, today,loadedDay]);
 
   // ─── Macros ────────────────────────────────────────────────────────────────
 
   const todayStats = mealDayFromLogs(today,mealLogs,PLANS);
-  const consumedMacros = todayStats.macros;
+
 
   const commitStock=(next:StockItem[])=>{setStock(next);saveStock(next)};
   const maybeAddShopping=(next:StockItem[])=>{
@@ -214,7 +235,7 @@ export default function AlimentacaoPage() {
   const resetMeal=(mealId:string)=>{
     const log=mealLogs[mealId];
     if(!log?.done)return;
-    playHealthFeedback("tap");
+    pendingFeedback.current="tap";
     restoreStock(log);
     // Preserve unknown historical debit instead of guessing and potentially duplicating stock.
     const next={...mealLogs};
@@ -228,30 +249,30 @@ export default function AlimentacaoPage() {
     const meal=MEAL_PLAN.find(m=>m.id===mealId);
     if(!meal)return;
     const stockDebits:Record<string,number>={};
-    if(!log?.legacyStockHandled){
+    if(!log?.legacyStockHandled&&stockConfirmed){
       const next=stock.map(item=>{const debit=meal.items.filter(i=>i.stockId===item.id).reduce((acc,i)=>acc+(i.deduct??0),0);const taken=Math.min(item.current,debit);if(taken>0)stockDebits[item.id]=taken;return {...item,current:Math.max(0,item.current-taken)}});
       commitStock(next);maybeAddShopping(next);
     }
+    pendingFeedback.current="success";
     setMealLogs(prev=>({...prev,[mealId]:{done:true,usedPlan:true,doneAt:new Date().toISOString(),stockDebits,legacyStockHandled:log?.legacyStockHandled}}));
     setDifferentMode(null);
-    playHealthFeedback("success");
   };
   const saveDifferent=(mealId:string)=>{
     const form=differentForms[mealId];
     if(!form?.description.trim())return;
     const previous=mealLogs[mealId];
     restoreStock(previous);
-    const customMacros=parseOptionalMacros(form);
+    const customMacros=parseOptionalMacros(form)??previous?.customMacros;
+    pendingFeedback.current="success";
     setMealLogs(prev=>({...prev,[mealId]:{done:true,usedPlan:false,doneAt:new Date().toISOString(),customDescription:form.description.trim(),customMacros,legacyStockHandled:previous?.legacyStockHandled||!!(previous?.usedPlan&&previous.done&&!previous.stockDebits)}}));
     setDifferentMode(null);
-    playHealthFeedback("success");
   };
   const addFreeMeal=()=>{
     if(!freeMeal.trim())return;
     const id="livre-"+(typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():Date.now());
+    pendingFeedback.current="success";
     setMealLogs(prev=>({...prev,[id]:{done:true,usedPlan:false,doneAt:new Date().toISOString(),customDescription:freeMeal.trim()}}));
     setFreeMeal("");
-    playHealthFeedback("success");
   };
 
   // ─── Stock actions ────────────────────────────────────────────────────────
@@ -376,24 +397,6 @@ export default function AlimentacaoPage() {
 
   // ─── Measurements actions ─────────────────────────────────────────────────
 
-  const saveMeasurement = () => {
-    const m: Measurements = {
-      date: today,
-      weight: newM.weight ? parseFloat(newM.weight) : undefined,
-      waist: newM.waist ? parseFloat(newM.waist) : undefined,
-      hip: newM.hip ? parseFloat(newM.hip) : undefined,
-      arm: newM.arm ? parseFloat(newM.arm) : undefined,
-      thigh: newM.thigh ? parseFloat(newM.thigh) : undefined,
-    };
-    setMeasurements((prev) => {
-      const filtered = prev.filter((x) => x.date !== today);
-      const updated = [m, ...filtered];
-      localStorage.setItem("alimentacao-medidas", JSON.stringify(updated));
-      return updated;
-    });
-    setNewM({ weight: "", waist: "", hip: "", arm: "", thigh: "" });
-  };
-
   const exportNutritionData = () => {
     const allLogs: Record<string, unknown> = {};
     for (let i = 0; i < localStorage.length; i++) {
@@ -421,18 +424,43 @@ export default function AlimentacaoPage() {
 
   const alertCount = stock.filter((s) => s.current <= s.alertAt).length;
   const pendingShopping = shopping.filter((i) => !i.done).length;
-  const todayMeasurement = measurements.find((m) => m.date === today);
   const meals = isTrainingDay ? MEAL_PLAN : MEAL_PLAN.filter((m) => !m.onlyTraining);
 
-  const featuredMeal=meals.find(m=>m.id===expanded)??meals.find(m=>m.id==="almoco")??meals[0];
-  const mealsOnly=meals.filter(m=>m.id!=="suplementacao");
-  const loggedPlanned=mealsOnly.filter(m=>mealLogs[m.id]?.done).length;
-  const weekly=loadedDay===today?healthDates("week",today).map(date=>date===today&&Object.keys(mealLogs).length?todayStats:readMealDay(date,localStorage,PLANS)):[];
-  const weeklyCount=weekly.reduce((sum,d)=>sum+d.completedMeals,0);
-  const weekMax=Math.max(6,...weekly.map(d=>d.completedMeals));
-  const chooseMeal=(id:string)=>{playHealthFeedback(expanded===id?"close":"select");setExpanded(expanded===id?null:id);setDifferentMode(null)};
-  const moveMeal=(dir:number)=>{if(!meals.length)return;const index=meals.findIndex(m=>m.id===featuredMeal?.id);const selected=meals[(index+dir+meals.length)%meals.length];playHealthFeedback("select");setExpanded(selected.id);setDifferentMode(null);document.getElementById("meal-"+selected.id)?.scrollIntoView({behavior:reduced?"instant":"smooth",block:"nearest",inline:"nearest"})};
-  const openDifferent=(id:string)=>{playHealthFeedback("open");setExpanded(id);setDifferentMode(id)};
+  const orderedMeals=useMemo(()=>[...meals].sort((a,b)=>(planDrafts[a.id]?.time??a.time).localeCompare(planDrafts[b.id]?.time??b.time)),[meals,planDrafts]);
+  const featuredMeal=orderedMeals.find(m=>m.id===expanded)??orderedMeals.find(m=>m.id==="almoco")??orderedMeals[0];
+  const currentId=featuredMeal?.id??"";
+  const selectedLog=mealLogs[currentId];
+  const currentDone=!!selectedLog?.done;
+  const currentForm=differentForms[currentId]??{description:"",kcal:"",p:"",c:"",g:""};
+  useEffect(()=>{setEditorDraft({time:planDrafts[currentId]?.time??featuredMeal?.time??"",note:planDrafts[currentId]?.note??""})},[currentId,planDrafts]);
+  const chooseMeal=(id:string)=>{if(id===currentId)return;playHealthFeedback("select");setExpanded(id);setDifferentMode(null);setPlanNotice("")};
+  const moveMeal=(dir:number)=>{if(!orderedMeals.length)return;const index=orderedMeals.findIndex(m=>m.id===currentId);const selected=orderedMeals[(index+dir+orderedMeals.length)%orderedMeals.length];chooseMeal(selected.id)};
+  const openDifferent=(id:string)=>{playHealthFeedback("open");setExpanded(id);setDifferentMode(id);const previous=mealLogs[id];if(previous?.customDescription&&!differentForms[id])setDifferentForms(p=>({...p,[id]:{description:previous.customDescription??"",kcal:previous.customMacros?.kcal?.toString()??"",p:previous.customMacros?.p?.toString()??"",c:previous.customMacros?.c?.toString()??"",g:previous.customMacros?.g?.toString()??""}}))};
+  const commitPlan=(id:string,patch:FoodPlanDraft,notify=true)=>{
+    if(!id||!orderedMeals.some(m=>m.id===id))return false;
+    const next={...planDrafts,[id]:{...planDrafts[id],...patch,note:((patch.note??planDrafts[id]?.note)??"").slice(0,600)}};
+    if(!saveFoodDrafts(today,next,localStorage)){setPlanNotice("Não foi possível salvar o planejamento.");return false}
+    setPlanDrafts(next);
+    setEditorDraft({time:next[id].time??featuredMeal?.time??"",note:next[id].note??""});
+    if(notify)playHealthFeedback("success");
+    setPlanNotice("Planejamento salvo.");
+    return true;
+  };
+  const useAssistantDraft=(patch:FoodPlanDraft)=>{
+    if(currentId==="suplementacao")return false;
+    const previous=editorDraft.note.trim();
+    const note=patch.note?((previous&&!previous.includes(patch.note)?previous+"\n":"")+patch.note).slice(0,600):editorDraft.note;
+    return commitPlan(currentId,{time:patch.time??editorDraft.time,note},false);
+  };
+  const useAssistantDay=(rows:FoodDayDraftRow[])=>{
+    const next={...planDrafts};
+    const allowed=new Set(orderedMeals.filter(m=>m.id!=="suplementacao"&&!mealLogs[m.id]?.done).map(m=>m.id));
+    for(const row of rows){if(!allowed.has(row.id)||!validFoodTime(row.time)||typeof row.note!=="string")return false;next[row.id]={time:row.time,note:row.note.slice(0,600)}}
+    if(!rows.length||!saveFoodDrafts(today,next,localStorage))return false;
+    setPlanDrafts(next);setPlanNotice("Rascunho do dia salvo.");
+    return true;
+  };
+  const editedTime=editorDraft.time!== (planDrafts[currentId]?.time??featuredMeal?.time??"")||editorDraft.note!== (planDrafts[currentId]?.note??"");
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
@@ -441,7 +469,7 @@ export default function AlimentacaoPage() {
       <PageHeader
         headingLevel={2}
         title="Alimentação"
-        subtitle="Plano, diário e estoque integrados"
+        subtitle="Planejamento, diário e estoque"
         icon={<Utensils size={24} />}
         accent="var(--c-blue)"
         action={
@@ -451,7 +479,7 @@ export default function AlimentacaoPage() {
 
       {/* Tabs */}
       <div className="ns-tabs" role="tablist" aria-label="Alimentação">
-        {(["hoje", "historico", "estoque", "compras", "medidas"] as Tab[]).map((t) => (
+        {(["hoje", "historico", "estoque", "compras"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => {playHealthFeedback("select");setTab(t)}}
@@ -463,9 +491,9 @@ export default function AlimentacaoPage() {
             {t === "historico" && <History size={14} />}
             {t === "estoque" && <Package size={14} />}
             {t === "compras" && <ShoppingCart size={14} />}
-            {t === "medidas" && <Scale size={14} />}
-            {t === "historico" ? "Histórico" : t.charAt(0).toUpperCase() + t.slice(1)}
-            {t === "estoque" && alertCount > 0 && (
+
+            {t === "historico" ? "Tendências" : t==="hoje"?"Planejamento":t.charAt(0).toUpperCase() + t.slice(1)}
+            {t === "estoque" && stockConfirmed && alertCount > 0 && (
               <span className="ml-1 rounded-full bg-warning px-1.5 py-0.5 text-[10px] font-bold text-white">{alertCount}</span>
             )}
             {t === "compras" && pendingShopping > 0 && (
@@ -478,74 +506,68 @@ export default function AlimentacaoPage() {
       {/* ─── HOJE ───────────────────────────────────────────────────────────── */}
       {tab === "hoje" && (
         <>
-          <section className="n6-bento" aria-label="Resumo alimentar">
-            <div className="n6-panel n6-photo-stage">
-              <AnimatePresence mode="wait" initial={false}><motion.div key={featuredMeal?.id} initial={{opacity:0,rotateY:-13,scale:1.05,x:-14}} animate={{opacity:1,rotateY:0,scale:1,x:0}} exit={{opacity:0,rotateY:12,scale:.97,x:9}} transition={{duration:reduced?0:.32,ease:[.2,.75,.3,1]}} className="n6-photo-layer"><MealArt id={featuredMeal?.id??"almoco"} feature/></motion.div></AnimatePresence>
-              <div className="n6-photo-controls"><motion.button whileTap={reduced?undefined:{scale:.88}} aria-label="Refeição anterior" onClick={()=>moveMeal(-1)}><ChevronLeft size={19}/></motion.button><motion.button whileTap={reduced?undefined:{scale:.88}} aria-label="Próxima refeição" onClick={()=>moveMeal(1)}><ChevronRight size={19}/></motion.button></div>
-              <div className="n6-photo-caption"><small>NO SEU PLANO · IMAGEM ILUSTRATIVA</small><strong>{featuredMeal?.name}</strong><p>{featuredMeal?.items.slice(0,3).map(i=>i.name).join(" · ")}</p></div>
+          <div className="fp-toolbar">
+            <div className="fp-toolbar-day"><CalendarDays size={18} style={{color:"var(--fp-blue)"}}/> Hoje <small>{new Date(today+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</small></div>
+            <div className="fp-toolbar-right">
+              <div className="fp-count"><b>{todayStats.completedMeals}</b><span>refeições<br/>registradas</span></div>
+              <button type="button" className="fp-mode" aria-pressed={isTrainingDay} onClick={()=>{setIsTrainingDay(v=>!v);localStorage.setItem(`alimentacao-training-${today}`,String(!isTrainingDay));playHealthFeedback("select")}}><Dumbbell size={15}/> {isTrainingDay?"Dia de treino ativo":"Dia de treino"}</button>
             </div>
-            <div className="n6-panel n6-summary">
-              <div className="n6-caption"><span>Hoje</span><Utensils size={17}/></div>
-              <div className="n6-summary-read"><motion.b key={todayStats.completedMeals} initial={{opacity:0,y:6,scale:.92}} animate={{opacity:1,y:0,scale:1}} transition={{duration:reduced?0:.28}}>{todayStats.completedMeals}</motion.b><small>Refeições<br/>registradas</small></div>
-              <div className="n6-segments" aria-label={`${loggedPlanned} refeições do plano registradas`}>{mealsOnly.map(m=><motion.span key={m.id} className={mealLogs[m.id]?.done?"done":""} initial={false} animate={{scaleY:mealLogs[m.id]?.done?1:.82}} transition={{duration:reduced?0:.35,type:"spring"}} />)}</div>
-              <p>{loggedPlanned} do plano registradas</p>
-            </div>
-            <div className="n6-panel n6-chart-tile">
-              <div className="n6-caption"><span>Últimos 7 dias</span><button aria-label="Abrir histórico alimentar" onClick={()=>{playHealthFeedback("open");setTab("historico")}}><Activity size={14}/></button></div>
-              <div className="n6-week-chart" aria-label="Refeições registradas nos últimos sete dias">
-                {weekly.map((d,i)=><div className="n6-week-col" key={d.date} title={d.recorded?`${d.completedMeals} refeições`:"Sem registro"}><div className="n6-week-stack">{Array.from({length:6},(_,j)=><motion.i key={j} initial={{opacity:.25,scaleY:.35}} animate={{opacity:1,scaleY:1}} transition={{duration:reduced?0:.35,delay:reduced?0:(i+j)*.015}} className={!d.recorded?"unknown":j<(d.completedMeals===0?0:Math.max(1,Math.round(d.completedMeals/weekMax*6)))?"on":""}/>)}</div><small>{new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"narrow"})}</small></div>)}
-              </div>
-              <p className="n6-chart-foot"><span>{weekMax>6?`Total · escala ${weekMax}/dia`:"Total"}</span><b>{weeklyCount}</b></p>
-            </div>
-            <div className="n6-panel n6-controls">
-              <motion.button whileTap={reduced?undefined:{scale:.96}} className="n6-control" onClick={()=>{playHealthFeedback("tap");setIsTrainingDay(!isTrainingDay);localStorage.setItem(`alimentacao-training-${today}`,String(!isTrainingDay))}} aria-pressed={isTrainingDay}><span><Dumbbell size={17}/></span>{isTrainingDay?"Dia de treino ativo":"Dia de treino"}</motion.button>
-              <motion.button whileTap={reduced?undefined:{scale:.96}} onClick={()=>{playHealthFeedback(showNutrition?"close":"open");setShowNutrition(v=>!v)}} aria-expanded={showNutrition} className="n6-control"><span><BookOpen size={17}/></span>Nutrição</motion.button>
-              <motion.button whileTap={reduced?undefined:{scale:.96}} onClick={()=>{playHealthFeedback("open");setTab("historico")}} className="n6-control primary"><span><History size={17}/></span>Histórico</motion.button>
-            </div>
-          </section>
-          <AnimatePresence>{showNutrition&&<motion.div initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}} className="overflow-hidden">
-            <div className="n6-macro-bento">{[{label:"Energia declarada",value:consumedMacros.kcal,unit:"kcal"},{label:"Proteína",value:consumedMacros.p,unit:"g"},{label:"Carboidrato",value:consumedMacros.c,unit:"g"},{label:"Gordura",value:consumedMacros.g,unit:"g"}].map((v,i)=><div key={v.label} className="n6-macro-tile"><i style={{background:["#5db5f1","#8c82e6","#e6ab51","#64bba0"][i]}}/><span>{v.label}</span><strong>{todayStats.macroKnownCount?v.value:"—"} {v.unit}</strong></div>)}</div>
-            <p className="mt-2 text-xs text-text-muted">Valores do plano ou informados por você; sem estimar entradas incompletas.</p>
-          </motion.div>}</AnimatePresence>
-          <div className="n6-meals-header"><h3>Seu plano do dia</h3><small>Deslize ou selecione</small></div>
-          <div className="n6-filmstrip" aria-label="Refeições do dia">
-            {meals.map((meal,i)=>{
-              const log=mealLogs[meal.id], isDone=!!log?.done, active=expanded===meal.id;
-              return <motion.article id={"meal-"+meal.id} initial={{opacity:0,y:8,scale:.96}} animate={{opacity:1,y:0,scale:1}} transition={{duration:reduced?0:.25,delay:reduced?0:i*.025}} key={meal.id} className={`n6-film-card ${active?"active":""}`}>
-                <button className="n6-film-cover" onClick={()=>chooseMeal(meal.id)} aria-expanded={active} aria-label={meal.name+" — detalhes"}><MealArt id={meal.id}/></button>
-                <motion.button whileTap={reduced?undefined:{scale:.85}} initial={false} animate={{scale:isDone?1.04:1}} onClick={()=>markDone(meal.id)} aria-label={isDone?"Desfazer "+meal.name:"Registrar "+meal.name} aria-pressed={isDone} className="n6-film-mark"><Check size={18} strokeWidth={isDone?2.8:1.5}/></motion.button>
-                <div className="n6-film-caption"><button onClick={()=>chooseMeal(meal.id)}>{meal.name}</button><span>{isDone?log.doneAt?new Date(log.doneAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"Registrado":meal.optional?"Opcional":meal.onlyTraining?"Treino":"Plano salvo"}</span></div>
-                <div className="n6-film-ingredients"><button onClick={()=>chooseMeal(meal.id)}>{active?"Fechar":"Ingredientes"}{active?<ChevronUp size={13}/>:<ChevronDown size={13}/>}</button><button onClick={()=>openDifferent(meal.id)}>Comi diferente</button></div>
-              </motion.article>
-            })}
           </div>
-          <AnimatePresence>{expanded&&featuredMeal&&meals.some(m=>m.id===expanded)&&(()=>{
-            const meal=featuredMeal, isDifferent=differentMode===meal.id, form=differentForms[meal.id]??{description:"",kcal:"",p:"",c:"",g:""};
-            return <motion.section key={meal.id} id="ns-meal-details" className="n6-detail-dock" initial={{height:0,opacity:0,y:-8}} animate={{height:"auto",opacity:1,y:0}} exit={{height:0,opacity:0}}>
-              <div className="n6-dock-title"><div><span className="ns-kicker">ITENS DO PLANO</span><h3>{meal.name}</h3></div><button onClick={()=>{playHealthFeedback("close");setExpanded(null);setDifferentMode(null)}} aria-label="Fechar detalhes da refeição"><X size={19}/></button></div>
-              <div className="n6-ingredient-chips">{meal.items.map(item=><div key={item.name}><span>{item.name}</span><b>{item.qty}</b></div>)}</div>
-              {!isDifferent&&<button className="ns-action" onClick={()=>{playHealthFeedback("open");setDifferentMode(meal.id)}}>Comi diferente</button>}
-              {isDifferent&&<div className="mt-3 space-y-2 rounded-xl border border-border p-3">
-                <p className="text-xs font-semibold">O que você comeu?</p>
-                <textarea aria-label="Descrição da refeição" autoFocus rows={2} placeholder="Descreva sua refeição" value={form.description} onChange={e=>setDifferentForms(p=>({...p,[meal.id]:{...form,description:e.target.value}}))} className="w-full resize-none rounded-lg bg-surface-2 p-3 text-sm outline-none"/>
-                <details className="text-xs"><summary className="cursor-pointer text-text-muted">Informações nutricionais (opcional)</summary><div className="grid grid-cols-2 gap-2 mt-2">{[{key:"kcal",label:"kcal"},{key:"p",label:"Proteína (g)"},{key:"c",label:"Carboidratos (g)"},{key:"g",label:"Gordura (g)"}].map(({key,label})=><label key={key} className="text-text-muted">{label}<input min={0} type="number" step="any" value={(form as Record<string,string>)[key]} onChange={e=>setDifferentForms(p=>({...p,[meal.id]:{...form,[key]:e.target.value}}))} className="mt-1 w-full rounded-lg bg-surface-2 p-2 text-text"/></label>)}</div><p className="mt-1">Sem dados completos, o registro fica apenas descritivo.</p></details>
-                <div className="flex gap-2"><button onClick={()=>saveDifferent(meal.id)} disabled={!form.description.trim()} className="ns-action ns-action-primary flex-1 disabled:opacity-40">Salvar registro</button><button aria-label="Cancelar refeição personalizada" onClick={()=>setDifferentMode(null)} className="grid w-10 place-items-center rounded-xl bg-surface-2"><X size={16}/></button></div>
-              </div>}
-            </motion.section>
-          })()}</AnimatePresence>
-          <section className="n6-free">
-            <h3>Refeições livres</h3>
+          {featuredMeal&&<div className="fp-workspace">
+            <section className="fp-agenda" aria-label="Horários das refeições">
+              <div className="fp-agenda-head"><h3>Horários</h3><span><Clock size={15}/></span></div>
+              <div className="fp-agenda-line">{orderedMeals.map(meal=>{const done=!!mealLogs[meal.id]?.done;return <button key={meal.id} className={`fp-slot ${currentId===meal.id?"active":""}`} aria-pressed={currentId===meal.id} aria-label={meal.name+" — "+(planDrafts[meal.id]?.time??meal.time)} onClick={()=>chooseMeal(meal.id)}>
+                <span className={`fp-slot-marker ${done?"done":""}`}>{done?<Check size={13}/>:<span className="h-1 w-1 rounded-full bg-current"/>}</span><div className="fp-slot-main"><div><small>{planDrafts[meal.id]?.time??meal.time}</small><strong>{meal.name}</strong></div><div className="fp-thumb"><MealArt id={meal.id}/></div></div>
+              </button>})}</div>
+              <p className="fp-agenda-help"><Clock size={13} className="shrink-0"/> Horários flexíveis, editáveis no planejamento.</p>
+            </section>
+            <section className="fp-editor" aria-label="Refeição selecionada">
+              <div className="fp-photo">
+                <AnimatePresence mode="wait" initial={false}><motion.div className="fp-photo-stage" key={currentId} initial={{opacity:0,x:-10,scale:1.03}} animate={{opacity:1,x:0,scale:1}} exit={{opacity:0,x:10,scale:.98}} transition={{duration:reduced?0:.26,ease:[.2,.75,.3,1]}}><MealArt id={currentId} feature/></motion.div></AnimatePresence>
+                <div className="fp-photo-top"><span><Clock size={13}/> {planDrafts[currentId]?.time??featuredMeal.time}</span><div className="fp-photo-controls"><motion.button whileTap={reduced?undefined:{scale:.9}} aria-label="Refeição anterior" onClick={()=>moveMeal(-1)}><ChevronLeft size={19}/></motion.button><motion.button whileTap={reduced?undefined:{scale:.9}} aria-label="Próxima refeição" onClick={()=>moveMeal(1)}><ChevronRight size={19}/></motion.button></div></div>
+                <div className="fp-photo-caption"><div><small>{currentDone?"Registro feito · ":""}Imagem ilustrativa</small><h3>{featuredMeal.name}</h3></div><motion.button whileTap={reduced?undefined:{scale:.94}} className={`fp-log-button ${currentDone?"done":""}`} onClick={()=>markDone(currentId)} aria-label={currentDone?"Desfazer "+featuredMeal.name:"Registrar "+featuredMeal.name}><Check size={16}/>{currentDone?"Desfazer":"Registrar plano"}</motion.button></div>
+              </div>
+              <div className="fp-sheet">
+                <div className="fp-sheet-top"><h4>{currentDone&&!selectedLog?.usedPlan?"Registro informado":"Ingredientes do plano salvo"}</h4><span>{currentDone?"Registrado":featuredMeal.optional?"Opcional":"Planejado"}</span></div>
+                {currentDone&&!selectedLog?.usedPlan?<p className="text-sm text-text-secondary">{selectedLog?.customDescription??"Registro personalizado"}</p>:<div className="fp-ingredients">{featuredMeal.items.map(item=><div key={item.name}>{item.name}<small>{item.qty}</small></div>)}</div>}
+                {currentId==="suplementacao"&&<p className="text-[10px] text-text-muted">Registro do plano existente, não uma recomendação de suplementação.</p>}
+                <div className="fp-edit-draft">
+                  <label>Horário planejado<input type="time" aria-label="Horário planejado da refeição" value={editorDraft.time} onChange={e=>setEditorDraft(p=>({...p,time:e.target.value}))}/></label>
+                  <label>Preparação / anotação<textarea aria-label="Anotação do planejamento" placeholder="Ideia de preparo, ingredientes, substituições..." value={editorDraft.note} maxLength={600} onChange={e=>setEditorDraft(p=>({...p,note:e.target.value}))}/></label>
+                </div>
+                <div className="fp-draft-actions">
+                  <button type="button" disabled={!editedTime||!validFoodTime(editorDraft.time)} className="fp-save-plan" onClick={()=>commitPlan(currentId,{time:editorDraft.time,note:editorDraft.note})}><Save size={14}/> Salvar planejamento</button>
+                  <button type="button" className="fp-other-button" onClick={()=>openDifferent(currentId)}><Pencil size={13}/> Comi diferente</button>
+                </div>
+                {planNotice&&<p className="fp-note" role="status"><Check size={13}/>{planNotice}</p>}
+                {mealSaveError&&<p role="alert" className="text-danger text-xs">{mealSaveError}</p>}
+                <AnimatePresence>{differentMode===currentId&&<motion.div className="fp-record-other" initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}}>
+                  <label htmlFor="fp-different-log">O que você comeu?</label><textarea id="fp-different-log" aria-label="Descrição da refeição" autoFocus rows={2} value={currentForm.description} placeholder="Descreva a refeição real" onChange={e=>setDifferentForms(p=>({...p,[currentId]:{...currentForm,description:e.target.value}}))}/>
+                  {selectedLog?.customMacros&&<small className="text-text-muted">Os dados nutricionais anteriores serão preservados.</small>}
+                  <details className="text-xs"><summary>Dados nutricionais informados pelo profissional (opcional)</summary><div className="grid grid-cols-2 gap-2 mt-2">{[{key:"kcal",label:"Energia (kcal)"},{key:"p",label:"Proteína (g)"},{key:"c",label:"Carboidratos (g)"},{key:"g",label:"Gordura (g)"}].map(({key,label})=><label key={key}>{label}<input min={0} type="number" step="any" value={(currentForm as Record<string,string>)[key]} onChange={e=>setDifferentForms(p=>({...p,[currentId]:{...currentForm,[key]:e.target.value}}))} className="mt-1 w-full rounded-lg bg-surface px-2 py-2"/></label>)}</div></details>
+                  <div className="flex items-center gap-2"><button className="fp-save-plan flex-1 disabled:opacity-40" disabled={!currentForm.description.trim()} onClick={()=>saveDifferent(currentId)}>Salvar registro</button><button className="fp-other-button" aria-label="Cancelar refeição personalizada" onClick={()=>{setDifferentMode(null);playHealthFeedback("close")}}><X size={15}/></button></div>
+                </motion.div>}</AnimatePresence>
+              </div>
+            </section>
+            <FoodAssistantPanel context={{date:today,mealId:currentId,plan:orderedMeals,drafts:planDrafts,logs:mealLogs,stock,shopping,stockConfirmed}} onUse={useAssistantDraft} onUseDay={useAssistantDay} onStock={()=>{setTab("estoque");playHealthFeedback("select")}} onHistory={()=>{setTab("historico");playHealthFeedback("select")}}/>
+          </div>}
+          <section className="fp-free-dock">
+            <div><h3>Outra refeição</h3><p>Registre algo fora do seu plano, se quiser.</p></div>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();addFreeMeal()}}><input aria-label="Outra refeição" placeholder="Ex.: café com leite" value={freeMeal} onChange={e=>setFreeMeal(e.target.value)} className="min-w-[140px] flex-1 rounded-xl bg-surface-2 p-3 text-sm outline-none"/><button disabled={!freeMeal.trim()} className="ns-action ns-action-primary disabled:opacity-40"><Plus size={15}/> Registrar</button></form>
             <div className="n6-logs grid gap-2 md:grid-cols-2">{Object.entries(mealLogs).filter(([id,l])=>!MEAL_PLAN.some(m=>m.id===id)&&l.done).map(([id,log])=><div key={id} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3"><Coffee size={17}/><p className="flex-1 text-sm break-words">{log.customDescription??"Refeição"}</p><button aria-label="Desfazer refeição livre" className="grid h-9 w-9 place-items-center rounded-lg" onClick={()=>resetMeal(id)}><X size={15}/></button></div>)}</div>
           </section>
         </>
       )}
-      {tab==="historico"&&<MealHistory today={today} revision={historyRevision} period={period} setPeriod={setPeriod}/>}
+      {tab==="historico"&&<>
+        <MealHistory today={today} revision={historyRevision} period={period} setPeriod={setPeriod}/>
+        <div className="flex justify-end"><button onClick={exportNutritionData} className="fp-other-button"><Download size={14}/> Exportar registros</button></div>
+      </>}
 
       {/* ─── ESTOQUE ────────────────────────────────────────────────────────── */}
       {tab === "estoque" && (
         <>
-          {alertCount > 0 && (
+          {!stockConfirmed&&<div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-2 px-3 py-3 text-xs text-text-secondary"><Package size={16}/><span className="flex-1 min-w-[140px]">Confira o estoque cadastrado antes de usar sugestões de ingredientes.</span><button className="fp-save-plan" onClick={()=>{localStorage.setItem("alimentacao-stock",JSON.stringify(stock));localStorage.setItem("health-food-stock-confirmed-v1","true");setStockConfirmed(true);playHealthFeedback("success")}}>Confirmar estoque</button></div>}
+          {stockConfirmed && alertCount > 0 && (
             <div className="flex items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
               <AlertTriangle size={16} />
               {alertCount} {alertCount === 1 ? "item está" : "itens estão"} com estoque baixo
@@ -869,92 +891,6 @@ export default function AlimentacaoPage() {
         </>
       )}
 
-      {/* ─── MEDIDAS ────────────────────────────────────────────────────────── */}
-      {tab === "medidas" && (
-        <>
-
-
-          <Card>
-            <div className="flex items-center justify-between">
-              <SectionTitle>
-                <span className="flex items-center gap-2">
-                  <Scale size={15} style={{ color: "var(--c-green)" }} />
-                  {todayMeasurement ? "Medidas de hoje (registradas)" : "Registrar medidas de hoje"}
-                </span>
-              </SectionTitle>
-              <button
-                onClick={exportNutritionData}
-                className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs text-text-muted hover:text-text"
-              >
-                <Download size={13} /> Exportar para nutricionista
-              </button>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-              {[
-                { key: "weight", label: "Peso", unit: "kg" },
-                { key: "waist", label: "Cintura", unit: "cm" },
-                { key: "hip", label: "Quadril", unit: "cm" },
-                { key: "arm", label: "Braço", unit: "cm" },
-                { key: "thigh", label: "Coxa", unit: "cm" },
-              ].map(({ key, label, unit }) => (
-                <div key={key}>
-                  <label className="mb-1 block text-xs text-text-muted">{label} ({unit})</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder="0.0"
-                    value={(newM as Record<string, string>)[key]}
-                    onChange={(e) => setNewM((p) => ({ ...p, [key]: e.target.value }))}
-                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-c-green/60"
-                  />
-                </div>
-              ))}
-            </div>
-
-            <button
-              onClick={saveMeasurement}
-              className="mt-4 w-full rounded-xl py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-              style={{ background: "var(--c-green)" }}
-            >
-              {todayMeasurement ? "Atualizar medidas de hoje" : "Salvar medidas"}
-            </button>
-          </Card>
-
-          {/* History */}
-          {measurements.length > 0 && (
-            <Card>
-              <SectionTitle>Histórico de medidas</SectionTitle>
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs text-text-muted">
-                      <th className="pb-2 pr-4">Data</th>
-                      <th className="pb-2 pr-4">Peso (kg)</th>
-                      <th className="pb-2 pr-4">Cintura</th>
-                      <th className="pb-2 pr-4">Quadril</th>
-                      <th className="pb-2 pr-4">Braço</th>
-                      <th className="pb-2">Coxa</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {measurements.map((m) => (
-                      <tr key={m.date} className={`border-b border-border/50 ${m.date === today ? "font-semibold" : ""}`}>
-                        <td className="py-2 pr-4 text-text-muted">{formatDate(m.date)}</td>
-                        <td className="py-2 pr-4">{m.weight ?? "—"}</td>
-                        <td className="py-2 pr-4">{m.waist ? `${m.waist} cm` : "—"}</td>
-                        <td className="py-2 pr-4">{m.hip ? `${m.hip} cm` : "—"}</td>
-                        <td className="py-2 pr-4">{m.arm ? `${m.arm} cm` : "—"}</td>
-                        <td className="py-2">{m.thigh ? `${m.thigh} cm` : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
-        </>
-      )}
     </div>
   );
 }
