@@ -4,6 +4,7 @@ import "./nutrition-studio.css";
 import "./nutrition-optimio.css";
 import "./nutrition-planner.css";
 import "./nutrition-kitchen.css";
+import "./nutrition-reference.css";
 import FoodAssistantPanel from "./food-assistant-panel";
 import {readFoodDrafts,saveFoodDrafts,validFoodTime,type FoodPlanDraft,type FoodPlanDrafts,type FoodDayDraftRow} from "@/lib/health-food-assistant";
 import { playHealthFeedback } from "@/lib/health-feedback";
@@ -44,10 +45,11 @@ const mealPhotoPositions: Record<string,string> = {
   "cafe-manha":"0% 0%", "lanche-manha":"100% 0%", "almoco":"0% 50%",
   "cafe-tarde":"100% 50%", "jantar":"0% 100%", "pre-treino":"100% 100%", "ceia":"100% 0%",
 };
+function IngredientPhoto({name}:{name:string}){const n=name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");const match=[[/arroz/,0],[/feijao/,1],[/musculo moido|carne moida/,2],[/legumes.*cenoura.*abobora.*inhame/,3],[/alface/,4],[/suco natural/,5],[/frango/,6],[/cafe.*leite/,7],[/ovo.*mexido/,8],[/banana/,9],[/mamao.*morango|morango.*mamao/,10],[/pao.*queijo/,11]].find(([r])=>(r as RegExp).test(n));if(!match)return <span className="fr-ingredient-empty" aria-hidden="true"><Utensils size={19}/></span>;return <span className="fr-ingredient-photo" aria-hidden="true" style={{backgroundImage:`url(/health/food-r9-ingredient-${match[1]}.webp)`}}/>}
 function MealArt({id,feature=false}:{id:string;feature?:boolean}) {
   const imageId=Object.hasOwn(mealVisuals,id)?id:"almoco";
   if(mealPhotoPositions[imageId]){
-    return <div aria-hidden="true" className={`ns-photo-art ${feature?"ns-photo-feature":""}`} style={{backgroundImage:`url(/health/food-r5-${imageId==="ceia"?"lanche-manha":imageId}.webp)`}}/>;
+    return <div aria-hidden="true" className={`ns-photo-art ${feature?"ns-photo-feature":""}`} style={{backgroundImage:`url(/health/${feature&&imageId==="almoco"?"food-r9-lunch":"food-r5-"+(imageId==="ceia"?"lanche-manha":imageId)}.webp)`}}/>;
   }
   return <img src={`/health/food-${imageId}.svg`} alt="" aria-hidden="true" loading="lazy" decoding="async" width={400} height={348}/>;
 }
@@ -472,7 +474,7 @@ export default function AlimentacaoPage() {
   return (
     <div className="nutrition-studio space-y-6">
       {/* Tabs */}
-      <div className="ns-tabs" role="tablist" aria-label="Alimentação">
+      {tab!=="hoje"&&<div className="ns-tabs" role="tablist" aria-label="Alimentação">
         {(["geral", "hoje", "historico", "estoque", "compras"] as Tab[]).map((t) => (
           <button
             key={t}
@@ -495,7 +497,7 @@ export default function AlimentacaoPage() {
             )}
           </button>
         ))}
-      </div>
+      </div>}
 
       {tab==="geral"&&<div className="kitchen-overview ko-mosaic"><section className="ko-feature"><div><small>PLANEJAMENTO DE HOJE</small><h3>Hoje</h3><p>{todayStats.completedMeals} {todayStats.completedMeals===1?"refeição registrada":"refeições registradas"}</p><div className="ko-dots">{orderedMeals.filter(m=>m.id!=="suplementacao").map(m=><i key={m.id} title={m.name} className={mealLogs[m.id]?.done?"done":""}/>)}</div><button onClick={()=>openDay()}>Abrir meu dia <ChevronRight size={19}/></button></div><div className="ko-hero-art"><MealArt id="almoco" feature/></div></section><section className="ko-week-diary"><div className="ko-title"><h3>Meu diário semanal</h3><button onClick={()=>setTab("historico")}><CalendarDays size={16}/> Histórico <ChevronRight size={15}/></button></div><div className="ko-diary-days">{recentDays.map(d=><button key={d.date} onClick={()=>openDay(d.date)} aria-label={d.date+" · "+(d.recorded?d.completedMeals+" refeições":"Sem registro")}><b>{new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short"})}</b><small>{new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"short"})}</small><div>{Object.entries(d.logs).filter(([id,l])=>id!=="suplementacao"&&l?.done).slice(0,3).map(([id,l])=><span key={id} title={l.usedPlan?"Ilustração da refeição do plano":l.customDescription??"Registro personalizado"}>{l.usedPlan?<MealArt id={id}/>:<Coffee size={21}/>}</span>)}{!d.completedMeals&&<span className="ko-empty-meal">—</span>}</div></button>)}</div><p>Imagens ilustram apenas refeições registradas do plano.</p></section><section className="ko-week"><div className="ko-title"><h3>Registros de refeições na semana</h3><button onClick={()=>setTab("historico")}>Tendências <ChevronRight size={15}/></button></div><div className="ko-week-chart">{recentDays.map(d=><button key={d.date} onClick={()=>openDay(d.date)} aria-label={d.date+" · gráfico"}><small>{new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short"})}</small><div className="ko-week-bar"><motion.i initial={{height:0}} animate={{height:(d.recorded?Math.max(4,d.completedMeals/Math.max(1,...recentDays.map(x=>x.completedMeals))*100):0)+"%"}} transition={{duration:reduced?0:.35}}/></div><b>{d.recorded?d.completedMeals:"—"}</b></button>)}</div></section><section className="ko-types"><div className="ko-title"><h3>Refeições por tipo</h3></div>{(()=>{const groups=[{label:"Principais",value:0,color:"#78a66e"},{label:"Lanches",value:0,color:"#efad86"},{label:"Café da manhã",value:0,color:"#e8bc5e"},{label:"Outras",value:0,color:"#aa9dc9"}];for(const day of recentDays)for(const [id,l] of Object.entries(day.logs)){if(id==="suplementacao"||!l?.done)continue;const n=id==="almoco"||id==="jantar"?0:id==="lanche-manha"||id==="cafe-tarde"||id==="pre-treino"||id==="ceia"?1:id==="cafe-manha"?2:3;groups[n].value++}const total=groups.reduce((a,g)=>a+g.value,0);let at=0;const gradient=groups.map(g=>{const start=at;at+=total?g.value/total*100:0;return g.color+" "+start+"% "+at+"%"}).join(",");return <div className="ko-type-content"><div className="ko-donut" style={{background:total?`conic-gradient(${gradient})`:"var(--fp-soft)"}}><div><b>{total}</b><small>registros</small></div></div><div className="ko-type-legend">{groups.map(g=><div key={g.label}><i style={{background:g.color}}/><span>{g.label}</span><b>{g.value}</b></div>)}</div></div>})()}</section><section className="ko-bottom-pantry"><div className="ko-title"><h3>Minha despensa</h3><span>{stockConfirmed?stock.length+" itens":"Estoque a confirmar"}</span></div><button className="ko-pantry-photo" onClick={()=>setTab("estoque")} aria-label="Abrir despensa"><span>Imagem ilustrativa</span></button><button className="ko-bottom-action" onClick={()=>setTab("estoque")}><Package size={16}/> Abrir despensa <ChevronRight size={16}/></button></section><section className="ko-shopping"><div className="ko-title"><h3>Lista de compras</h3><span>{pendingShopping}</span></div>{shopping.filter(i=>!i.done).slice(0,4).map(i=><div key={i.id}><span className="ko-shopping-box"/><span>{i.name}</span><small>{i.qty} {i.unit}</small></div>)}{!pendingShopping&&<p>Sem itens pendentes.</p>}<button className="ko-bottom-action" onClick={()=>setTab("compras")}><ShoppingCart size={16}/> Abrir lista <ChevronRight size={16}/></button></section><section className="ko-assistant-overview"><Soup size={29}/><h3>Assistente</h3><p>Organize as refeições com os ingredientes cadastrados na despensa.</p><button onClick={()=>{setAssistantOpen(true);openDay()}}>Planejar refeições <ChevronRight size={17}/></button></section></div>}
       {/* ─── HOJE ───────────────────────────────────────────────────────────── */}
@@ -519,21 +521,21 @@ export default function AlimentacaoPage() {
             <section className="fp-editor" aria-label="Refeição selecionada">
               <div className="fp-photo">
                 <AnimatePresence mode="wait" initial={false}><motion.div className="fp-photo-stage" key={currentId} initial={{opacity:0,x:-10,scale:1.03}} animate={{opacity:1,x:0,scale:1}} exit={{opacity:0,x:10,scale:.98}} transition={{duration:reduced?0:.26,ease:[.2,.75,.3,1]}}><MealArt id={currentId} feature/></motion.div></AnimatePresence>
-                <div className="fp-photo-top"><span><Clock size={13}/> {planDrafts[currentId]?.time??featuredMeal.time}</span><div className="fp-photo-controls"><motion.button whileTap={reduced?undefined:{scale:.9}} aria-label="Refeição anterior" onClick={()=>moveMeal(-1)}><ChevronLeft size={19}/></motion.button><motion.button whileTap={reduced?undefined:{scale:.9}} aria-label="Próxima refeição" onClick={()=>moveMeal(1)}><ChevronRight size={19}/></motion.button></div></div>
-                <div className="fp-photo-caption"><div><small>{currentDone?"Registro feito · ":""}Imagem ilustrativa</small><h3>{featuredMeal.name}</h3></div><motion.button whileTap={reduced?undefined:{scale:.94}} className={`fp-log-button ${currentDone?"done":""}`} onClick={()=>markDone(currentId)} aria-label={currentDone?"Desfazer "+featuredMeal.name:"Registrar "+featuredMeal.name}><Check size={16}/>{currentDone?"Desfazer":"Registrar plano"}</motion.button></div>
+                <small className="fr-photo-label">Imagem ilustrativa</small>
               </div>
               <div className="fp-sheet">
-                <div className="fp-sheet-top"><h4>{currentDone&&!selectedLog?.usedPlan?"Registro informado":"Ingredientes do plano salvo"}</h4><span>{currentDone?"Registrado":featuredMeal.optional?"Opcional":"Planejado"}</span></div>
-                {currentDone&&!selectedLog?.usedPlan?<p className="text-sm text-text-secondary">{selectedLog?.customDescription??"Registro personalizado"}</p>:<div className="fp-ingredients">{featuredMeal.items.map(item=><div key={item.name}>{item.name}<small>{item.qty}</small></div>)}</div>}
+                <div className="fr-meal-heading"><div><h3>{featuredMeal.name}</h3><span>{planDrafts[currentId]?.time??featuredMeal.time}</span></div><button onClick={()=>{setAssistantOpen(true);playHealthFeedback("open")}} className="fr-change"><RotateCcw size={17}/> Trocar refeição</button></div>
+                <div className="fp-sheet-top fr-plan-label"><h4>{currentDone&&!selectedLog?.usedPlan?"Registro informado":"Ingredientes do plano salvo"}</h4><span>{currentDone?"Registrado":featuredMeal.optional?"Opcional":"Planejado"}</span></div>
+                {currentDone&&!selectedLog?.usedPlan?<p className="text-sm text-text-secondary">{selectedLog?.customDescription??"Registro personalizado"}</p>:<div className="fp-ingredients fr-ingredients">{featuredMeal.items.map(item=><div key={item.name}><IngredientPhoto name={item.name}/><span><b>{item.name}</b><small>{item.qty}</small></span><i aria-label="Ingrediente previsto no plano"><Check size={15}/></i></div>)}</div>}
+                <motion.button whileTap={reduced?undefined:{scale:.96}} className={`fr-register ${currentDone?"done":""}`} onClick={()=>markDone(currentId)} aria-label={currentDone?"Desfazer "+featuredMeal.name:"Registrar "+featuredMeal.name}><Check size={20}/>{currentDone?"Desfazer registro":"Registrar refeição"}</motion.button>
                 {currentId==="suplementacao"&&<p className="text-[10px] text-text-muted">Registro do plano existente, não uma recomendação de suplementação.</p>}
-                <div className="fp-edit-draft">
+                <details className="fr-edit-details"><summary><Pencil size={14}/> Editar horário e preparação</summary><div className="fp-edit-draft">
                   <label>Horário planejado<input type="time" aria-label="Horário planejado da refeição" value={editorDraft.time} onChange={e=>setEditorDraft(p=>({...p,time:e.target.value}))}/></label>
                   <label>Preparação / anotação<textarea aria-label="Anotação do planejamento" placeholder="Ideia de preparo, ingredientes, substituições..." value={editorDraft.note} maxLength={600} onChange={e=>setEditorDraft(p=>({...p,note:e.target.value}))}/></label>
                 </div>
                 <div className="fp-draft-actions">
                   <button type="button" disabled={!editedTime||!validFoodTime(editorDraft.time)} className="fp-save-plan" onClick={()=>commitPlan(currentId,{time:editorDraft.time,note:editorDraft.note})}><Save size={14}/> Salvar planejamento</button>
-                  <button type="button" className="fp-other-button" onClick={()=>openDifferent(currentId)}><Pencil size={13}/> Comi diferente</button>
-                </div>
+                  </div></details><button type="button" className="fr-other" onClick={()=>openDifferent(currentId)}><Pencil size={14}/> Comi diferente</button>
                 {planNotice&&<p className="fp-note" role="status"><Check size={13}/>{planNotice}</p>}
                 {mealSaveError&&<p role="alert" className="text-danger text-xs">{mealSaveError}</p>}
                 <AnimatePresence>{differentMode===currentId&&<motion.div className="fp-record-other" initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}}>
@@ -544,7 +546,7 @@ export default function AlimentacaoPage() {
                 </motion.div>}</AnimatePresence>
               </div>
             </section>
-            </div><aside className="kitchen-pantry"><h3>Minha despensa</h3><p>{stockConfirmed?stock.length+" itens cadastrados":"Confirme o estoque ao editar"}</p><button className="ko-pantry-photo" onClick={()=>setTab("estoque")} aria-label="Abrir minha despensa"><span>Imagem ilustrativa</span></button><div className="kitchen-pantry-actions"><button onClick={()=>setTab("estoque")}><Package size={16}/> Abrir despensa <ChevronRight size={15}/></button><button onClick={()=>{setAssistantOpen(v=>!v);playHealthFeedback("open")}}><Soup size={16}/> {assistantOpen?"Ocultar assistente":"Organizar refeições"} <ChevronRight size={15}/></button></div>{assistantOpen&&<FoodAssistantPanel context={{date:today,mealId:currentId,plan:orderedMeals,drafts:planDrafts,logs:mealLogs,stock,shopping,stockConfirmed}} onUse={useAssistantDraft} onUseDay={useAssistantDay} onStock={()=>{setTab("estoque");playHealthFeedback("select")}} onHistory={()=>{setTab("historico");playHealthFeedback("select")}}/>}</aside>
+            </div><aside className="kitchen-pantry"><h3>Minha despensa</h3><p>Veja o que você tem e organize suas próximas refeições.</p><button className="ko-pantry-photo" onClick={()=>setTab("estoque")} aria-label="Abrir minha despensa"><span>Imagem ilustrativa</span></button><div className="fr-pantry-card"><Soup size={32}/><div><h4>Use o que já tem em casa.</h4><p>{stockConfirmed?`${stock.length} itens cadastrados na despensa.`:"Confira o estoque antes de organizar as refeições."}</p></div><button className="fr-pantry-primary" onClick={()=>{setAssistantOpen(v=>!v);playHealthFeedback("open")}}><Soup size={19}/> {assistantOpen?"Ocultar assistente":"Organizar refeições"}</button><button className="fr-pantry-open" onClick={()=>setTab("estoque")}><Package size={15}/> Abrir despensa <ChevronRight size={15}/></button></div>{assistantOpen&&<FoodAssistantPanel context={{date:today,mealId:currentId,plan:orderedMeals,drafts:planDrafts,logs:mealLogs,stock,shopping,stockConfirmed}} onUse={useAssistantDraft} onUseDay={useAssistantDay} onStock={()=>{setTab("estoque");playHealthFeedback("select")}} onHistory={()=>{setTab("historico");playHealthFeedback("select")}}/>}</aside>
           </div>}
           <section className="fp-free-dock">
             <div><h3>Outra refeição</h3><p>Registre algo fora do seu plano, se quiser.</p></div>

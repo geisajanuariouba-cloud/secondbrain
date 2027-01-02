@@ -720,3 +720,25 @@
 .health-r6-shell>.health-example-toolbar{position:sticky;top:126px;z-index:19;background:var(--r6-panel);padding:3px 0 5px;border-radius:10px;min-height:32px}
 .health-r6-shell[data-demo=true]>.health-example-toolbar{box-shadow:0 5px 16px var(--r6-shadow);padding:6px 9px}
 @media(max-width:700px){.health-r6-shell>.health-example-toolbar{top:121px}}
+
+/* R9 — literal approved Health navigation, integrated into the existing
+   topbar on /saude only. No second floating card or overlapping demo strip. */
+.health-ref-topbar{--r6-panel:#fff;--r6-line:#dce3ec;--r6-muted:#253449;--r6-blue:#3776a4;--r6-blue-pale:#eaf3fa;gap:clamp(10px,1.5vw,24px);padding-inline:clamp(15px,2.2vw,34px);height:62px;background:#fff;border-bottom:1px solid #e3e7ec;backdrop-filter:none}
+.dark .health-ref-topbar{--r6-panel:#101923;--r6-line:#304051;--r6-muted:#c6d4e2;--r6-blue:#9ecbec;--r6-blue-pale:#1c3247;background:#101923;border-color:#304051}
+.health-ref-brand{flex:none;font-size:clamp(14px,1.35vw,20px);font-weight:750;letter-spacing:-.035em;color:var(--text);white-space:nowrap}
+.health-ref-topbar .health-r6-nav{position:static;flex:1;display:flex;min-width:0;align-items:center;gap:5px;margin:0;padding:0!important;background:transparent!important;border:0!important;overflow:visible!important;height:100%}
+.health-ref-topbar .health-r6-nav-scroll{background:transparent!important;border:0;border-radius:0;padding:0;box-shadow:none;justify-content:space-evenly;gap:0;height:100%;align-items:stretch;min-width:0;overflow-x:auto;scrollbar-width:none}
+.health-ref-topbar .health-r6-nav-scroll a{background:none!important;box-shadow:none!important;border-radius:0;min-height:100%!important;padding:0 clamp(8px,1.25vw,20px);font-size:clamp(12px,1.18vw,17px);color:var(--r6-muted);font-weight:500;isolation:isolate}
+.health-ref-topbar .health-r6-nav-scroll a>svg{display:none}
+.health-ref-topbar .health-r6-nav-scroll a[aria-current=location]{background:transparent!important;color:var(--r6-blue)!important;font-weight:750}
+.health-ref-topbar .health-r6-nav-scroll a>i,.dark .health-ref-topbar .health-r6-nav-scroll a>i{inset:auto 12px 0;height:3px;border-radius:3px 3px 0 0;background:var(--r6-blue);box-shadow:none;z-index:0}
+.health-ref-topbar .health-sound-button{width:33px;height:33px;border:0;background:none;box-shadow:none;border-radius:50%}
+.health-ref-topbar .health-ref-search{width:34px;height:34px;padding:0;justify-content:center;flex:none;border:0;background:none}
+.health-ref-topbar .health-ref-search>span,.health-ref-topbar .health-ref-search>kbd{display:none}
+.health-ref-main{padding-top:8px!important}
+.health-ref-main .health-r6-shell>.health-example-toolbar{position:static!important;top:auto!important;z-index:auto!important;min-height:0;margin:0!important;padding:1px 0 3px!important;box-shadow:none!important;background:transparent!important;border-radius:0}
+.health-ref-main .health-r6-shell[data-demo=true]>.health-example-toolbar{padding:4px 8px!important;border-bottom:1px solid var(--r6-line);background:var(--r6-blue-pale)!important}
+.health-ref-main .health-r6-shell>.health-example-toolbar>span{font-size:10px}
+.health-ref-main .health-r6-shell>section,.health-ref-main .health-r6-shell>#visao-saude{margin-top:4px!important;padding-top:0!important}
+.health-ref-main .health-r6-shell .sb-sector-section{scroll-margin-top:70px}
+@media(max-width:900px){.health-ref-topbar{height:auto;min-height:54px;flex-wrap:wrap;gap:8px;padding:7px 12px 0}.health-ref-brand{flex:1;font-size:16px}.health-ref-topbar .health-r6-nav{order:9;flex:1 0 100%;width:100%;height:42px}.health-ref-topbar .health-r6-nav-scroll{justify-content:flex-start}.health-ref-topbar .health-r6-nav-scroll a{font-size:13px;padding-inline:13px}.health-ref-topbar .health-sound-button{width:28px;height:28px}.health-ref-main{padding-top:5px!important}.health-ref-main .health-r6-shell .sb-sector-section{scroll-margin-top:105px}}

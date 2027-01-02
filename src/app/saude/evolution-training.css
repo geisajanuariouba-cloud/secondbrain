@@ -111,3 +111,44 @@
 .ev-overall-grid .ev-viz-blue .ev-metric-mark strong{font-size:30px}
 .ev-muscle-data{gap:12px}
 @media(max-width:760px){.ev-metric-mark strong{font-size:14px}.ev-overall-grid .ev-viz-violet .ev-metric-mark strong{font-size:12px}.ev-viz-blue .ev-metric-mark strong,.ev-overall-grid .ev-viz-blue .ev-metric-mark strong{font-size:24px}.ev-overall-grid .ev-metric-viz{min-height:59px}.ev-viz-violet{gap:7px}.ev-viz-violet .ev-metric-mark{grid-template-rows:auto 39px auto}.ev-column-track{height:39px}.ev-muscle-data{gap:10px}}
+
+/* R9 · flat editorial canvas: preserve the approved anatomy, remove dashboard
+   chrome, reduce excess air, and make the comparative summary easier to reach. */
+.ev-training{gap:13px}
+.ev-period-title h3{font-size:clamp(21px,2.4vw,30px)}
+.ev-period-title p{font-size:9px;letter-spacing:.06em}
+.ev-period-controls .ev-segment{background:none;box-shadow:none;border-bottom:1px solid var(--ev-line);border-radius:0;padding:0;gap:12px}
+.ev-period-controls .ev-segment button{background:none;box-shadow:none;border-radius:0;padding:6px 2px;border-bottom:2px solid transparent}
+.ev-period-controls .ev-segment button[aria-pressed=true]{background:none;box-shadow:none;border-color:var(--ev-blue)}
+.ev-dates label{background:none;border-bottom:1px solid var(--ev-line);border-radius:0}
+.ev-anatomy,.dark .ev-anatomy{border:0;border-radius:0;background:none;box-shadow:none;grid-template-columns:minmax(0,2.15fr) minmax(235px,.9fr)}
+.ev-atlas-wrap{padding-bottom:9px}
+.ev-atlas-head{top:9px;left:9px}
+.ev-atlas-head .ev-segment{box-shadow:none;background:transparent;border:0;border-radius:0;padding:0;gap:8px}
+.ev-atlas-head .ev-segment button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;padding:5px 2px;min-width:26px;min-height:32px}
+.ev-atlas-head .ev-segment button[aria-pressed=true]{color:var(--ev-blue);border-color:var(--ev-blue)}
+.ev-atlas-stage{min-height:470px;padding:14px 2px 0;background:radial-gradient(ellipse at 50% 52%,#d9e9fd 0%,#edf4ff99 38%,transparent 73%)}
+.dark .ev-atlas-stage{background:radial-gradient(ellipse at 50% 52%,#203b60 0%,#16253670 39%,transparent 73%)}
+.ev-atlas-axis{inset:9% 9% 16%;border-color:#82a9e326}
+.ev-atlas-axis::before{inset:15%;border-color:#82a9e31e}.ev-atlas-axis::after{display:none}
+.ev-atlas-grid{background-size:40px 40px;opacity:.65}
+.ev-atlas-stage .r3-anatomy{max-height:445px}
+.ev-atlas-stage .r3-anatomy-single{max-width:238px}
+.ev-atlas-stage .r3-atlas-selection{bottom:36px;box-shadow:none;border:0;background:var(--ev-surface);padding:4px 8px}
+.ev-atlas-stage .r3-view-switch{padding:0;gap:12px;border:0;border-bottom:1px solid var(--ev-line);background:none;box-shadow:none;border-radius:0;margin-top:8px}
+.ev-atlas-stage .r3-view-switch button{border:0;border-bottom:2px solid transparent;background:none;box-shadow:none;border-radius:0;padding:5px 1px;min-height:32px}
+.ev-atlas-stage .r3-view-switch button[aria-pressed=true]{border-color:var(--ev-blue);color:var(--ev-blue);background:none;box-shadow:none}
+.ev-atlas-caption{margin-top:10px}
+.ev-muscle-data{padding:12px 10px 15px 21px;gap:12px;align-content:start}
+.ev-muscle-title h3{font-size:clamp(23px,2.8vw,33px)}
+.ev-muscle-selector{gap:5px 10px}
+.ev-muscle-selector button{padding:5px 1px;border-radius:0;background:transparent;border-bottom:1px solid transparent;color:var(--ev-muted)}
+.ev-muscle-selector button[aria-pressed=true]{border-color:var(--ev-blue);background:transparent;color:var(--ev-blue)}
+.ev-comparison-dates{margin-top:0;border-top:1px solid var(--ev-line);padding:10px 0 0;max-width:none}
+.ev-period-card{gap:8px;justify-content:center}
+.ev-period-index,.ev-b .ev-period-index,.dark .ev-a .ev-period-index{font-size:13px;width:23px;height:23px;background:none;border:1px solid var(--ev-line);color:var(--ev-muted);border-radius:4px}
+.ev-b .ev-period-index{border-color:var(--ev-blue);color:var(--ev-blue)}
+.ev-date-arrow{width:25px;height:25px}
+.ev-total-ledger{padding-top:11px}
+@media(max-width:1050px){.ev-anatomy,.dark .ev-anatomy{grid-template-columns:minmax(0,1.55fr) minmax(210px,1fr)}.ev-atlas-stage{min-height:430px}.ev-atlas-stage .r3-anatomy{max-height:410px}}
+@media(max-width:760px){.ev-training{gap:10px}.ev-period-title h3{font-size:23px}.ev-period-controls .ev-segment{gap:8px;min-height:39px}.ev-period-controls .ev-segment button{min-height:39px}.ev-anatomy,.dark .ev-anatomy{grid-template-columns:1fr}.ev-atlas-stage{min-height:0;padding-top:35px}.ev-atlas-stage .r3-anatomy{max-height:345px}.ev-atlas-stage .r3-anatomy-single{max-width:178px}.ev-atlas-head{top:4px;left:3px}.ev-atlas-stage .r3-atlas-selection{bottom:39px}.ev-muscle-data{border-left:0;border-top:1px solid var(--ev-line);padding:13px 1px 4px;gap:10px}.ev-muscle-selector button{min-height:35px}.ev-comparison-dates{padding-top:9px}.ev-period-card{justify-content:flex-start}.ev-period-index,.ev-b .ev-period-index{width:21px;height:21px}}

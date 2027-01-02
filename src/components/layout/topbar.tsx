@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Search, Command, Bell, X, LogOut, User, Settings } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { greeting } from "@/lib/utils";
@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 
-export function Topbar() {
+export function Topbar({healthNavigation}: {healthNavigation?: ReactNode} = {}) {
   const [showNotifs, setShowNotifs] = useState(false);
   const [showUser, setShowUser] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
@@ -45,15 +45,15 @@ export function Topbar() {
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 sm:gap-4 border-b border-border bg-bg/95 px-4 backdrop-blur-xl sm:px-5 lg:px-8">
-      <div className="min-w-0 flex-1">
+    <header className={"sticky top-0 z-20 flex h-16 items-center gap-2 sm:gap-4 border-b border-border bg-bg/95 px-4 backdrop-blur-xl sm:px-5 lg:px-8"+(healthNavigation?" health-ref-topbar":"")}>
+      {healthNavigation ? <><div className="health-ref-brand">Second Brain</div>{healthNavigation}</> : <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold leading-tight" suppressHydrationWarning>
           {greetingText}, {displayName}
         </p>
         <p className="truncate text-xs capitalize text-text-muted" suppressHydrationWarning>{dateLabel}</p>
-      </div>
+      </div>}
 
-      <button className="hidden items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text-muted transition-colors hover:bg-surface-hover md:flex">
+      <button className={"hidden items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text-muted transition-colors hover:bg-surface-hover md:flex"+(healthNavigation?" health-ref-search":"")}>
         <Search size={16} />
         <span>Buscar…</span>
         <kbd className="ml-2 flex items-center gap-0.5 rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-semibold">
