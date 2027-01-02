@@ -32,7 +32,7 @@ function loadMeasurements(): typeof BODY_MEASUREMENTS {
 }
 
 // ── Corpo ──
-function CorpoTab() {
+export function CorpoTab() {
   const [measurements, setMeasurements] = useState(BODY_MEASUREMENTS);
   const [newWeight, setNewWeight] = useState("");
   const [hydrated, setHydrated] = useState(false);

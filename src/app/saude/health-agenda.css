@@ -1,0 +1,149 @@
+.health-agenda{display:grid;gap:22px;color:var(--text);min-width:0}
+.ha-heading,.ha-section-heading,.ha-calendar-heading,.ha-history-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ha-heading h2{font-size:1.5rem;letter-spacing:-.04em;font-weight:750}
+.ha-heading p,.ha-section-heading p{color:var(--text-muted);font-size:12px;margin-top:3px}
+.ha-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:13px 0}
+.ha-summary>div{display:grid;gap:7px;border-left:1px solid var(--border);padding-left:18px;min-width:0}
+.ha-summary>div:first-child{border-left:0;padding-left:0}
+.ha-summary span{display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:11px;font-weight:600}
+.ha-summary span svg{color:var(--c-blue)}
+.ha-summary b{font-size:32px;line-height:1;font-weight:750;letter-spacing:-.05em}
+.ha-summary>a{display:flex;align-items:center;gap:7px;color:var(--primary);font-size:12px;font-weight:650;padding-right:4px}
+.ha-workspace{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:28px;align-items:start}
+.ha-calendar{min-width:0;background:linear-gradient(130deg,#f7faff,#fff 66%);border:1px solid #dce5ef70;border-radius:16px;padding:20px}
+.dark .ha-calendar{background:linear-gradient(130deg,#1c2b41,#172333);border-color:#465b742b}
+.ha-calendar-heading h3{font-size:17px;font-weight:750;text-transform:capitalize;letter-spacing:-.03em}
+.ha-calendar-heading>div{display:flex;align-items:center;gap:5px}
+.ha-calendar-heading button,.ha-icon-add{display:grid;place-items:center;min-width:33px;height:33px;border-radius:8px;background:var(--surface-2);color:var(--text-secondary);font-size:11px;padding:0 6px}
+.ha-calendar-heading button:hover,.ha-icon-add:hover{background:var(--primary-soft);color:var(--primary)}
+.ha-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:13px}
+.ha-weekday{text-align:center;font-size:10px;color:var(--text-muted);padding:5px 0 6px}
+.ha-date{min-width:0;aspect-ratio:1.15;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;border-radius:10px;background:var(--surface-2);color:var(--text-secondary);transition:background .2s,transform .2s}
+.ha-date.outside{background:transparent;color:var(--text-muted);opacity:.52}
+.ha-date.today{outline:1px solid var(--c-blue);outline-offset:1px}
+.ha-date[aria-pressed=true]{background:var(--primary);color:var(--primary-fg);outline:0;box-shadow:0 3px 11px #315b8723}
+.ha-date:hover{transform:translateY(-2px)}
+.ha-date b{font-size:clamp(12px,1.5vw,17px);font-weight:650}
+.ha-date span{height:7px;min-width:7px;display:flex;align-items:center;gap:3px}
+.ha-date i,.ha-calendar-legend i{width:6px;height:6px;border-radius:50%;background:#e7ad66;display:block}
+.ha-date i.done,.ha-calendar-legend span:nth-child(2) i{background:#63c49b}
+.ha-date small{font-size:8px}
+.ha-calendar-legend{display:flex;justify-content:center;gap:17px;margin-top:13px;font-size:10px;color:var(--text-muted)}
+.ha-calendar-legend span{display:flex;gap:5px;align-items:center}
+.ha-current{min-width:0;display:flex;flex-direction:column;gap:11px}
+.ha-section-heading h3,.ha-history-heading h3{font-size:16px;font-weight:750;letter-spacing:-.025em;text-transform:capitalize}
+.ha-empty{display:grid;place-items:center;gap:9px;padding:22px 12px;border-bottom:1px solid var(--border);text-align:center;color:var(--text-muted)}
+.ha-empty svg{color:var(--c-blue);opacity:.9}
+.ha-empty strong{font-size:12px;color:var(--text-secondary)}
+.ha-empty button,.ha-goal-empty button{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:650;color:var(--primary)}
+.ha-appointment{display:grid;grid-template-columns:35px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--border)}
+.ha-event-mark{display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:var(--primary-soft);color:var(--primary)}
+.ha-appointment.is-done .ha-event-mark{background:var(--success-soft);color:var(--success)}
+.ha-appointment.is-done strong{text-decoration:line-through;color:var(--text-muted)}
+.ha-appointment strong{display:block;overflow-wrap:anywhere;font-size:13px;font-weight:700}
+.ha-appointment small{font-size:10px;color:var(--text-muted);display:block;margin-top:4px}
+.ha-appointment p{display:flex;align-items:center;gap:3px;color:var(--text-muted);font-size:11px;margin-top:5px}
+.ha-appointment p.ha-note{display:block;overflow-wrap:anywhere}
+.ha-actions{display:flex;gap:2px;align-items:center}
+.ha-actions button{display:grid;place-items:center;width:30px;height:30px;color:var(--text-muted);border-radius:7px}
+.ha-actions button:hover{background:var(--surface-2);color:var(--text)}
+.ha-actions button:first-child:hover{color:var(--success)}
+.ha-actions button:last-child:hover{color:var(--danger)}
+.ha-history-heading{margin-top:8px;padding-top:8px;align-items:center}
+.ha-filters{display:flex;padding:3px;border-radius:9px;background:var(--surface-2);gap:2px}
+.ha-filters button{padding:6px 8px;font-size:10px;color:var(--text-muted);border-radius:6px;min-height:30px}
+.ha-filters button[aria-pressed=true]{background:var(--surface);color:var(--text);font-weight:700}
+.ha-event-list{max-height:275px;overflow:auto}
+.ha-muted{font-size:12px;color:var(--text-muted);padding:7px 0}
+.ha-goals{display:grid;gap:13px;border-top:1px solid var(--border);padding-top:20px}
+.ha-goal-empty{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,var(--success-soft),var(--surface));border-radius:15px;padding:17px;color:var(--text-secondary)}
+.ha-goal-empty>svg{color:var(--success);flex-shrink:0}
+.ha-goal-empty>div{flex:1}
+.ha-goal-empty strong{font-size:14px;color:var(--text)}
+.ha-goal-empty p{font-size:11px;margin-top:4px}
+.ha-goal-list{display:grid;gap:4px}
+.ha-goal{padding:10px 0;border-bottom:1px solid var(--border)}
+.ha-goal-title{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.ha-goal-open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left}
+.ha-goal-open>div:nth-child(2){display:grid;gap:5px;flex:1;min-width:0}
+.ha-goal-open strong{font-size:15px;overflow-wrap:anywhere;font-weight:700}
+.ha-goal-open small{font-size:11px;color:var(--text-muted)}
+.ha-goal-open>svg{color:var(--text-muted);transition:transform .2s}.ha-goal-open>svg.rotated{transform:rotate(90deg)}
+.ha-goal-ring{position:relative;width:54px;height:54px;flex-shrink:0;color:var(--text-muted)}
+.ha-goal-ring svg{width:100%;height:100%}
+.ha-goal-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--text)}
+.ha-goal-steps{display:grid;gap:0;overflow:hidden;padding:0 0 0 65px}
+.ha-goal-steps label{display:flex;gap:10px;align-items:center;min-height:43px;cursor:pointer;position:relative}
+.ha-goal-steps input{position:absolute;opacity:0;width:25px;height:25px;left:0}
+.ha-step-marker{display:grid;place-items:center;width:25px;height:25px;flex-shrink:0;border-radius:50%;background:var(--surface-2);color:var(--text-muted);font-size:10px}
+.ha-goal-steps input:checked+.ha-step-marker{background:var(--success-soft);color:var(--success)}
+.ha-goal-steps input:focus-visible+.ha-step-marker{outline:2px solid var(--primary)}
+.ha-goal-steps label>span:last-child{font-size:12px;color:var(--text-secondary)}
+.ha-step-done{text-decoration:line-through;color:var(--text-muted)!important}
+@media(max-width:900px){.ha-workspace{grid-template-columns:1fr;gap:20px}.ha-date{aspect-ratio:1.5}}
+@media(max-width:600px){.health-agenda{gap:16px}.ha-heading h2{font-size:1.25rem}.ha-heading p{font-size:11px}.ha-summary{grid-template-columns:repeat(3,1fr);row-gap:12px}.ha-summary>a{grid-column:span 3;padding-top:7px;border-top:1px solid var(--border)}.ha-summary>div{padding-left:12px}.ha-summary b{font-size:26px}.ha-calendar{padding:12px}.ha-calendar-grid{gap:3px}.ha-date{aspect-ratio:1.04}.ha-actions button{width:29px;height:35px}.ha-appointment{grid-template-columns:29px minmax(0,1fr) auto;gap:6px}.ha-event-mark{width:29px;height:29px}.ha-goal-empty{gap:9px;flex-wrap:wrap}.ha-goal-empty button{padding:6px 0}.ha-goal-steps{padding-left:45px}}
+
+/* R5: agenda as an open datebook, not a dashboard enclosed in cards. */
+.health-sector .ha-heading h2{font-size:25px;letter-spacing:-.055em}
+.health-sector .ha-heading p{font-size:11px}
+.health-sector .ha-summary{background:var(--health-wash,#eef5fa);border:0;border-radius:16px;padding:16px;gap:12px}
+.health-sector .ha-summary b{font-size:38px;color:var(--health-blue,#376f9f)}
+.health-sector .ha-summary>div{border-color:var(--health-rule,#dee7f1)}
+.health-sector .ha-workspace{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}
+.health-sector .ha-calendar{border:0;border-radius:0;padding:0;background:none;box-shadow:none}
+.health-sector .ha-calendar-heading h3{font-size:25px;margin-bottom:4px;letter-spacing:-.06em}
+.health-sector .ha-calendar-grid{gap:0;border-top:1px solid var(--health-rule,#dee7f1)}
+.health-sector .ha-weekday{padding:11px 0;font-size:12px;font-weight:650}
+.health-sector .ha-date{aspect-ratio:1.6;background:none;border-radius:0;border-bottom:1px solid var(--health-rule,#dee7f1);padding:9px 0;min-height:50px}
+.health-sector .ha-date b{font-size:17px;display:grid;place-items:center;width:37px;height:37px;border-radius:50%}
+.health-sector .ha-date[aria-pressed=true]{background:transparent;color:var(--health-blue,#376f9f);box-shadow:none;outline:0}
+.health-sector .ha-date[aria-pressed=true] b{background:#295e87;color:#fff;box-shadow:0 4px 14px #285f8b30}
+.dark .health-sector .ha-date[aria-pressed=true] b{background:#9ad0f8;color:#10293a}
+.health-sector .ha-date.today:not([aria-pressed=true]){outline:0;color:var(--health-blue,#376f9f)}
+.health-sector .ha-date.today:not([aria-pressed=true]) b{outline:1px solid var(--health-blue,#376f9f)}
+.health-sector .ha-date:hover{transform:none;background:var(--health-wash,#edf5fa)}
+.health-sector .ha-current{padding:12px 0 0 26px;border-left:1px solid var(--health-rule,#dee7f1)}
+.health-sector .ha-section-heading h3{font-size:25px}
+.health-sector .ha-empty{padding:34px 12px;border:0;border-top:1px dashed var(--health-rule,#dee7f1);border-bottom:1px dashed var(--health-rule,#dee7f1)}
+.health-sector .ha-goal-empty{background:none;border-radius:0;border-bottom:1px solid var(--health-rule,#dee7f1);padding:20px 0}
+.health-sector .ha-goal-empty>svg{color:var(--health-blue,#376f9f)}
+@media(max-width:900px){.health-sector .ha-workspace{grid-template-columns:1fr}.health-sector .ha-current{border-left:0;padding-left:0;border-top:1px solid var(--health-rule,#dee7f1);padding-top:18px}}
+@media(max-width:600px){.health-sector .ha-date{aspect-ratio:1;min-height:47px;padding:3px 0}.health-sector .ha-date b{width:27px;height:27px;font-size:14px}.health-sector .ha-summary b{font-size:30px}.health-sector .ha-calendar-heading h3,.health-sector .ha-section-heading h3{font-size:20px}}
+
+/* R6: tactile calendar, day focus and visual milestone tracker. */
+.health-r6-shell .health-agenda{gap:17px}
+.health-r6-shell .ha-heading h2{font-size:23px;letter-spacing:-.05em}
+.health-r6-shell .ha-summary{border-radius:16px;padding:14px;background:var(--r6-panel);border:1px solid var(--r6-line);box-shadow:0 7px 20px var(--r6-shadow);gap:8px}
+.health-r6-shell .ha-summary>div{border:0;padding:12px;border-radius:11px;background:var(--r6-bg)}
+.health-r6-shell .ha-summary>div:first-child{background:linear-gradient(140deg,#e7f4ff,#d5eafd)}
+.dark .health-r6-shell .ha-summary>div:first-child{background:linear-gradient(140deg,#1e435e,#172d40)}
+.health-r6-shell .ha-summary>div:first-child b{color:var(--r6-blue)}.health-r6-shell .ha-summary b{font-size:32px;color:var(--r6-text)}
+.health-r6-shell .ha-summary span{font-size:10px}.health-r6-shell .ha-summary>a{padding:10px;color:var(--r6-blue)}
+.health-r6-shell .ha-workspace{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:14px}
+.health-r6-shell .ha-calendar,.health-r6-shell .ha-current{background:var(--r6-panel)!important;border:1px solid var(--r6-line)!important;border-radius:21px;padding:17px!important;box-shadow:0 8px 26px var(--r6-shadow);min-width:0}
+.health-r6-shell .ha-calendar-heading h3{font-size:26px}.health-r6-shell .ha-calendar-heading button,.health-r6-shell .ha-icon-add{background:var(--r6-blue-pale);color:var(--r6-blue);border:1px solid var(--r6-line);border-radius:10px;width:36px;height:36px;box-shadow:inset 0 1px 0 #ffffff50}
+.health-r6-shell .ha-calendar-grid{border:0;gap:6px;background:var(--r6-bg);padding:10px;border-radius:15px}
+.health-r6-shell .ha-weekday{padding:6px 0;font-size:10px;color:var(--r6-muted)}
+.health-r6-shell .ha-date{aspect-ratio:1.2;background:var(--r6-panel);border:1px solid var(--r6-line);border-radius:11px;position:relative;box-shadow:inset 0 1px 0 #ffffff80,0 3px 6px var(--r6-shadow);transition:transform .2s,box-shadow .2s,background .2s}
+.dark .health-r6-shell .ha-date{box-shadow:inset 0 1px 0 #ffffff0b,0 3px 6px var(--r6-shadow)}
+.health-r6-shell .ha-date.outside{background:none;box-shadow:none;border:0;opacity:.45}
+.health-r6-shell .ha-date[aria-pressed=true]{background:linear-gradient(150deg,#469cd6,#28659e);color:#fff;box-shadow:inset 0 1px 0 #d5edff88,0 5px 12px #2b76aa30;border-color:#4383b0}
+.dark .health-r6-shell .ha-date[aria-pressed=true]{background:linear-gradient(150deg,#a4d9ff,#69b4e8);color:#102d44}
+.health-r6-shell .ha-date[aria-pressed=true] b{background:none;box-shadow:none;color:inherit}
+.health-r6-shell .ha-date b{width:auto;height:auto;font-size:17px}
+.health-r6-shell .ha-date.today:not([aria-pressed=true]) b{outline:0;color:var(--r6-blue)}
+.health-r6-shell .ha-date.today:not([aria-pressed=true]){border-color:var(--r6-blue)}
+.health-r6-shell .ha-date:active{transform:scale(.93)}
+.health-r6-shell .ha-date:hover{transform:translateY(-2px);background:var(--r6-blue-pale)}
+.health-r6-shell .ha-date[aria-pressed=true]:hover{background:linear-gradient(150deg,#469cd6,#28659e)}
+.health-r6-shell .ha-date span{position:absolute;bottom:9px}
+.health-r6-shell .ha-current>.ha-section-heading{background:linear-gradient(140deg,#e9f6ff,#f5faff);padding:16px;border-radius:14px;align-items:start}
+.dark .health-r6-shell .ha-current>.ha-section-heading{background:linear-gradient(140deg,#22435e,#192d3e)}
+.health-r6-shell .ha-current>.ha-section-heading h3{color:var(--r6-blue);font-size:24px;letter-spacing:-.055em}
+.health-r6-shell .ha-empty{padding:34px 8px;border:0;background:var(--r6-bg);border-radius:14px}.health-r6-shell .ha-empty svg{filter:drop-shadow(0 7px 8px #6096bc40);width:38px;height:38px}
+.health-r6-shell .ha-appointment{border-bottom:0;background:var(--r6-bg);border-radius:13px;padding:12px;border:1px solid var(--r6-line)}
+.health-r6-shell .ha-event-mark{border-radius:13px;box-shadow:inset 0 1px 0 #ffffff74;background:var(--r6-blue-pale);color:var(--r6-blue)}
+.health-r6-shell .ha-goals{padding:17px;border-radius:21px;border:1px solid var(--r6-line);background:var(--r6-panel);box-shadow:0 8px 25px var(--r6-shadow)}
+.health-r6-shell .ha-goal-ring{width:65px;height:65px;filter:drop-shadow(0 4px 10px #5bbfac22)}
+.health-r6-shell .ha-goal-steps label:has(input:checked) .ha-step-marker{box-shadow:0 3px 10px #269a7740}
+@media(max-width:700px){.health-r6-shell .ha-workspace{grid-template-columns:1fr}.health-r6-shell .ha-calendar,.health-r6-shell .ha-current,.health-r6-shell .ha-goals{padding:11px!important;border-radius:17px}.health-r6-shell .ha-calendar-grid{padding:5px;gap:3px}.health-r6-shell .ha-date{aspect-ratio:1;min-height:38px;border-radius:8px}.health-r6-shell .ha-date b{font-size:13px}.health-r6-shell .ha-date span{bottom:3px}.health-r6-shell .ha-summary>div{padding:8px}.health-r6-shell .ha-summary b{font-size:26px}.health-r6-shell .ha-calendar-heading h3{font-size:21px}}
