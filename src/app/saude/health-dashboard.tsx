@@ -53,7 +53,7 @@ function ActivityDial({days,total,workouts}:{days:number;total:number;workouts:n
  const segments=36,filled=Math.round(fraction*segments);
  return <div className="r6-activity-dial" role="img" aria-label={days+" dias de treino em "+total+" dias no período"}>
   <svg viewBox="0 0 184 184" aria-hidden="true"><defs><linearGradient id={uid+"dial"} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#66cfff"/><stop offset="1" stopColor="#286ab8"/></linearGradient></defs><circle cx="92" cy="92" r="77" stroke="currentColor" strokeOpacity=".10" fill="none"/><circle cx="92" cy="92" r="57" stroke="currentColor" strokeOpacity=".10" fill="none"/>
-  {Array.from({length:segments},(_,i)=>{const a=(i/segments*2*Math.PI-Math.PI/2);return <motion.line key={i} x1={92+Math.cos(a)*65} y1={92+Math.sin(a)*65} x2={92+Math.cos(a)*76} y2={92+Math.sin(a)*76} stroke={i<filled?"url(#"+uid+"dial)":"currentColor"} strokeOpacity={i<filled?1:.12} strokeWidth={i%3===0?5:3.7} strokeLinecap="round" initial={reduce?false:{opacity:.2}} animate={{opacity:1}} transition={{duration:.35,delay:reduce?0:i*.012}}/>})}</svg>
+  {Array.from({length:segments},(_,i)=>{const a=(i/segments*2*Math.PI-Math.PI/2);return <motion.line key={i} x1={Number((92+Math.cos(a)*65).toFixed(4))} y1={Number((92+Math.sin(a)*65).toFixed(4))} x2={Number((92+Math.cos(a)*76).toFixed(4))} y2={Number((92+Math.sin(a)*76).toFixed(4))} stroke={i<filled?"url(#"+uid+"dial)":"currentColor"} strokeOpacity={i<filled?1:.12} strokeWidth={i%3===0?5:3.7} strokeLinecap="round" initial={reduce?false:{opacity:.2}} animate={{opacity:1}} transition={{duration:.35,delay:reduce?0:i*.012}}/>})}</svg>
   <div><Dumbbell size={19}/><strong>{workouts}</strong><small>{workouts===1?"treino":"treinos"}</small></div>
  </div>
 }
