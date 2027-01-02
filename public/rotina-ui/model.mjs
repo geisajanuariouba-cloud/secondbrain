@@ -116,14 +116,17 @@ export function planningBounds(target,intent,end,now=new Date()){
 // Bulk unplacement follows the same semantics as returning one task to the tray.
 // Keep the original day and last scheduled slot instead of creating inbox copies.
 const validRoutineDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+"T12:00Z"))&&new Date(d+"T12:00Z").toISOString().slice(0,10)===d;
-export function relocateOverdue(state,selectedDate){
+export function relocateOverdue(state,selectedDate,now=new Date()){
+ const today=iso(now),currentMinute=now.getHours()*60+now.getMinutes()+((now.getSeconds()*1000+now.getMilliseconds())/60000);
+ // The selected date remains an exclusive cutoff, except today also includes elapsed start times.
+ const cutoff=selectedDate<today?selectedDate:today;
  if(!validRoutineDate(selectedDate))throw new TypeError("Data selecionada inválida");
  const days={...state.days},moved=[];
  for(const [date,day] of Object.entries(state.days??{})){
-  if(!validRoutineDate(date)||date>=selectedDate||!Array.isArray(day?.items))continue;
+  if(!validRoutineDate(date)||date>cutoff||(date===cutoff&&cutoff!==today)||!Array.isArray(day?.items))continue;
   let changed=false;
   const items=day.items.map(item=>{
-   if(!item||item.done||!Number.isInteger(item.start)||item.start<0||item.start>=1440)return item;
+   if(!item||item.done||!Number.isInteger(item.start)||item.start<0||item.start>=1440||(date===today&&item.start>=currentMinute))return item;
    const next={...item,start:null,fixed:false,lastSlot:{date,start:item.start}};
    delete next.intent;delete next.manualSlot;
    moved.push({id:item.id,date,start:item.start});changed=true;
