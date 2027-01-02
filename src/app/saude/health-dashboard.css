@@ -511,7 +511,7 @@
 .health-r6-shell:not([data-health-view])>section:not(#visao-saude),.health-r6-shell:not([data-health-view])>#health-legacy{display:none}
 .health-r6-shell[data-health-view]>section:not(#visao-saude),.health-r6-shell[data-health-view]>#health-legacy{display:none}
 .health-r6-shell[data-health-view]:not([data-health-view="visao-saude"]):not([data-health-view="bem-estar"])>#visao-saude{display:none}
-.health-r6-shell[data-health-view="academia"]>#academia,.health-r6-shell[data-health-view="evolucao"]>#evolucao,.health-r6-shell[data-health-view="alimentacao"]>#alimentacao,.health-r6-shell[data-health-view="agua"]>#agua,.health-r6-shell[data-health-view="agenda-saude"]>#agenda-saude,.health-r6-shell[data-health-view="consultas-saude"]>#consultas-saude,.health-r6-shell[data-health-view="health-legacy"]>#health-legacy{display:block}
+.health-r6-shell[data-health-view="academia"]>#academia,.health-r6-shell[data-health-view="evolucao"]>#evolucao,.health-r6-shell[data-health-view="alimentacao"]>#alimentacao,.health-r6-shell[data-health-view="agua"]>#agua,.health-r6-shell[data-health-view="agenda-saude"]>#agenda-saude,.health-r6-shell[data-health-view="consultas-saude"]>#consultas-saude,.health-r6-shell[data-health-view="health-legacy"]>#health-legacy{display:block!important}
 .health-r6-shell:not([data-health-view="bem-estar"]) #bem-estar{display:none}
 .health-r6-shell[data-health-view="bem-estar"] .r6-overview-pane{display:none}
 .health-r6-shell[data-health-view] > section,.health-r6-shell[data-health-view] > #health-legacy{animation:r6-pane-in .33s cubic-bezier(.16,1,.3,1) both}
