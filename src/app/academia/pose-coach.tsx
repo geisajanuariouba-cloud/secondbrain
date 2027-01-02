@@ -169,7 +169,7 @@ export function PoseCoach({onSave,onClose,initialExercise}:{onSave:(session:Coac
  return <section className={styles.shell} aria-label="Personal IA">
   <header className={styles.header}><div><span className={styles.eyebrow}><Dumbbell size={13}/> ACOMPANHAMENTO POR IA • BETA</span><h2>Personal ao vivo</h2><p>Movimento, repetições e séries em tempo real.</p></div><button type="button" className={styles.icon} aria-label="Fechar personal" onClick={close}><X size={20}/></button></header>
   <div className={styles.grid}>
-   <div className={styles.cameraBox} style={{aspectRatio:aspect}}>
+   <div className={styles.cameraBox} data-stage={stage} style={{aspectRatio:aspect}}>
     <video ref={video} muted playsInline autoPlay className={camera==="user"?styles.mirror:""}/>
     <canvas ref={canvas} className={camera==="user"?styles.mirror:""} aria-hidden/>
     {!running&&<div className={styles.cameraEmpty}><CameraOff size={42}/><strong>Câmera desligada</strong><small>Somente você decide quando ativar.</small></div>}

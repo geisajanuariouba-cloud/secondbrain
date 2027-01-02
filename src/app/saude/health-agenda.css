@@ -1,0 +1,84 @@
+.health-agenda{display:grid;gap:22px;color:var(--text);min-width:0}
+.ha-heading,.ha-section-heading,.ha-calendar-heading,.ha-history-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ha-heading h2{font-size:1.5rem;letter-spacing:-.04em;font-weight:750}
+.ha-heading p,.ha-section-heading p{color:var(--text-muted);font-size:12px;margin-top:3px}
+.ha-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:13px 0}
+.ha-summary>div{display:grid;gap:7px;border-left:1px solid var(--border);padding-left:18px;min-width:0}
+.ha-summary>div:first-child{border-left:0;padding-left:0}
+.ha-summary span{display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:11px;font-weight:600}
+.ha-summary span svg{color:var(--c-blue)}
+.ha-summary b{font-size:32px;line-height:1;font-weight:750;letter-spacing:-.05em}
+.ha-summary>a{display:flex;align-items:center;gap:7px;color:var(--primary);font-size:12px;font-weight:650;padding-right:4px}
+.ha-workspace{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:28px;align-items:start}
+.ha-calendar{min-width:0;background:linear-gradient(130deg,#f7faff,#fff 66%);border:1px solid #dce5ef70;border-radius:16px;padding:20px}
+.dark .ha-calendar{background:linear-gradient(130deg,#1c2b41,#172333);border-color:#465b742b}
+.ha-calendar-heading h3{font-size:17px;font-weight:750;text-transform:capitalize;letter-spacing:-.03em}
+.ha-calendar-heading>div{display:flex;align-items:center;gap:5px}
+.ha-calendar-heading button,.ha-icon-add{display:grid;place-items:center;min-width:33px;height:33px;border-radius:8px;background:var(--surface-2);color:var(--text-secondary);font-size:11px;padding:0 6px}
+.ha-calendar-heading button:hover,.ha-icon-add:hover{background:var(--primary-soft);color:var(--primary)}
+.ha-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:13px}
+.ha-weekday{text-align:center;font-size:10px;color:var(--text-muted);padding:5px 0 6px}
+.ha-date{min-width:0;aspect-ratio:1.15;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;border-radius:10px;background:var(--surface-2);color:var(--text-secondary);transition:background .2s,transform .2s}
+.ha-date.outside{background:transparent;color:var(--text-muted);opacity:.52}
+.ha-date.today{outline:1px solid var(--c-blue);outline-offset:1px}
+.ha-date[aria-pressed=true]{background:var(--primary);color:var(--primary-fg);outline:0;box-shadow:0 3px 11px #315b8723}
+.ha-date:hover{transform:translateY(-2px)}
+.ha-date b{font-size:clamp(12px,1.5vw,17px);font-weight:650}
+.ha-date span{height:7px;min-width:7px;display:flex;align-items:center;gap:3px}
+.ha-date i,.ha-calendar-legend i{width:6px;height:6px;border-radius:50%;background:#e7ad66;display:block}
+.ha-date i.done,.ha-calendar-legend span:nth-child(2) i{background:#63c49b}
+.ha-date small{font-size:8px}
+.ha-calendar-legend{display:flex;justify-content:center;gap:17px;margin-top:13px;font-size:10px;color:var(--text-muted)}
+.ha-calendar-legend span{display:flex;gap:5px;align-items:center}
+.ha-current{min-width:0;display:flex;flex-direction:column;gap:11px}
+.ha-section-heading h3,.ha-history-heading h3{font-size:16px;font-weight:750;letter-spacing:-.025em;text-transform:capitalize}
+.ha-empty{display:grid;place-items:center;gap:9px;padding:22px 12px;border-bottom:1px solid var(--border);text-align:center;color:var(--text-muted)}
+.ha-empty svg{color:var(--c-blue);opacity:.9}
+.ha-empty strong{font-size:12px;color:var(--text-secondary)}
+.ha-empty button,.ha-goal-empty button{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:650;color:var(--primary)}
+.ha-appointment{display:grid;grid-template-columns:35px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--border)}
+.ha-event-mark{display:grid;place-items:center;width:35px;height:35px;border-radius:50%;background:var(--primary-soft);color:var(--primary)}
+.ha-appointment.is-done .ha-event-mark{background:var(--success-soft);color:var(--success)}
+.ha-appointment.is-done strong{text-decoration:line-through;color:var(--text-muted)}
+.ha-appointment strong{display:block;overflow-wrap:anywhere;font-size:13px;font-weight:700}
+.ha-appointment small{font-size:10px;color:var(--text-muted);display:block;margin-top:4px}
+.ha-appointment p{display:flex;align-items:center;gap:3px;color:var(--text-muted);font-size:11px;margin-top:5px}
+.ha-appointment p.ha-note{display:block;overflow-wrap:anywhere}
+.ha-actions{display:flex;gap:2px;align-items:center}
+.ha-actions button{display:grid;place-items:center;width:30px;height:30px;color:var(--text-muted);border-radius:7px}
+.ha-actions button:hover{background:var(--surface-2);color:var(--text)}
+.ha-actions button:first-child:hover{color:var(--success)}
+.ha-actions button:last-child:hover{color:var(--danger)}
+.ha-history-heading{margin-top:8px;padding-top:8px;align-items:center}
+.ha-filters{display:flex;padding:3px;border-radius:9px;background:var(--surface-2);gap:2px}
+.ha-filters button{padding:6px 8px;font-size:10px;color:var(--text-muted);border-radius:6px;min-height:30px}
+.ha-filters button[aria-pressed=true]{background:var(--surface);color:var(--text);font-weight:700}
+.ha-event-list{max-height:275px;overflow:auto}
+.ha-muted{font-size:12px;color:var(--text-muted);padding:7px 0}
+.ha-goals{display:grid;gap:13px;border-top:1px solid var(--border);padding-top:20px}
+.ha-goal-empty{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,var(--success-soft),var(--surface));border-radius:15px;padding:17px;color:var(--text-secondary)}
+.ha-goal-empty>svg{color:var(--success);flex-shrink:0}
+.ha-goal-empty>div{flex:1}
+.ha-goal-empty strong{font-size:14px;color:var(--text)}
+.ha-goal-empty p{font-size:11px;margin-top:4px}
+.ha-goal-list{display:grid;gap:4px}
+.ha-goal{padding:10px 0;border-bottom:1px solid var(--border)}
+.ha-goal-title{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.ha-goal-open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left}
+.ha-goal-open>div:nth-child(2){display:grid;gap:5px;flex:1;min-width:0}
+.ha-goal-open strong{font-size:15px;overflow-wrap:anywhere;font-weight:700}
+.ha-goal-open small{font-size:11px;color:var(--text-muted)}
+.ha-goal-open>svg{color:var(--text-muted);transition:transform .2s}.ha-goal-open>svg.rotated{transform:rotate(90deg)}
+.ha-goal-ring{position:relative;width:54px;height:54px;flex-shrink:0;color:var(--text-muted)}
+.ha-goal-ring svg{width:100%;height:100%}
+.ha-goal-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--text)}
+.ha-goal-steps{display:grid;gap:0;overflow:hidden;padding:0 0 0 65px}
+.ha-goal-steps label{display:flex;gap:10px;align-items:center;min-height:43px;cursor:pointer;position:relative}
+.ha-goal-steps input{position:absolute;opacity:0;width:25px;height:25px;left:0}
+.ha-step-marker{display:grid;place-items:center;width:25px;height:25px;flex-shrink:0;border-radius:50%;background:var(--surface-2);color:var(--text-muted);font-size:10px}
+.ha-goal-steps input:checked+.ha-step-marker{background:var(--success-soft);color:var(--success)}
+.ha-goal-steps input:focus-visible+.ha-step-marker{outline:2px solid var(--primary)}
+.ha-goal-steps label>span:last-child{font-size:12px;color:var(--text-secondary)}
+.ha-step-done{text-decoration:line-through;color:var(--text-muted)!important}
+@media(max-width:900px){.ha-workspace{grid-template-columns:1fr;gap:20px}.ha-date{aspect-ratio:1.5}}
+@media(max-width:600px){.health-agenda{gap:16px}.ha-heading h2{font-size:1.25rem}.ha-heading p{font-size:11px}.ha-summary{grid-template-columns:repeat(3,1fr);row-gap:12px}.ha-summary>a{grid-column:span 3;padding-top:7px;border-top:1px solid var(--border)}.ha-summary>div{padding-left:12px}.ha-summary b{font-size:26px}.ha-calendar{padding:12px}.ha-calendar-grid{gap:3px}.ha-date{aspect-ratio:1.04}.ha-actions button{width:29px;height:35px}.ha-appointment{grid-template-columns:29px minmax(0,1fr) auto;gap:6px}.ha-event-mark{width:29px;height:29px}.ha-goal-empty{gap:9px;flex-wrap:wrap}.ha-goal-empty button{padding:6px 0}.ha-goal-steps{padding-left:45px}}

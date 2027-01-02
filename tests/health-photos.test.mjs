@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validPhotoDate,weekOf,photoWeeks,comparablePair,isAcceptedPhoto,maskBounds,MAX_PHOTO_BYTES,accountDbName} from "../src/lib/health-photos.ts";
+import {validPhotoDate,weekOf,photoWeeks,comparablePair,isAcceptedPhoto,maskBounds,MAX_PHOTO_BYTES,accountDbName,visibleAlphaFraction} from "../src/lib/health-photos.ts";
 const photo=(id,date,angle="frente",createdAt=0)=>({id,date,angle,createdAt,notes:"",original:new Blob(["x"],{type:"image/png"}),silhouette:null});
 test("calendar dates use local date strings and ISO Monday grouping, even on Sunday/year change",()=>{
  assert.equal(validPhotoDate("2027-02-29"),false);
@@ -37,4 +37,13 @@ test("account namespaces are separate and unverified IDs fail closed",()=>{
  assert.notEqual(accountDbName(first),accountDbName(second));
  assert.throws(()=>accountDbName(""),/Conta não verificada/);
  assert.throws(()=>accountDbName("anonymous"),/Conta não verificada/);
+});
+
+
+test("an empty, fully transparent or scarcely visible PNG is not a valid silhouette",()=>{
+ const rgba=new Uint8ClampedArray(4000);
+ assert.equal(visibleAlphaFraction(rgba),0);
+ for(let i=3;i<400;i+=4) rgba[i]=255;
+ assert.equal(visibleAlphaFraction(rgba),.1);
+ assert.equal(visibleAlphaFraction(new Uint8ClampedArray(3)),0);
 });

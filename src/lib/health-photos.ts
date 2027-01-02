@@ -76,7 +76,14 @@ async function transaction<T>(accountId:string, mode:IDBTransactionMode, action:
   });
 }
 export async function getHealthPhotos(accountId:string):Promise<HealthPhoto[]>{
-  return orderPhotos(await transaction(accountId,"readonly",s=>s.getAll()));
+  const records=await transaction<HealthPhoto[]>(accountId,"readonly",s=>s.getAll());
+  // Older records may contain an empty PNG from the previous compositor.
+  // Treat it as unavailable in memory only; keep original blobs and DB records untouched.
+  for(let i=0;i<records.length;i++){
+    const record=records[i];
+    if(record.silhouette&&!(await silhouetteHasPixels(record.silhouette)))records[i]={...record,silhouette:null};
+  }
+  return orderPhotos(records);
 }
 export async function putHealthPhoto(accountId:string, photo:HealthPhoto):Promise<void>{
   if(!validPhotoDate(photo.date)||!PHOTO_ANGLES.some(a=>a.id===photo.angle)||!isAcceptedPhoto(photo.original))throw new Error("Verifique a data e o formato da foto.");
@@ -95,6 +102,25 @@ export function maskBounds(values:Float32Array,width:number,height:number,thresh
   // Only proceed for a substantial, non-full-frame outline.
   if(count<width*height*.015||count>width*height*.92||right-left<width*.06||bottom-top<height*.2)return null;
   return {left,top,right,bottom,count};
+}
+/** A valid derived outline must contain visible pixels; never publish an empty PNG as ready. */
+export function visibleAlphaFraction(rgba:Uint8ClampedArray):number {
+  if(!rgba.length||rgba.length%4)return 0;
+  let visible=0;
+  for(let i=3;i<rgba.length;i+=4)if(rgba[i]>100)visible++;
+  return visible/(rgba.length/4);
+}
+async function silhouetteHasPixels(blob:Blob):Promise<boolean>{
+  if(typeof document==="undefined"||!blob.size||blob.type!=="image/png")return false;
+  const url=URL.createObjectURL(blob);
+  try{
+    const img=new Image();img.src=url;await img.decode();
+    const canvas=document.createElement("canvas");canvas.width=64;canvas.height=80;
+    const c=canvas.getContext("2d");if(!c)return false;
+    c.drawImage(img,0,0,64,80);
+    return visibleAlphaFraction(c.getImageData(0,0,64,80).data)>.015;
+  }catch{return false;}
+  finally{URL.revokeObjectURL(url);}
 }
 function toBlob(canvas:HTMLCanvasElement):Promise<Blob>{
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Não foi possível criar a silhueta.")),"image/png"));
@@ -121,10 +147,13 @@ export async function renderAnonymousMask(values:Float32Array,width:number,heigh
   const gradient=c.createLinearGradient(dx,dy,dx+dw,dy+dh);
   gradient.addColorStop(0,"#d9efff");gradient.addColorStop(.44,"#76b7cf");gradient.addColorStop(.76,"#367f9b");gradient.addColorStop(1,"#21485c");
   c.fillStyle=gradient;c.fillRect(0,0,600,760);
+  // Source-atop clips decoration without repeatedly erasing the destination mask.
+  c.globalCompositeOperation="source-atop";
   c.strokeStyle="rgba(229,250,255,.13)";c.lineWidth=1;
   // Graphic lines are decorative only; no tissue/strength or composition is inferred.
   for(let y=50;y<760;y+=16){c.beginPath();c.moveTo(0,y);c.lineTo(600,y);c.stroke();}
   c.globalCompositeOperation="source-over";
+  if(visibleAlphaFraction(c.getImageData(0,0,out.width,out.height).data)<=.015)return null;
   return toBlob(out);
 }
 export async function photoToSilhouette(original:Blob):Promise<Blob|null>{

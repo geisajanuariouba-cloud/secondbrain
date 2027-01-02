@@ -1,4 +1,5 @@
 "use client";
+import "./nutrition-studio.css";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -33,14 +34,8 @@ const mealVisuals = {
 };
 type ExtendedMealLog = MealLogEntry & { stockDebits?: Record<string,number>; legacyStockHandled?: boolean };
 function MealArt({id}:{id:string}) {
-  const visual=mealVisuals[id as keyof typeof mealVisuals]??{icon:Utensils,color:"#688a7b",background:"#d5e5dd"};
-  const Icon=visual.icon;
-  return <div aria-hidden="true" className="relative isolate grid min-h-[106px] w-full place-items-center overflow-hidden rounded-[18px]" style={{background:`linear-gradient(145deg,${visual.background},color-mix(in srgb,${visual.background} 65%,white))`,color:visual.color}}>
-    <div className="pointer-events-none absolute -right-6 -top-9 h-36 w-36 rounded-full border border-current opacity-15"/><div className="pointer-events-none absolute -bottom-10 -left-7 h-32 w-32 rounded-full border border-current opacity-10"/>
-    <div className="absolute h-[90px] w-[90px] rounded-full bg-white/50 shadow-[0_9px_24px_-6px_#2222] ring-1 ring-white/80"/>
-    <div className="absolute h-[73px] w-[73px] rounded-full border border-current opacity-20"/>
-    <Icon className="relative drop-shadow-sm" size={38} strokeWidth={1.45}/>
-  </div>;
+  const imageId=Object.hasOwn(mealVisuals,id)?id:"almoco";
+  return <img src={`/health/food-${imageId}.svg`} alt="" aria-hidden="true" loading="lazy" decoding="async" width={400} height={348}/>;
 }
 function MealHistory({today,revision,period,setPeriod}:{today:string;revision:number;period:HealthPeriod;setPeriod:(p:HealthPeriod)=>void}) {
   const [end,setEnd]=useState(today);
@@ -60,17 +55,17 @@ function MealHistory({today,revision,period,setPeriod}:{today:string;revision:nu
   },[daily]);
   const max=Math.max(1,...chart.map(c=>c.value)), detail=readMealDay(chosen||today,undefined,PLANS);
   return <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr]">
-    <section className="rounded-[26px] bg-surface p-5 ring-1 ring-border/60 sm:p-6">
+    <section className="ns-history-panel">
       <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="flex items-center gap-2 font-bold"><History size={18} style={{color:"var(--c-green)"}}/> Refeições registradas</h3><div className="flex rounded-xl bg-surface-2 p-1 text-xs">{periodOptions.map(p=><button key={p.id} aria-pressed={period===p.id} onClick={()=>setPeriod(p.id)} className={`rounded-lg px-2 py-2 sm:px-3 ${period===p.id?"bg-surface font-bold shadow-sm":"text-text-muted"}`}>{p.label}</button>)}</div></div>
       <label className="mt-3 inline-flex items-center gap-2 text-xs text-text-muted"><CalendarDays size={16}/> Até <input type="date" aria-label="Data final do histórico" max={today} value={end} onChange={e=>{if(e.target.value){setEnd(e.target.value);setChosen(e.target.value)}}} className="rounded-xl bg-surface-2 px-2 py-2 text-text"/></label>
-      <div className="mt-4 grid grid-cols-3 gap-2">{[{label:"Refeições",value:meals},{label:"Dias registrados",value:days.length},{label:"Média / dia",value:days.length?(meals/days.length).toFixed(1).replace(".",","):"—"}].map(k=><div key={k.label} className="rounded-2xl bg-surface-2 p-3"><p className="text-xs text-text-muted">{k.label}</p><p className="mt-1 text-2xl font-bold tracking-tight" style={{color:"var(--c-green)"}}>{k.value}</p></div>)}</div>
-      <div className="relative mt-6 h-[205px] overflow-x-auto"><div className="flex h-full min-w-full items-end gap-1 pb-7" style={{minWidth:chart.length>16?chart.length*22:undefined}}>
-        {chart.map((d,i)=><button title={d.label+" · "+(d.recorded?d.value+" refeições":"sem registro")} aria-label={d.label+" · "+(d.recorded?d.value+" refeições":"sem registro")} onClick={()=>setChosen(d.date)} className="group relative flex h-full flex-1 items-end" key={d.key}><motion.div initial={{height:0}} animate={{height:d.recorded?Math.max(2,d.value/max*100)+"%":"2px"}} transition={{duration:reduced?0:.48,delay:reduced?0:Math.min(i*.015,.15)}} className="w-full rounded-t-lg group-hover:opacity-75" style={{background:d.recorded?"linear-gradient(#b0d7b9,#5b9b74)":"var(--border)"}}/>{(chart.length<=16||i%5===0)&&<span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] whitespace-nowrap text-text-muted">{d.label}</span>}</button>)}
+      <div className="ns-history-metrics">{[{label:"Refeições",value:meals},{label:"Dias registrados",value:days.length},{label:"Média / dia",value:days.length?(meals/days.length).toFixed(1).replace(".",","):"—"}].map(k=><div key={k.label}><small>{k.label}</small><strong>{k.value}</strong></div>)}</div>
+      <div className="relative mt-6 h-[205px] overflow-x-auto"><div className="ns-chart flex h-full min-w-full items-end gap-1 pb-7" style={{minWidth:chart.length>16?chart.length*22:undefined}}>
+        {chart.map((d,i)=><button title={d.label+" · "+(d.recorded?d.value+" refeições":"sem registro")} aria-label={d.label+" · "+(d.recorded?d.value+" refeições":"sem registro")} onClick={()=>setChosen(d.date)} className="ns-chart-column group flex h-full flex-1 items-end" key={d.key}><motion.div initial={{height:0}} animate={{height:d.recorded?Math.max(2,d.value/max*100)+"%":"2px"}} transition={{duration:reduced?0:.48,delay:reduced?0:Math.min(i*.015,.15)}} className={`ns-chart-bar ${d.recorded?"":"missing"}`} style={{marginBottom:0}}/><span className="ns-chart-tooltip">{d.recorded?d.value+" registros":"Sem registro"}</span>{(chart.length<=16||i%5===0)&&<span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] whitespace-nowrap text-text-muted">{d.label}</span>}</button>)}
       </div></div>
       {days.length===0&&<p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-text-muted">Sem registros nesse período.</p>}
       <p className="mt-2 text-xs text-text-muted">Selecione uma barra para abrir o diário. Períodos longos agrupam refeições por mês ou ano.</p>
     </section>
-    <section className="rounded-[26px] bg-surface p-5 ring-1 ring-border/60 sm:p-6">
+    <section className="ns-history-panel">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Diário</h3><input type="date" aria-label="Data do diário de alimentação" value={chosen} max={today} onChange={e=>e.target.value&&setChosen(e.target.value)} className="rounded-xl bg-surface-2 px-3 py-2 text-xs"/></div>
       <div className="mt-4 space-y-2">
         {Object.entries(detail.logs).filter(([,log])=>log?.done).map(([id,log])=>{const meal=MEAL_PLAN.find(m=>m.id===id),icon=mealVisuals[id as keyof typeof mealVisuals]?.icon??Utensils,Icon=icon;return <motion.div layout={!reduced} key={id} className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-surface" style={{color:"var(--c-green)"}}><Icon size={18}/></span><div className="min-w-0 flex-1"><p className="font-semibold text-sm">{meal?.name??"Refeição livre"}</p><p className="truncate text-xs text-text-muted">{log.usedPlan?"Registro do plano":log.customDescription??"Registro personalizado"}</p></div><span className="text-xs text-text-muted">{log.doneAt?new Date(log.doneAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"—"}</span></motion.div>})}
@@ -416,7 +411,7 @@ export default function AlimentacaoPage() {
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="nutrition-studio space-y-6">
       <PageHeader
         headingLevel={2}
         title="Alimentação"
@@ -429,17 +424,14 @@ export default function AlimentacaoPage() {
       />
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="ns-tabs" role="tablist" aria-label="Alimentação">
         {(["hoje", "historico", "estoque", "compras", "medidas"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold capitalize transition-all"
-            style={{
-              background: tab === t ? "color-mix(in srgb, var(--c-green) 18%, transparent)" : "transparent",
-              color: tab === t ? "var(--c-green)" : "var(--text-secondary)",
-              border: tab === t ? "1px solid color-mix(in srgb, var(--c-green) 35%, transparent)" : "1px solid var(--border)",
-            }}
+            className="ns-tab"
+            role="tab"
+            aria-selected={tab===t}
           >
             {t === "hoje" && <Utensils size={14} />}
             {t === "historico" && <History size={14} />}
@@ -460,47 +452,44 @@ export default function AlimentacaoPage() {
       {/* ─── HOJE ───────────────────────────────────────────────────────────── */}
       {tab === "hoje" && (
         <>
-          <section className="relative isolate overflow-hidden rounded-[28px] bg-[#16392f] p-5 text-[#e9fff1] sm:p-7">
-            <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_80%_0%,#396e55,transparent_60%),linear-gradient(120deg,#254c3b,#17372f)]"/>
-            <div className="grid items-center gap-5 md:grid-cols-[1fr_auto]">
-              <div>
-                <p className="text-xs uppercase tracking-[.18em] text-[#c2e1ce]">Diário alimentar</p>
-                <div className="mt-3 flex flex-wrap items-end gap-3"><motion.p key={todayStats.completedMeals} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} className="text-5xl font-bold tracking-tight tabular-nums sm:text-6xl">{todayStats.completedMeals}</motion.p><span className="pb-1 text-sm text-[#c2e1ce]">refeições registradas</span></div>
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  {meals.filter(m=>m.id!=="suplementacao").map((m,i)=>{const Icon=mealVisuals[m.id as keyof typeof mealVisuals]?.icon??Utensils;return <motion.span key={m.id} initial={{opacity:0,scale:.9}} animate={{opacity:1,scale:1}} transition={{delay:reduced?0:i*.045}} title={m.name} className={`grid h-11 w-11 place-items-center rounded-full ring-1 ${mealLogs[m.id]?.done?"bg-[#c9e8cb] text-[#234b37] ring-[#c9e8cb]":"bg-white/10 text-[#c2e1ce] ring-white/15"}`}><Icon size={18}/></motion.span>})}
-                </div>
+          <section className="ns-hero" aria-label="Resumo alimentar">
+            <div>
+              <span className="ns-kicker">DIÁRIO · {new Date(today+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long"})}</span>
+              <h3>Seu dia à mesa.</h3>
+              <div className="ns-record"><motion.strong key={todayStats.completedMeals} initial={{opacity:0,y:5}} animate={{opacity:1,y:0}}>{todayStats.completedMeals}</motion.strong><span>refeições registradas</span></div>
+              <div className="ns-meal-progress" aria-label="Refeições do plano">
+                {meals.filter(m=>m.id!=="suplementacao").map(m=>{const Icon=mealVisuals[m.id as keyof typeof mealVisuals]?.icon??Utensils;const done=!!mealLogs[m.id]?.done;return <motion.button key={m.id} title={m.name} aria-label={m.name+" — "+(done?"registrado":"não registrado")} aria-pressed={done} onClick={()=>{setExpanded(m.id);document.getElementById("meal-"+m.id)?.scrollIntoView({behavior:reduced?"instant":"smooth",block:"nearest"})}} className="ns-step" whileTap={reduced?undefined:{scale:.94}}><Icon size={17}/>{done&&<Check size={12}/>}</motion.button>})}
               </div>
-              <div className="relative hidden h-36 w-36 place-items-center rounded-full bg-white/[.07] ring-1 ring-white/20 md:grid">
-                <div className="absolute h-28 w-28 rounded-full ring-1 ring-white/20"/><div className="absolute h-20 w-20 rounded-full bg-[#c9e8cb]/20"/>
-                <Utensils size={43} strokeWidth={1.3} className="relative text-[#a5d0b0]"/>
+              <div className="ns-action-row">
+                <button className="ns-action" onClick={()=>{setIsTrainingDay(!isTrainingDay);localStorage.setItem(`alimentacao-training-${today}`,String(!isTrainingDay))}} aria-pressed={isTrainingDay}><Dumbbell size={15}/>{isTrainingDay?"Dia de treino ativo":"Dia de treino"}{isTrainingDay&&<Check size={14}/>}</button>
+                <button onClick={()=>setShowNutrition(v=>!v)} aria-expanded={showNutrition} className="ns-action"><BookOpen size={15}/> Nutrição</button>
+                <button onClick={()=>setTab("historico")} className="ns-action ns-action-primary"><History size={15}/> Histórico</button>
               </div>
+              <AnimatePresence>{showNutrition&&<motion.div initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}} className="overflow-hidden">
+                <div className="ns-nutrients">{[{label:"Energia declarada",value:consumedMacros.kcal,unit:"kcal"},{label:"Proteína",value:consumedMacros.p,unit:"g"},{label:"Carboidrato",value:consumedMacros.c,unit:"g"},{label:"Gordura",value:consumedMacros.g,unit:"g"}].map(v=><div key={v.label}><small>{v.label}</small><b>{todayStats.macroKnownCount?v.value:"—"} {v.unit}</b></div>)}</div>
+                <p className="mt-2 text-xs text-text-muted">Valores do plano ou informados por você. Entradas sem dados não são estimadas.</p>
+              </motion.div>}</AnimatePresence>
             </div>
-            <div className="mt-6 flex flex-wrap gap-2 border-t border-white/15 pt-4">
-              <button className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-3 text-sm font-semibold" onClick={()=>{setIsTrainingDay(!isTrainingDay);localStorage.setItem(`alimentacao-training-${today}`,String(!isTrainingDay))}} aria-pressed={isTrainingDay}><Dumbbell size={15}/>{isTrainingDay?"Dia de treino ativo":"Dia de treino"}{isTrainingDay&&<Check size={14}/>}</button>
-              <button onClick={()=>setShowNutrition(v=>!v)} aria-expanded={showNutrition} className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm"><BookOpen size={15}/> Valores nutricionais</button>
-              <button onClick={()=>setTab("historico")} className="ml-auto flex items-center gap-2 rounded-xl bg-[#c9e8cb] px-4 py-2 text-sm font-semibold text-[#284a38]"><History size={15}/> Histórico</button>
-            </div>
-            <AnimatePresence>{showNutrition&&<motion.div initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}} className="overflow-hidden">
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Energia declarada",value:consumedMacros.kcal,unit:"kcal",color:"#c9e8cb"},{label:"Proteína",value:consumedMacros.p,unit:"g",color:"#8dcabf"},{label:"Carboidrato",value:consumedMacros.c,unit:"g",color:"#eed6a3"},{label:"Gordura",value:consumedMacros.g,unit:"g",color:"#d0c0e8"}].map(v=><div key={v.label} className="min-w-0 rounded-xl bg-white/10 p-3"><span className="block h-1 rounded-full" style={{background:v.color}}/><p className="mt-2 text-xs text-[#c2e1ce]">{v.label}</p><p className="text-xl font-bold">{todayStats.macroKnownCount?v.value:"—"} {v.unit}</p></div>)}</div>
-              <p className="mt-2 text-xs text-[#c2e1ce]">Apenas informações do plano salvo ou declaradas. Entradas sem dados não recebem estimativa.</p>
-            </motion.div>}</AnimatePresence>
+            <div className="ns-art-stage"><MealArt id={expanded??"almoco"}/><p>Ilustração do plano</p></div>
           </section>
           <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold tracking-tight">Seu plano e diário</h3><span className="text-xs text-text-muted">Registre de acordo com sua rotina.</span></div>
-          <div className="grid items-start grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="ns-list">
             {meals.map((meal,i)=>{
               const log=mealLogs[meal.id], isDone=!!log?.done, isExpanded=expanded===meal.id, isDifferent=differentMode===meal.id;
               const form=differentForms[meal.id]??{description:"",kcal:"",p:"",c:"",g:""};
-              return <motion.article layout={!reduced} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{delay:reduced?0:i*.025}} key={meal.id} className="overflow-hidden rounded-[23px] bg-surface p-3 ring-1 ring-border/70 shadow-sm">
-                <button className="block w-full text-left" onClick={()=>setExpanded(isExpanded?null:meal.id)} aria-expanded={isExpanded} aria-label={meal.name+" — detalhes"}><MealArt id={meal.id}/></button>
-                <div className="mt-3 flex items-start justify-between gap-2">
-                  <div className="min-w-0"><button className="font-bold text-left leading-tight hover:text-primary" onClick={()=>setExpanded(isExpanded?null:meal.id)}>{meal.name}</button>
-                  <p className="text-xs mt-1 text-text-muted">{meal.optional?"Opcional":meal.onlyTraining?"Plano de treino":"Plano salvo"}{isDone?" · Registrado":""}</p></div>
-                  <motion.button whileTap={reduced?undefined:{scale:.9}} onClick={()=>markDone(meal.id)} aria-label={isDone?"Desfazer "+meal.name:"Registrar "+meal.name} aria-pressed={isDone} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl transition-colors ${isDone?"bg-[#bce5c8] text-[#266040]":"bg-surface-2 hover:bg-[#bce5c8] text-text-muted"}`}><Check size={21} strokeWidth={isDone?2.7:1.6}/></motion.button>
+              return <motion.article id={"meal-"+meal.id} layout={!reduced} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{delay:reduced?0:i*.03}} key={meal.id} className="ns-meal-row">
+                <div className="ns-meal-main">
+                  <button className="ns-meal-illustration" onClick={()=>setExpanded(isExpanded?null:meal.id)} aria-expanded={isExpanded} aria-label={meal.name+" — detalhes"}><MealArt id={meal.id}/></button>
+                  <div className="min-w-0">
+                    <button className="ns-meal-name" onClick={()=>setExpanded(isExpanded?null:meal.id)}>{meal.name}</button>
+                    <p className="ns-meal-description">{isDone&&!log.usedPlan&&log.customDescription?log.customDescription:meal.items.slice(0,3).map(item=>item.name).join(" · ")}</p>
+                    <span className={`ns-meal-status ${isDone?"done":""}`}>{isDone?<><Check size={13}/> Registrado {log.doneAt?new Date(log.doneAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""}</>:meal.optional?"Opcional":meal.onlyTraining?"Plano de treino":"Plano salvo"}</span>
+                  </div>
+                  <motion.button whileTap={reduced?undefined:{scale:.9}} onClick={()=>markDone(meal.id)} aria-label={isDone?"Desfazer "+meal.name:"Registrar "+meal.name} aria-pressed={isDone} className="ns-log"><Check size={19} strokeWidth={isDone?2.7:1.6}/></motion.button>
                 </div>
-                {isDone&&!log.usedPlan&&log.customDescription&&<p className="mt-2 rounded-lg bg-surface-2 p-2 text-xs text-text-secondary break-words">{log.customDescription}</p>}
-                <div className="mt-3 flex gap-2">
-                  <button onClick={()=>setExpanded(isExpanded?null:meal.id)} className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-lg bg-surface-2 px-2 text-xs font-semibold text-text-secondary">{isExpanded?"Fechar":"Ingredientes"}{isExpanded?<ChevronUp size={14}/>:<ChevronDown size={14}/>}</button>
-                  <button onClick={()=>{setExpanded(meal.id);setDifferentMode(meal.id)}} className="min-h-10 flex-1 rounded-lg border border-border px-2 text-xs font-semibold text-text-secondary hover:text-primary">Comi diferente</button>
+                <div className="ns-row-actions">
+                  <button onClick={()=>setExpanded(isExpanded?null:meal.id)}>{isExpanded?"Fechar":"Ingredientes"}{isExpanded?<ChevronUp size={14}/>:<ChevronDown size={14}/>}</button>
+                  <button onClick={()=>{setExpanded(meal.id);setDifferentMode(meal.id)}}>Comi diferente</button>
                 </div>
                 <AnimatePresence>{isExpanded&&<motion.div initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}} className="overflow-hidden">
                   <div className="mt-3 rounded-xl bg-surface-2 p-2">
@@ -517,7 +506,7 @@ export default function AlimentacaoPage() {
               </motion.article>
             })}
           </div>
-          <section className="rounded-[24px] bg-surface p-4 ring-1 ring-border/60 sm:p-5">
+          <section className="ns-free">
             <h3 className="font-bold">Refeições livres</h3>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();addFreeMeal()}}><input aria-label="Outra refeição" placeholder="Ex.: café com leite" value={freeMeal} onChange={e=>setFreeMeal(e.target.value)} className="min-w-[140px] flex-1 rounded-xl bg-surface-2 p-3 text-sm outline-none"/><button disabled={!freeMeal.trim()} className="flex min-h-11 items-center gap-2 rounded-xl bg-[#c1dfc8] px-4 text-sm font-semibold text-[#214834] disabled:opacity-40"><Plus size={15}/> Registrar</button></form>
             <div className="mt-3 grid gap-2 md:grid-cols-2">{Object.entries(mealLogs).filter(([id,l])=>!MEAL_PLAN.some(m=>m.id===id)&&l.done).map(([id,log])=><div key={id} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3"><Coffee size={17}/><p className="flex-1 text-sm break-words">{log.customDescription??"Refeição"}</p><button aria-label="Desfazer refeição livre" className="grid h-9 w-9 place-items-center rounded-lg" onClick={()=>resetMeal(id)}><X size={15}/></button></div>)}</div>

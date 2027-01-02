@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bot, Send, Plus, ChevronLeft } from "lucide-react";
+import { Bot, Send, Plus, ChevronLeft, Utensils, Dumbbell, ArrowUpRight, Stethoscope } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
 import { CONSULTATION_SESSIONS, type ConsultationSession } from "@/lib/data";
@@ -70,7 +70,8 @@ const EMPTY_SESSIONS: Record<Persona, Message[]> = {
   "Mentor de Estudos": [],
 };
 
-export default function ConsultationSection({ personas, title }: { personas: Persona[]; title: string }) {
+export default function ConsultationSection({ personas, title, variant }: { personas: Persona[]; title: string; variant?: "health" }) {
+  const health = variant === "health";
   const visiblePersonas = PERSONAS.filter(p => personas.includes(p.id));
   const recentSessions = CONSULTATION_SESSIONS.filter(s => personas.includes(s.persona));
   const [activePersona, setActivePersona] = useState<Persona | null>(null);
@@ -82,6 +83,7 @@ export default function ConsultationSection({ personas, title }: { personas: Per
 
   const persona = PERSONAS.find((p) => p.id === activePersona);
   const messages = activePersona ? sessions[activePersona] : [];
+  useEffect(()=>{if(health)setSessions(prev=>({...prev,...Object.fromEntries(personas.map(id=>[id,loadHistory(id)]))}))},[health]);
 
   // Load history from localStorage when selecting a persona
   const handleSelectPersona = (id: Persona) => {
@@ -105,7 +107,7 @@ export default function ConsultationSection({ personas, title }: { personas: Per
 
   const send = async () => {
     const msg = input.trim();
-    if (!msg || !activePersona || !persona) return;
+    if (!msg || !activePersona || !persona || loading) return;
     setInput("");
 
     const userMsg: Message = { role: "user", content: msg, time: getTime() };
@@ -123,7 +125,7 @@ export default function ConsultationSection({ personas, title }: { personas: Per
       const res = await fetch("/api/consultas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: apiMessages, systemPrompt: persona.systemPrompt }),
+        body: JSON.stringify({ messages: apiMessages, systemPrompt: health ? (persona.id==="Nutricionista"?"Você é um assistente de IA de educação alimentar, não um profissional licenciado.":"Você é um assistente de IA de educação sobre movimento e treino, não um profissional licenciado.") + " Dê orientações gerais e prudentes, especialmente para adolescentes. Não diagnostique, prescreva medicamentos, recomende restrição calórica ou metas de peso/gordura e não interprete exames. Para sintomas, condição médica, dor persistente ou tratamento, oriente a procurar um profissional. Respeite limites e descanso." : persona.systemPrompt }),
       });
 
       const data = await res.json();
@@ -147,7 +149,7 @@ export default function ConsultationSection({ personas, title }: { personas: Per
 
   if (activePersona && persona) {
     return (
-      <div className="mx-auto flex max-w-3xl flex-col" style={{ height: "calc(100vh - 120px)" }}>
+      <div className={health?"health-assistant-chat mx-auto flex max-w-4xl flex-col":"mx-auto flex max-w-3xl flex-col"} style={{ height: health?"min(740px, calc(100dvh - 144px))":"calc(100vh - 120px)" }}>
         {/* Header */}
         <div className="flex items-center gap-3 pb-4">
           <button
@@ -157,15 +159,15 @@ export default function ConsultationSection({ personas, title }: { personas: Per
             <ChevronLeft size={18} />
           </button>
           <div className="grid h-10 w-10 place-items-center rounded-xl text-xl" style={{ background: `color-mix(in srgb, ${persona.color} 15%, transparent)` }}>
-            {persona.emoji}
+            {health?(persona.id==="Nutricionista"?<Utensils size={21}/>:<Dumbbell size={21}/>):persona.emoji}
           </div>
           <div>
             <p className="font-bold">{persona.name}</p>
             <p className="text-xs text-text-muted">{persona.subtitle}</p>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-success animate-pulse" />
-            <span className="text-xs text-text-muted">Online</span>
+            <span className="h-2 w-2 rounded-full bg-success" />
+            <span className="text-xs text-text-muted">{health?"Assistente IA":"Online"}</span>
           </div>
         </div>
 
@@ -174,11 +176,11 @@ export default function ConsultationSection({ personas, title }: { personas: Per
           {messages.length === 0 && (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-center py-12">
               <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl text-3xl" style={{ background: `color-mix(in srgb, ${persona.color} 15%, transparent)` }}>
-                {persona.emoji}
+                {health?(persona.id==="Nutricionista"?<Utensils size={29}/>:<Dumbbell size={29}/>):persona.emoji}
               </div>
               <p className="font-bold">{persona.name}</p>
               <p className="text-sm text-text-muted">{persona.subtitle}</p>
-              <p className="mt-4 text-xs text-text-muted">Inicie uma conversa abaixo.</p>
+              <p className="mt-4 text-xs text-text-muted">{health?"Informação e apoio geral; não substitui orientação profissional.":"Inicie uma conversa abaixo."}</p>
             </motion.div>
           )}
           {messages.map((m, i) => (
@@ -233,7 +235,7 @@ export default function ConsultationSection({ personas, title }: { personas: Per
           />
           <button
             onClick={send}
-            disabled={!input.trim()}
+            disabled={!input.trim()||loading}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white transition-all hover:opacity-90 disabled:opacity-40"
             style={{ background: "var(--primary)" }}
           >
@@ -244,6 +246,9 @@ export default function ConsultationSection({ personas, title }: { personas: Per
     );
   }
 
+  if (health) return <div className="health-assistant-panel"><header><div><h2>Assistentes de saúde</h2><p>Orientação geral por IA. Não substitui profissionais.</p></div><Bot size={22}/></header>
+  <div className="ha-assistant-list">{visiblePersonas.map(p=>{const Icon=p.id==="Nutricionista"?Utensils:Dumbbell,last=sessions[p.id].at(-1);return <button key={p.id} type="button" onClick={()=>handleSelectPersona(p.id)} className="ha-assistant-row" style={{"--assistant-color":p.color} as React.CSSProperties}><span className="ha-assistant-symbol"><Icon size={45}/><i/></span><div><small>ASSISTENTE IA</small><strong>{p.id==="Nutricionista"?"Alimentação e bem-estar":"Treinos e movimento"}</strong><p>{p.id==="Nutricionista"?"Dúvidas gerais sobre alimentação e rotina.":"Organização dos treinos, exercícios e descanso."}</p>{last&&<span className="ha-assistant-last">Última conversa · {last.time}</span>}</div><span className="ha-assistant-open"><ArrowUpRight size={19}/></span></button>})}</div>
+  <p className="ha-assistant-note"><Stethoscope size={15}/> Para sintomas, diagnóstico, medicação e tratamento, procure um profissional de saúde.</p></div>;
   return (
     <div className="mx-auto max-w-7xl space-y-7">
       <PageHeader

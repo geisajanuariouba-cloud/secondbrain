@@ -31,17 +31,17 @@ export function TrainingIllustration({exercise,play=true,small=false}:{exercise:
  const core=exercise.muscle.includes("Abdomen");
  const id=useId().replace(/[^a-zA-Z0-9_-]/g,"");
  const transition={repeat:Infinity,duration:3.3,ease:"easeInOut" as const};
- const limb=(a:keyof Figure,b:keyof Figure,c:keyof Figure|undefined,active:boolean,width:number)=><g key={a+b}>{[width+8,width].map((w,i)=><motion.path key={i} d={seg(a,b,c)[0]} animate={anim?{d:seg(a,b,c)}:{d:seg(a,b,c)[0]}} transition={anim?transition:{duration:0}} stroke={i===0?"#29384d":active?"#8fe8c0":"#8798ad"} strokeWidth={w} strokeLinejoin="round" strokeLinecap="round" fill="none"/>)}</g>;
+ const limb=(a:keyof Figure,b:keyof Figure,c:keyof Figure|undefined,active:boolean,width:number)=><g key={a+b}>{[width+8,width].map((w,i)=><motion.path key={i} d={seg(a,b,c)[0]} animate={anim?{d:seg(a,b,c)}:{d:seg(a,b,c)[0]}} transition={anim?transition:{duration:0}} stroke={i===0?"var(--gym-figure-outline,#29384d)":active?"var(--gym-figure-lit,#8fe8c0)":"var(--gym-figure-rest,#8798ad)"} strokeWidth={w} strokeLinejoin="round" strokeLinecap="round" fill="none"/>)}</g>;
  return <svg viewBox="0 0 300 270" role="img" aria-label={`Ilustração esquemática do movimento ${exercise.name}`} style={{display:"block",width:"100%",height:"100%",maxHeight:small?undefined:310}}>
-  <defs><radialGradient id={`halo${id}`}><stop stopColor="#62bba9" stopOpacity=".17"/><stop offset="1" stopColor="#142032" stopOpacity="0"/></radialGradient></defs>
+  <defs><radialGradient id={`halo${id}`}><stop stopColor="#62bba9" stopOpacity=".17"/><stop offset="1" stopColor="var(--gym-stage-edge,#142032)" stopOpacity="0"/></radialGradient></defs>
   <ellipse cx="150" cy="136" rx="145" ry="120" fill={`url(#halo${id})`}/>
-  <g fill="none" stroke="#8099b0" strokeOpacity=".22"><path d="M25 252 H275"/><ellipse cx="150" cy="252" rx="95" ry="9"/><ellipse cx="150" cy="252" rx="130" ry="14" strokeDasharray="3 6"/><path d="M30 45h20m-10-10v20M250 45h20m-10-10v20"/></g>
-  {exercise.motion==="extension"&&<path d="M105 122v57h85m-56 0v60m-25 0h54" stroke="#53667f" strokeWidth="9" fill="none" strokeLinecap="round"/>}
-  {exercise.motion==="pull"&&<path d="M76 242V8h148v234M98 13h104" stroke="#53667f" strokeWidth="4" fill="none"/>}
+  <g fill="none" stroke="var(--gym-figure-grid,#8099b0)" strokeOpacity=".22"><path d="M25 252 H275"/><ellipse cx="150" cy="252" rx="95" ry="9"/><ellipse cx="150" cy="252" rx="130" ry="14" strokeDasharray="3 6"/><path d="M30 45h20m-10-10v20M250 45h20m-10-10v20"/></g>
+  {exercise.motion==="extension"&&<path d="M105 122v57h85m-56 0v60m-25 0h54" stroke="var(--gym-figure-equipment,#53667f)" strokeWidth="9" fill="none" strokeLinecap="round"/>}
+  {exercise.motion==="pull"&&<path d="M76 242V8h148v234M98 13h104" stroke="var(--gym-figure-equipment,#53667f)" strokeWidth="4" fill="none"/>}
   {limb("hip","knee1","foot1",leg,15)}{limb("hip","knee2","foot2",leg,15)}
   {limb("shoulder","hip",undefined,core,28)}
   {limb("shoulder","elbow1","hand1",arm,10)}{limb("shoulder","elbow2","hand2",arm,10)}
-  <motion.circle cx={f.head[0]} cy={f.head[1]} r="20" fill="#95a8bd" stroke="#34465b" strokeWidth="5" animate={anim?{cx:[f.head[0],s.head[0],f.head[0]],cy:[f.head[1],s.head[1],f.head[1]]}:{cx:f.head[0],cy:f.head[1]}} transition={anim?transition:{duration:0}}/>
-  {exercise.equipment==="Halteres"&&[["hand1"],["hand2"]].map(([key])=>{const a=f[key as keyof Figure],b=s[key as keyof Figure];return <motion.rect key={key} x={a[0]-15} y={a[1]-5} width="30" height="10" rx="5" fill="#30465e" stroke="#a8c2d6" strokeWidth="2" animate={anim?{x:[a[0]-15,b[0]-15,a[0]-15],y:[a[1]-5,b[1]-5,a[1]-5]}:undefined} transition={transition}/>;})}
+  <motion.circle cx={f.head[0]} cy={f.head[1]} r="20" fill="var(--gym-figure-nose,#95a8bd)" stroke="var(--gym-figure-outline,#34465b)" strokeWidth="5" animate={anim?{cx:[f.head[0],s.head[0],f.head[0]],cy:[f.head[1],s.head[1],f.head[1]]}:{cx:f.head[0],cy:f.head[1]}} transition={anim?transition:{duration:0}}/>
+  {exercise.equipment==="Halteres"&&[["hand1"],["hand2"]].map(([key])=>{const a=f[key as keyof Figure],b=s[key as keyof Figure];return <motion.rect key={key} x={a[0]-15} y={a[1]-5} width="30" height="10" rx="5" fill="var(--gym-figure-equipment,#30465e)" stroke="var(--gym-figure-rest,#a8c2d6)" strokeWidth="2" animate={anim?{x:[a[0]-15,b[0]-15,a[0]-15],y:[a[1]-5,b[1]-5,a[1]-5]}:undefined} transition={transition}/>;})}
  </svg>;
 }
