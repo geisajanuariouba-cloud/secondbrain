@@ -21,3 +21,6 @@ Educational reference clips; not a guarantee of safe or correct personal techniq
 ## Editorial illustrations R8
 The six `editorial-*.webp` portraits are original generated photographic-style editorial artwork, not photographs of the user or instructional footage. Used decoratively on workout family cards and matching exercise list thumbnails; actual demonstrations remain credited separately above.
 Avatar `editorial-personal.webp`: original generated illustrative portrait for the digital Personal, not a human trainer assigned to this account.
+R9 approved photographic portions: `approved-squat-hero.webp`, `approved-squat-thumb.webp`, `approved-row-thumb.webp` are crops of the original generated and approved visual concept, containing only photographic illustration (not UI). Decorative use, not exercise guidance.
+`approved-personal.webp`: original generated avatar portion of approved concept, decorative.
+`approved-live-squat.webp`: original generated illustrative photo matching approved live concept without artificial detection markers; displayed exclusively in example mode, labeled as an illustration.

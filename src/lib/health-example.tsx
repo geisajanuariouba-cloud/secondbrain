@@ -31,7 +31,7 @@ export function createExampleStore(today:string):HealthStore{
    const c={id:"example-coach-"+date,date,exercise:"Agachamento livre",category:"A",targets:{sets:3,reps:12},sets:[1,2,3].map(number=>({number,reps:12,completed:true})),finished:true};
    coach.push(c);logs.push({id:"coach-"+date+"-A",date,treino:"A",notes:"Personal IA · exemplo de 3 séries"});
   }
-  checkins.push({date,sleep:7+(i%6)*.2,energy:3+i%3,mood:3+(i+1)%3,stress:1+i%3,steps:4300+(i*479)%5100,heartRate:65+(i*3)%13,note:offset===0?"Exemplo: caminhada e pausa para descanso.":""});
+  checkins.push({date,sleep:offset===0?7.5:7+(i%6)*.2,...(offset===0?{sleepStart:"23:30",sleepEnd:"07:00"}:{}),energy:offset===0?3.5:3+i%3,mood:offset===0?3:3+(i+1)%3,stress:offset===0?1.5:1+i%3,steps:4300+(i*479)%5100,heartRate:65+(i*3)%13,note:offset===0?"Exemplo: caminhada e pausa para descanso.":""});
   const volume=offset===0?1750:1250+(i%5)*250;
   const portions=Array.from({length:Math.ceil(volume/500)},(_,j)=>({id:"example-water-"+date+"-"+j,ml:Math.min(500,volume-j*500),time:date+"T"+String(8+j*3).padStart(2,"0")+":15:00",source:"portion"}));
   seed("agua-"+date,Math.floor(volume/250));seed("health-water-"+date,{version:1,entries:portions,legacyGlasses:Math.floor(volume/250)});

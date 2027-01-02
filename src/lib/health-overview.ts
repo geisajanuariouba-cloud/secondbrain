@@ -1,7 +1,7 @@
 export const MUSCLES=["Peitoral","Ombros","Bíceps","Tríceps","Antebraços","Costas","Abdômen","Quadríceps","Glúteos","Posteriores","Panturrilhas"] as const;
 export type Muscle=typeof MUSCLES[number];
 export type Period="today"|"week"|"month"|"year"|"all";
-export type CheckIn={date:string;sleep?:number;energy?:number;mood?:number;stress?:number;steps?:number;heartRate?:number;note?:string};
+export type CheckIn={date:string;sleep?:number;sleepStart?:string;sleepEnd?:string;energy?:number;mood?:number;stress?:number;steps?:number;heartRate?:number;note?:string};
 export type SetEntry={number?:number;reps:number;loadKg?:number|null;completed:boolean;durationSeconds?:number};
 export type ManualSession={id:string;date:string;category:string;durationSeconds:number;finished:boolean;exercises:{name:string;muscle:string[];sets:SetEntry[]}[]};
 export type CoachEntry={id:string;date:string;exercise:string;category:string;sets:SetEntry[];finished:boolean;durationSeconds?:number};
@@ -64,8 +64,18 @@ export function aggregateTraining(manual:ManualSession[],coach:CoachEntry[],lega
 }
 export function average(values:(number|undefined)[]){const known=values.filter(validN);return known.length?known.reduce((a,b)=>a+b,0)/known.length:null}
 export function upsertCheckin(entries:CheckIn[],entry:CheckIn){return [...entries.filter(x=>x.date!==entry.date),entry].sort((a,b)=>a.date.localeCompare(b.date))}
+const validSleepTime=(v:string|undefined):v is string=>typeof v==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+export function sleepHoursBetween(start:string|undefined,end:string|undefined):number|null {
+ if(!validSleepTime(start)||!validSleepTime(end)||start===end)return null;
+ const mins=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3,5));
+ return ((mins(end)-mins(start)+1440)%1440)/60;
+}
 export function readCheckin(input:Record<string,string>,date:string):CheckIn{
- const result:CheckIn={date};const rules={sleep:[0,24],energy:[1,5],mood:[1,5],stress:[1,5],steps:[0,100000],heartRate:[1,300]} as const;
+ const result:CheckIn={date};const rules={sleep:[0,24],energy:[.5,5],mood:[1,5],stress:[.5,5],steps:[0,100000],heartRate:[1,300]} as const;
  for(const key of Object.keys(rules) as (keyof typeof rules)[]){const raw=input[key]?.trim(),v=Number(raw?.replace(",","."));if(raw&&Number.isFinite(v)&&v>=rules[key][0]&&v<=rules[key][1])result[key]=v}
+ if(validSleepTime(input.sleepStart))result.sleepStart=input.sleepStart;
+ if(validSleepTime(input.sleepEnd))result.sleepEnd=input.sleepEnd;
+ const duration=sleepHoursBetween(result.sleepStart,result.sleepEnd);
+ if(duration!==null)result.sleep=duration;
  if(input.note?.trim())result.note=input.note.trim().slice(0,1000);return result;
 }
