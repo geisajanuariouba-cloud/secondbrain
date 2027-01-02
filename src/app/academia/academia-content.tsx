@@ -5,7 +5,6 @@ import { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Dumbbell, Plus, Flame, X, Check, CheckCircle2, Camera } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { StatCard } from "@/components/ui/stat-card";
 import { Card, SectionTitle, Badge } from "@/components/ui/card";
 import { EXERCISES } from "@/lib/data";
 import { todayLocalISO } from "@/lib/date-utils";
@@ -115,18 +114,6 @@ export default function AcademiaPage() {
     } catch { return false; }
   }
 
-  const thisMonthLogs = logs.filter((l) => l.date.startsWith(todayISO().slice(0, 7)));
-  const streak = (() => {
-    const dates = new Set(logs.map((l) => l.date));
-    let count = 0;
-    const d = new Date();
-    while (dates.has(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)) {
-      count++;
-      d.setDate(d.getDate() - 1);
-    }
-    return count;
-  })();
-
   return (
     <div className="mx-auto max-w-7xl space-y-7">
       {coachOpen && <PoseCoach key={coachEntry.exercise ?? "free"} initialExercise={coachEntry.exercise} initialTargets={coachEntry.targets} initialPlan={coachEntry.plan} initialCategory={coachEntry.category} onSave={saveCoach} onClose={() => setCoachOpen(false)} onManualExercise={(name)=>{setCoachOpen(false);setManualSelection({name,category:coachEntry.category,nonce:Date.now()});}}/>}
@@ -194,46 +181,7 @@ export default function AcademiaPage() {
         )}
       </AnimatePresence>
 
-      <TrainingStudio onCoach={openCoach} onHistoryChange={refreshHistory} coachNames={COACH_PROFILES.map(p=>p.name)} onQuickLog={()=>setShowForm(v=>!v)} manualSelection={manualSelection} />
-
-      <details className="group"><summary className="mb-3 cursor-pointer text-sm font-semibold text-text-secondary">Indicadores das fichas anteriores</summary><div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard index={0} label="Treinos no mês" value={thisMonthLogs.length} icon={<Dumbbell size={18} />} accent="var(--c-rose)" />
-        <StatCard index={1} label="Sequência" value={`${streak} dia${streak !== 1 ? "s" : ""}`} icon={<Flame size={18} />} accent="var(--warning)" />
-        <StatCard index={2} label="Fichas ativas" value={categories.length} icon={<Dumbbell size={18} />} accent="var(--secondary)" />
-        <StatCard index={3} label="Exercícios" value={EXERCISES.length} icon={<Dumbbell size={18} />} accent="var(--primary)" />
-      </div></details>
-
-      {coachSessions.length > 0 && <Card>
-        <SectionTitle>Histórico do personal IA</SectionTitle>
-        <div className="mt-3 space-y-2">
-          {coachSessions.slice(0,8).map(s => <div key={s.id} className="rounded-xl border border-border bg-surface-2/40 px-3 py-3">
-            <div className="flex flex-wrap justify-between gap-2">
-              <span className="text-sm font-semibold">{s.exercise}</span>
-              <span className="text-xs text-text-muted">{new Date(s.date+"T12:00:00").toLocaleDateString("pt-BR")} · {s.finished?"Encerrado":"Em andamento"}</span>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">{s.sets.map(set => <span key={set.number} className="rounded-lg bg-surface-2 px-2 py-1 text-xs"><span className="font-bold">S{set.number}</span> · {set.reps} reps {set.completed?"✓":"• parcial"}</span>)}</div>
-          </div>)}
-        </div>
-      </Card>}
-
-      {/* Histórico recente */}
-      {logs.length > 0 && (
-        <Card>
-          <SectionTitle>Histórico recente</SectionTitle>
-          <div className="mt-3 space-y-2">
-            {logs.slice(0, 5).map((l) => (
-              <div key={l.id} className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/40 px-3 py-2.5">
-                <CheckCircle2 size={16} style={{ color: "var(--c-rose)" }} />
-                <span className="text-sm font-semibold">Treino {l.treino}</span>
-                {l.notes && <span className="flex-1 truncate text-xs text-text-muted">{l.notes}</span>}
-                <span className="shrink-0 text-xs text-text-muted">{new Date(l.date + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      <details className="group"><summary className="mb-3 cursor-pointer rounded-xl bg-surface-2 p-3 text-sm font-semibold text-text-secondary">Checklist das fichas originais</summary><div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+      <TrainingStudio onCoach={openCoach} onHistoryChange={refreshHistory} coachNames={COACH_PROFILES.map(p=>p.name)} onQuickLog={()=>setShowForm(v=>!v)} manualSelection={manualSelection} coachSessions={coachSessions} legacyLogs={logs} legacyControls={<details className="group"><summary className="mb-3 cursor-pointer rounded-xl bg-surface-2 p-3 text-sm font-semibold text-text-secondary">Checklist das fichas originais</summary><div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
         {categories.map((cat) => {
           const exercises = EXERCISES.filter((e) => e.category === cat);
           const color = CATEGORY_COLORS[cat];
@@ -275,7 +223,7 @@ export default function AcademiaPage() {
             </Card>
           );
         })}
-      </div></details>
+      </div></details>} />
     </div>
   );
 }

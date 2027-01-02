@@ -2,6 +2,7 @@
 import {useHealthData} from "@/lib/health-example";
 import "./hydration-studio.css";
 import "./hydration-optimio.css";
+import "./hydration-console.css";
 import {playHealthFeedback} from "@/lib/health-feedback";
 import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
@@ -82,6 +83,8 @@ function VolumetricVessel({ratio,pouring}:{ratio:number;pouring:boolean}){
 export default function AguaContent() {
  const {storage,example}=useHealthData();
   const [date,setDate]=useState("");
+  const [view,setView]=useState<"registro"|"tendencias">("registro");
+  const [trendEnd,setTrendEnd]=useState("");
   const [period,setPeriod]=useState<HealthPeriod>("week");
   const [revision,setRevision]=useState(0);
   const [custom,setCustom]=useState("");
@@ -90,7 +93,7 @@ export default function AguaContent() {
   const [pour,setPour]=useState<{id:string;ml:number;date:string}|null>(null);
   const reduced=useHealthReducedMotion();
   useEffect(()=>{
-    setDate(todayLocalISO());
+    setDate(todayLocalISO());setTrendEnd(todayLocalISO());
     const refresh=()=>setRevision(v=>v+1);
     window.addEventListener("storage",refresh);window.addEventListener("health-data-change",refresh);window.addEventListener("health-example-change",refresh);window.addEventListener("focus",refresh);
     return()=>{window.removeEventListener("storage",refresh);window.removeEventListener("health-data-change",refresh);window.removeEventListener("health-example-change",refresh);window.removeEventListener("focus",refresh)};
@@ -100,8 +103,8 @@ export default function AguaContent() {
   const history=useMemo(()=>{
     if(!date)return [];
     const keys=storedHealthDates(["agua-","health-water-"],storage);
-    return healthDates(period,date,keys[0]).map(d=>readWaterDay(d,storage));
-  },[date,period,revision]);
+    return healthDates(period,trendEnd||date,keys[0]).map(d=>readWaterDay(d,storage));
+  },[date,trendEnd,period,revision,storage]);
   const recorded=history.filter(d=>d.recorded);
   const mean=recorded.length?Math.round(recorded.reduce((acc,d)=>acc+d.totalMl,0)/recorded.length):null;
   const total=recorded.reduce((acc,d)=>acc+d.totalMl,0);
@@ -123,64 +126,49 @@ export default function AguaContent() {
     if(commit(addWaterPortion(readWaterDay(date,storage),ml))){setCustom("");setEditing(null);playHealthFeedback("water");setPour({id:String(Date.now())+"-"+ml,ml,date})}
   }
   const pouring=!!pour&&pour.date===date;
-  const lastPortion=[...day.entries].reverse().find(e=>e.source==="portion");
+  const distribution=[{name:"Manhã",start:0,end:12,ml:0},{name:"Tarde",start:12,end:18,ml:0},{name:"Noite",start:18,end:24,ml:0}];
+  for(const d of history)for(const entry of d.entries){if(entry.source!=="portion"||entry.ml<=0||!entry.time)continue;const timestamp=new Date(entry.time);if(!Number.isFinite(timestamp.valueOf()))continue;const hour=timestamp.getHours();const bucket=distribution.find(g=>hour>=g.start&&hour<g.end);if(bucket)bucket.ml+=entry.ml}
+  const knownTime=distribution.reduce((a,g)=>a+g.ml,0);
   const selectDate=(d:string)=>{if(d&&d<=today){playHealthFeedback("select");setDate(d);setPour(null)}};
   return <div className="hydration-studio space-y-4">
-    <PageHeader headingLevel={2} title="Hidratação" subtitle="Seu diário de água" icon={<Droplets size={24}/>} accent="var(--c-blue)"/>
-    <div className="h6-grid">
-      <section className="h6-tile h6-main" aria-label="Registro de água">
-        <div className="h6-heading">
-          <div><span className="h6-label">HIDRATAÇÃO</span><h3>{date===today?"Hoje":date?shortDate(date):"Carregando…"}</h3></div>
-          <div className="h6-date">
-            <button aria-label="Dia anterior" disabled={!date} onClick={()=>selectDate(shiftHealthDate(date,-1))}><ChevronLeft size={16}/></button>
-            <label className="flex items-center gap-1"><CalendarDays size={13} aria-hidden="true"/><input aria-label="Data do registro de água" type="date" value={date} max={today} onChange={e=>selectDate(e.target.value)}/></label>
-            <button aria-label="Próximo dia" disabled={!date||date>=today} onClick={()=>selectDate(shiftHealthDate(date,1))}><ChevronRight size={16}/></button>
-          </div>
+    <PageHeader headingLevel={2} title="Hidratação" subtitle="Registre porções e acompanhe seu histórico" icon={<Droplets size={24}/>} accent="var(--c-blue)"/>
+    <div className="hc-toolbar">
+      <div className="hc-segment" role="group" aria-label="Visualização da hidratação"><button aria-pressed={view==="registro"} onClick={()=>{setView("registro");playHealthFeedback("select")}}><GlassWater size={15}/> Registro</button><button aria-pressed={view==="tendencias"} onClick={()=>{setView("tendencias");playHealthFeedback("select")}}><History size={15}/> Tendências</button></div>
+      {view==="registro"?<div className="hc-date"><button aria-label="Dia anterior" disabled={!date} onClick={()=>selectDate(shiftHealthDate(date,-1))}><ChevronLeft size={16}/></button><label><CalendarDays size={14}/><input aria-label="Data do registro de água" type="date" value={date} max={today} onChange={e=>selectDate(e.target.value)}/></label><button aria-label="Próximo dia" disabled={!date||date>=today} onClick={()=>selectDate(shiftHealthDate(date,1))}><ChevronRight size={16}/></button></div>:<div className="hc-date"><label>Até <input type="date" aria-label="Data final das tendências de água" value={trendEnd||today} max={today} onChange={e=>{if(e.target.value&&e.target.value<=today){setTrendEnd(e.target.value);playHealthFeedback("select")}}}/></label></div>}
+    </div>
+    <AnimatePresence mode="wait" initial={false}>{view==="registro"?<motion.div key="registro" className="hc-daily" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-5}} transition={{duration:reduced?0:.18}}>
+      <section className="hc-console" aria-label="Registro de água">
+        <div className="hc-main-graphic">
+          <div className="h6-vessel-stage"><VolumetricVessel ratio={day.totalMl/WATER_GOAL_ML} pouring={pouring}/><AnimatePresence>{pouring&&pour&&<motion.div key={pour.id} className="h6-pour-number" initial={{opacity:0,y:9,scale:.85}} animate={{opacity:reduced?[0,1,0]:[0,1,1,0],y:reduced?0:[9,0,-4,-16],scale:reduced?1:[.85,1,1,.98]}} transition={{duration:reduced?0.5:1.25,times:reduced?[0,.3,1]:[0,.2,.75,1]}} onAnimationComplete={()=>setPour(current=>current?.id===pour.id?null:current)}>+{fmt(pour.ml)}</motion.div>}</AnimatePresence></div>
+          <motion.div key={date} initial={{opacity:0,x:-5}} animate={{opacity:1,x:0}} className="hc-current"><small>Volume registrado {date===today?"hoje":date?shortDate(date):""}</small><motion.strong key={day.totalMl} initial={{opacity:.6,scale:.97,y:4}} animate={{opacity:1,scale:1,y:0}}>{fmt(day.totalMl)}</motion.strong><div className="hc-progress-orbit"><div className="hc-progress-ring"><svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" strokeWidth="5" opacity=".13"/><motion.circle cx="25" cy="25" r="20" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" transform="rotate(-90 25 25)" initial={false} animate={{pathLength:Math.max(0,Math.min(1,pct/100))}} transition={{duration:reduced?0:.55}}/></svg><b>{pct}%</b></div><span>Meta pessoal<br/>2 L</span></div></motion.div>
         </div>
-        <div className="h6-liquid-body">
-          <div className="h6-vessel-stage">
-            <VolumetricVessel ratio={day.totalMl/WATER_GOAL_ML} pouring={pouring}/>
-            <AnimatePresence>{pouring&&pour&&<motion.div key={pour.id} className="h6-pour-number" initial={{opacity:0,y:9,scale:.85}} animate={{opacity:reduced?[0,1,0]:[0,1,1,0],y:reduced?0:[9,0,-4,-16],scale:reduced?1:[.85,1,1,.98]}} transition={{duration:reduced?0.5:1.25,times:reduced?[0,.3,1]:[0,.2,.75,1]}} onAnimationComplete={()=>setPour(current=>current?.id===pour.id?null:current)}>+{fmt(pour.ml)}</motion.div>}</AnimatePresence>
-          </div>
-          <motion.div className="h6-volume" key={date} initial={{opacity:0,x:-6}} animate={{opacity:1,x:0}} transition={{duration:reduced?0:.3}}>
-            <small>Volume registrado</small>
-            <motion.strong key={day.totalMl} initial={{opacity:.6,scale:.96,y:4}} animate={{opacity:1,scale:1,y:0}} transition={{duration:reduced?0:.24}}>{fmt(day.totalMl)}</motion.strong>
-            <div className="h6-volume-info"><span>{pct}%</span> · meta pessoal 2 L {day.totalMl>=WATER_GOAL_ML&&<Check size={15}/>}</div>
-            <div className="h6-progress"><motion.div initial={false} animate={{width:Math.max(0,Math.min(100,pct))+"%"}} transition={{duration:reduced?0:.65,type:"spring",stiffness:90,damping:17}}/></div>
-          </motion.div>
+        <div className="hc-dose-console">
+          <h3>Adicionar porção</h3>
+          <div className="hc-doses">{[150,250,500].map((ml,i)=><motion.button whileTap={reduced?undefined:{scale:.92}} key={ml} disabled={!date||date>today} onClick={()=>add(ml)} className="hc-dose" aria-label={ml+" ml"}><LiquidGlass ratio={i===0?.42:i===1?.72:1}/><span>+ {ml} ml</span></motion.button>)}</div>
+          <form className="hc-custom" onSubmit={e=>{e.preventDefault();add(Number(custom))}}><label><input type="number" aria-label="Porção personalizada em ml" value={custom} onChange={e=>setCustom(e.target.value)} min={1} max={5000} step={1} placeholder="Outra porção"/><span>ml</span></label><button disabled={!custom||!date||date>today}>Registrar</button></form>
+          <p className="hc-dose-tip"><Droplets size={15}/> As quantidades são somadas ao registro do dia selecionado.</p>
+          {error&&<p className="text-xs text-danger" role="alert">{error}</p>}
         </div>
-        <div className="h6-cups" aria-label="Oito copos de 250 ml">{Array.from({length:8},(_,i)=><div key={i}><LiquidGlass ratio={(day.totalMl-i*250)/250}/><span>{(i+1)*250}</span></div>)}</div>
+        <div className="hc-cuprail" aria-label="Oito copos de 250 ml">{Array.from({length:8},(_,i)=><div key={i}><LiquidGlass ratio={(day.totalMl-i*250)/250}/><span>{(i+1)*250}</span></div>)}</div>
       </section>
-      <section className="h6-tile h6-quick">
-        <header><h3>Registrar água</h3><Droplets size={19}/></header>
-        <div className="h6-quick-presets">
-          {[150,250,500].map((ml,i)=><motion.button whileTap={reduced?undefined:{scale:.92}} key={ml} disabled={!date||date>today} onClick={()=>add(ml)} className="h6-preset" aria-label={ml+" ml"}><LiquidGlass ratio={i===0?.42:i===1?.72:1}/><span>+ {ml} ml</span></motion.button>)}
-        </div>
-        <div className="h6-quick-note"><div className="h6-quick-count"><div><GlassWater size={18}/> Porções registradas</div><motion.strong key={day.entries.filter(e=>e.source==="portion").length} initial={{opacity:.6,y:4}} animate={{opacity:1,y:0}}>{day.entries.filter(e=>e.source==="portion").length}</motion.strong></div><div className="h6-last-portion"><span>Última porção</span><b>{lastPortion?fmt(lastPortion.ml):"—"}</b>{lastPortion?.time&&<small>{new Date(lastPortion.time).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</small>}</div></div>
-        <form className="h6-custom" onSubmit={e=>{e.preventDefault();add(Number(custom))}}><label><input type="number" aria-label="Porção personalizada em ml" value={custom} onChange={e=>setCustom(e.target.value)} min={1} max={5000} step={1} placeholder="Outra porção"/><span>ml</span></label><button disabled={!custom||!date||date>today}>Registrar</button></form>
-        {error&&<p className="mt-1 text-xs text-danger" role="alert">{error}</p>}
+      <section className="hc-log" aria-label="Porções registradas">
+        <div className="hc-log-head"><h3>Porções do dia</h3><small>{date?shortDate(date):""}</small></div>
+        {day.entries.length===0?<div className="hc-log-empty"><GlassWater size={30}/><p>Nenhuma porção registrada.</p></div>:<div className="hc-log-line"><AnimatePresence initial={false}>{[...day.entries].reverse().map(entry=><motion.div key={entry.id} layout={!reduced} initial={{opacity:0,y:6,scale:.96}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,x:8,scale:.96}} className="hc-log-entry"><span className="hc-log-drop"><Droplets size={16}/></span><div><strong>{entry.ml<0?"−":""}{fmt(Math.abs(entry.ml))}</strong><small>{entry.time?new Date(entry.time).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):entry.source==="legacy"?"Registro anterior":"Ajuste"}</small></div>{entry.source==="portion"&&(editing===entry.id?<button className="!w-auto text-danger underline" onClick={()=>{const next=adjustWaterPortion(readWaterDay(date,storage),entry.id);if(commit(next))playHealthFeedback("tap");setEditing(null)}}>Remover</button>:<button aria-label={"Remover porção de "+entry.ml+" ml"} onClick={()=>{playHealthFeedback("tap");setEditing(entry.id)}}><X size={15}/></button>)}</motion.div>)}</AnimatePresence></div>}
+        {editing&&<button className="hc-trend-action" onClick={()=>{setEditing(null);playHealthFeedback("close")}}>Cancelar remoção <X size={14}/></button>}
+        <div className="hc-log-footer"><History size={14}/> {day.entries.filter(e=>e.source==="portion").length} {day.entries.filter(e=>e.source==="portion").length===1?"porção individual":"porções individuais"}</div>
       </section>
-      <section className="h6-tile h6-history">
-        <div className="h6-heading"><h3>Histórico</h3><div className="hs-period">{periods.map(p=><button key={p.id} onClick={()=>{playHealthFeedback("select");setPeriod(p.id)}} aria-pressed={period===p.id}>{p.label}</button>)}</div></div>
-        <div className="h6-statstrip">
-          {[{title:"Volume",value:fmt(total)},{title:"Média registrada",value:mean===null?"—":fmt(mean)},{title:"Dias com dados",value:String(recorded.length)}].map(k=><div key={k.title}><p>{k.title}</p><b>{k.value}</b></div>)}
-        </div>
-        <div className="h6-chart"><div className="h6-chart-inner" style={{minWidth:chart.length>14?chart.length*25:undefined}}>
-          {chart.map((d,i)=><button type="button" key={d.date} aria-current={d.date===date} aria-label={`${d.label}: ${d.recorded?fmt(d.amount):"sem dados"}`} title={`${d.label} · ${d.recorded?fmt(d.amount):"Sem dados"}`} onClick={()=>selectDate(d.date)} className="h6-column">
-            <div className="h6-stack">{Array.from({length:10},(_,j)=>{const part=Math.max(0,Math.min(1,d.amount/max*10-j));return <i key={j} className={d.recorded?"":"unknown"}>{d.recorded&&<motion.span initial={{height:0}} animate={{height:part*100+"%"}} transition={{duration:reduced?0:.42,delay:reduced?0:Math.min((i+j)*.014,.2)}}/>}</i>})}</div>
-            <span className="hs-value">{d.recorded?fmt(d.amount):"Sem dados"}</span>
-            <small>{chart.length<=16||i%5===0?d.label:""}</small>
-          </button>)}
+    </motion.div>:<motion.div key="tendencias" className="hc-trends-grid" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-5}} transition={{duration:reduced?0:.18}}>
+      <section className="hc-trend">
+        <div className="hc-trend-head"><h3>Volume por período</h3><div className="hs-period">{periods.map(p=><button key={p.id} onClick={()=>{playHealthFeedback("select");setPeriod(p.id)}} aria-pressed={period===p.id}>{p.label}</button>)}</div></div>
+        <div className="hc-metric-ribbon">{[{title:"Volume total",value:fmt(total)},{title:"Média registrada",value:mean===null?"—":fmt(mean)},{title:"Dias com dados",value:String(recorded.length)}].map(k=><div key={k.title}><small>{k.title}</small><b>{k.value}</b></div>)}</div>
+        <div className="hc-chart"><div className="h6-chart-inner" style={{minWidth:chart.length>14?chart.length*25:undefined}}>
+          {chart.map((d,i)=><button key={d.date} type="button" aria-current={d.date===date} aria-label={`${d.label}: ${d.recorded?fmt(d.amount):"sem dados"}`} title={`${d.label} · ${d.recorded?fmt(d.amount):"Sem dados"}`} className="h6-column" onClick={()=>selectDate(d.date)}><div className="h6-stack">{Array.from({length:10},(_,j)=>{const part=Math.max(0,Math.min(1,d.amount/max*10-j));return <i key={j} className={d.recorded?"":"unknown"}>{d.recorded&&<motion.span initial={{height:0}} animate={{height:part*100+"%"}} transition={{duration:reduced?0:.35,delay:reduced?0:Math.min((i+j)*.012,.18)}}/>}</i>})}</div><span className="hs-value">{d.recorded?fmt(d.amount):"Sem dados"}</span><small>{chart.length<=16||i%5===0?d.label:""}</small></button>)}
         </div></div>
         <p className="text-[11px] text-text-muted">{recorded.length===0?"Sem registro neste período.":history.length>31?"Média nos dias registrados":"Volume por dia"} · Escala até {fmt(max)}</p>
+        <button className="hc-trend-action" onClick={()=>{setView("registro");playHealthFeedback("open")}}>Abrir registro de {date?shortDate(date):"hoje"} <ChevronRight size={15}/></button>
       </section>
-      <section className="h6-tile h6-ledger">
-        <header><h3>Porções</h3><small>{date?shortDate(date):""}</small></header>
-        <div className="h6-ledger-list"><AnimatePresence initial={false}>{[...day.entries].reverse().map(entry=><motion.div key={entry.id} layout={!reduced} initial={{opacity:0,y:6,scale:.95}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,x:8,scale:.95}} className="h6-entry">
-          <span className="h6-entry-icon"><Droplets size={17}/></span><b>{entry.ml<0?"−":""}{fmt(Math.abs(entry.ml))}</b><small>{entry.time?new Date(entry.time).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):entry.source==="legacy"?"Anterior":"Ajuste"}</small>
-          {entry.source==="portion"&&(editing===entry.id?<><button className="!w-auto text-danger underline" onClick={()=>{const next=adjustWaterPortion(readWaterDay(date,storage),entry.id);if(commit(next))playHealthFeedback("tap");setEditing(null)}}>Remover</button><button aria-label="Cancelar remoção" onClick={()=>{playHealthFeedback("close");setEditing(null)}}><X size={15}/></button></>:<button aria-label={"Remover porção de "+entry.ml+" ml"} onClick={()=>{playHealthFeedback("tap");setEditing(entry.id)}}><X size={15}/></button>)}
-        </motion.div>)}</AnimatePresence>{day.entries.length===0&&<p className="py-3 text-xs text-text-muted">Nenhuma porção registrada.</p>}</div>
-      </section>
-    </div>
+      <section className="hc-trend"><div className="hc-trend-head"><h3>Horários de registro</h3><ClockIcon/></div><p className="text-xs text-text-muted">Volume de porções com horário informado, no período selecionado.</p><div className="hc-distribution">{distribution.map(g=><div key={g.name} className="hc-time-row"><span>{g.name}</span><div className="hc-time-track"><motion.div initial={{width:0}} animate={{width:(knownTime?g.ml/knownTime*100:0)+"%"}} transition={{duration:reduced?0:.45}}/></div><b>{knownTime?fmt(g.ml):"—"}</b></div>)}</div><p className="text-[11px] text-text-muted">Registros antigos sem hora não entram nesta distribuição.</p></section>
+    </motion.div>}</AnimatePresence>
   </div>;
 }
+function ClockIcon(){return <History size={17} style={{color:"var(--hc-blue)"}}/>}
