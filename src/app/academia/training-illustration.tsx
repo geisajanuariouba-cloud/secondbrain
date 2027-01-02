@@ -1,6 +1,7 @@
 "use client";
+import {useHealthReducedMotion} from "@/lib/use-health-motion";
 import {useId} from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import type { ExerciseCatalogItem } from "@/lib/health-training";
 type Point=[number,number];
 type Figure={head:Point;shoulder:Point;hip:Point;elbow1:Point;hand1:Point;elbow2:Point;hand2:Point;knee1:Point;foot1:Point;knee2:Point;foot2:Point};
@@ -22,7 +23,7 @@ const frames:Record<string,[Partial<Figure>,Partial<Figure>]> ={
 };
 const path=(a:Point,b:Point,c?:Point)=>`M ${a[0]} ${a[1]} L ${b[0]} ${b[1]}${c?` L ${c[0]} ${c[1]}`:""}`;
 export function TrainingIllustration({exercise,play=true,small=false}:{exercise:ExerciseCatalogItem;play?:boolean;small?:boolean}){
- const reduced=useReducedMotion(),[first,second]=frames[exercise.motion]??[{},{}],f={...neutral,...first},s={...neutral,...second};
+ const reduced=useHealthReducedMotion(),[first,second]=frames[exercise.motion]??[{},{}],f={...neutral,...first},s={...neutral,...second};
  const anim=play&&!reduced&&!small;
  const seg=(x:keyof Figure,y:keyof Figure,z?:keyof Figure)=>[path(f[x],f[y],z?f[z]:undefined),path(s[x],s[y],z?s[z]:undefined),path(f[x],f[y],z?f[z]:undefined)];
  const leg=exercise.muscle.some(m=>["Quadríceps","Glúteos","Posterior","Pernas"].includes(m));

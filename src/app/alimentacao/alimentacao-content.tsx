@@ -1,7 +1,8 @@
 "use client";
+import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Utensils, Flame, Package, ShoppingCart, Scale, Plus, X,
   Trash2, CheckCircle2, AlertTriangle, ChevronDown, ChevronUp,
@@ -44,7 +45,7 @@ function MealArt({id}:{id:string}) {
 function MealHistory({today,revision,period,setPeriod}:{today:string;revision:number;period:HealthPeriod;setPeriod:(p:HealthPeriod)=>void}) {
   const [end,setEnd]=useState(today);
   const [chosen,setChosen]=useState(today);
-  const reduced=useReducedMotion();
+  const reduced=useHealthReducedMotion();
   useEffect(()=>{ if(!end)setEnd(today); if(!chosen)setChosen(today) },[today,end,chosen]);
   const daily=useMemo(()=>{
     const dates=storedHealthDates(["alimentacao-log-"]);
@@ -124,7 +125,7 @@ export default function AlimentacaoPage() {
   const [loadedDay,setLoadedDay]=useState("");
   const [showNutrition,setShowNutrition]=useState(false);
   const [freeMeal,setFreeMeal]=useState("");
-  const reduced=useReducedMotion();
+  const reduced=useHealthReducedMotion();
 
   // ── Estoque ───────────────────────────────────────────────────────────────
   const [stock, setStock] = useState<StockItem[]>([]);

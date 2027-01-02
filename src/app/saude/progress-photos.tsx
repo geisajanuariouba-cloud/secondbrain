@@ -1,7 +1,8 @@
 "use client";
+import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Camera, Image as ImageIcon, ScanLine, ShieldCheck, CalendarDays, Plus, ArrowLeftRight, Eye, Trash2, Pencil, X, ChevronRight, LoaderCircle, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { todayLocalISO } from "@/lib/date-utils";
@@ -19,7 +20,7 @@ function useObjectUrl(blob?:Blob|null){
 }
 function PhotoFrame({photo,original,title}:{photo?:HealthPhoto;original:boolean;title:string}){
   const url=useObjectUrl(photo?(original?photo.original:photo.silhouette):null);
-  const reduced=useReducedMotion();
+  const reduced=useHealthReducedMotion();
   return <figure className="min-w-0 space-y-3">
     <figcaption className="flex items-center justify-between gap-2 text-xs">
       <span className="font-semibold text-slate-300">{title}</span>
@@ -65,7 +66,7 @@ export default function ProgressPhotos(){
   const fileRef=useRef<HTMLInputElement>(null),cameraRef=useRef<HTMLInputElement>(null);
   const editorDialog=useRef<HTMLDivElement>(null),deleteDialog=useRef<HTMLDivElement>(null);
   const alive=useRef(true);
-  const reduced=useReducedMotion();
+  const reduced=useHealthReducedMotion();
   const draftUrl=useObjectUrl(draftFile??(editor&&editor!=="new"?editor.original:null));
   const refresh=async(accountId:string)=>{
     const records=await getHealthPhotos(accountId);

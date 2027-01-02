@@ -1,6 +1,7 @@
 "use client";
+import {useHealthReducedMotion} from "@/lib/use-health-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Activity, ArrowDown, ArrowUp, ArrowRight, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Dumbbell, Filter, Grip, Layers, Pause, Play, Plus, RefreshCw, Search, Target, Timer, Trophy, X } from "lucide-react";
 import { todayLocalISO } from "@/lib/date-utils";
 import { CATALOG, DEFAULT_PLANS, TRAINING_KEY, TRAINING_PLANS_KEY, catalogItem, hasCompletedSets, movePlanExercise, readPlans, readSessions, recordTrainingSet, replacePlanExercise, trainingTotals, upsertTrainingSession, type ExerciseCatalogItem, type ExercisePlan, type TrainingSession, type WorkoutPlan } from "@/lib/health-training";
@@ -24,7 +25,7 @@ export function TrainingStudio({onCoach,onHistoryChange,coachNames}:Props){
  const [active,setActive]=useState<TrainingSession|null>(null),[livePlan,setLivePlan]=useState<ExercisePlan[]>([]),[elapsed,setElapsed]=useState(0),[paused,setPaused]=useState(false),[reps,setReps]=useState(""),[load,setLoad]=useState(""),[rest,setRest]=useState(0),[restPaused,setRestPaused]=useState(false),[finishConfirm,setFinishConfirm]=useState(false),[error,setError]=useState(""),[showHistory,setShowHistory]=useState(false),[play,setPlay]=useState(true);
  const [dragIndex,setDragIndex]=useState<number|null>(null);
  const root=useRef<HTMLDivElement>(null),clockRef=useRef<number>(0);
- const reduced=useReducedMotion();
+ const reduced=useHealthReducedMotion();
  useEffect(()=>{setPlans(readPlans());setSessions(readSessions());},[]);
  useEffect(()=>{if(!active||paused)return;clockRef.current=Date.now();const token=window.setInterval(()=>{const now=Date.now();const seconds=Math.floor((now-clockRef.current)/1000);if(seconds>0){clockRef.current+=seconds*1000;setElapsed(e=>e+seconds);}},250);return()=>window.clearInterval(token);},[!!active,paused]);
  useEffect(()=>{if(rest<=0||restPaused||paused)return;const t=window.setInterval(()=>setRest(n=>Math.max(0,n-1)),1000);return()=>window.clearInterval(t);},[rest>0,restPaused,paused]);

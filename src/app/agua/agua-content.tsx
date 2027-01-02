@@ -1,7 +1,8 @@
 "use client";
+import {useHealthReducedMotion} from "@/lib/use-health-motion";
 
 import { useMemo, useState, useEffect, useId } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Droplets, Plus, ChevronLeft, ChevronRight, CalendarDays, GlassWater, History, X, Check, Waves } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { todayLocalISO } from "@/lib/date-utils";
@@ -12,7 +13,7 @@ const fmt = (ml: number) => new Intl.NumberFormat("pt-BR",{maximumFractionDigits
 const emptyDay = (date: string): WaterDay => ({date, entries:[], totalMl:0, recorded:false});
 const shortDate=(date:string)=>new Date(date+"T12:00:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"short"});
 function LiquidGlass({ratio, large=false}:{ratio:number;large?:boolean}) {
-  const id=useId().replace(/:/g,""), reduced=useReducedMotion();
+  const id=useId().replace(/:/g,""), reduced=useHealthReducedMotion();
   const liquidY=88-72*Math.min(1,Math.max(0,ratio));
   return <svg viewBox="0 0 78 106" aria-hidden="true" className={large?"w-[min(34vw,154px)] drop-shadow-xl":"h-[70px] w-[55px] max-w-full"}>
     <defs>
@@ -40,7 +41,7 @@ export default function AguaContent() {
   const [custom,setCustom]=useState("");
   const [editing,setEditing]=useState<string|null>(null);
   const [error,setError]=useState("");
-  const reduced=useReducedMotion();
+  const reduced=useHealthReducedMotion();
   useEffect(()=>{
     setDate(todayLocalISO());
     const refresh=()=>setRevision(v=>v+1);
